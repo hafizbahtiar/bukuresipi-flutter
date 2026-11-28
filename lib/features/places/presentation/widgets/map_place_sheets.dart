@@ -11,7 +11,6 @@ import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/base.dart';
 import '../../../../core/widgets/notebook.dart';
 import '../../../auth/presentation/auth_text.dart';
-import '../../../auth/presentation/auth_controller.dart';
 import '../../domain/nearby_branch.dart';
 import '../../domain/place.dart';
 import '../places_controller.dart';
@@ -187,17 +186,13 @@ class PinSheet extends StatelessWidget {
   final Branch? branch;
 
   Future<void> _edit(BuildContext context, Branch b) async {
-    final owner = context.read<AuthController>().user?.isOwner ?? false;
     final close = sheetCloser(context);
     final saved = await showBranchEdit(
       context,
       builder: (_) => BranchEditPage(
         placeId: place.id,
         branch: b,
-        canEditShared: owner,
-        onSuggest: owner
-            ? () => context.read<PlacesController>().suggestBranch(b.id)
-            : null,
+        canEditShared: false,
         onSave: (edit, scope) => context.read<PlacesController>().updateBranch(
           b.id,
           label: edit.label,
@@ -220,8 +215,6 @@ class PinSheet extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final soft = text.bodySmall?.copyWith(color: nb.inkSoft);
     final b = branch;
-    // Owner: where the pin came from, and the shared edit under Owner tools (a user's pencil edits their own copy).
-    final owner = context.watch<AuthController>().user?.isOwner ?? false;
     return ListView(
       shrinkWrap: true,
       children: [
@@ -259,13 +252,11 @@ class PinSheet extends StatelessWidget {
         if (b != null)
           ListTile(
             leading: PinMark(pinned: b.hasPin),
-            trailing: owner
-                ? null
-                : IconButton(
-                    tooltip: l.editBranch,
-                    icon: Icon(Icons.edit_outlined, color: nb.inkSoft),
-                    onPressed: () => _edit(context, b),
-                  ),
+            trailing: IconButton(
+              tooltip: l.editBranch,
+              icon: Icon(Icons.edit_outlined, color: nb.inkSoft),
+              onPressed: () => _edit(context, b),
+            ),
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -278,15 +269,7 @@ class PinSheet extends StatelessWidget {
                     b.where!,
                     style: text.bodySmall?.copyWith(color: nb.inkSoft),
                   ),
-                if (owner)
-                  Text(
-                    b.pinSource == null
-                        ? l.branchPinNone
-                        : l.ownerPlacePinSource(sourceName(l, b.pinSource!)),
-                    key: const ValueKey('pin-sheet-source'),
-                    style: soft,
-                  )
-                else if (b.pinnedByUser)
+                if (b.pinnedByUser)
                   Text(l.pinnedByUser, style: soft)
                 else if (b.pinnedByOwner)
                   Text(l.pinnedByOwner, style: soft),
@@ -353,15 +336,6 @@ class PinSheet extends StatelessWidget {
             ],
           ),
         ),
-        if (owner && b != null) ...[
-          SectionHeader(l.ownerTools),
-          ListTile(
-            key: const ValueKey('pin-sheet-owner-edit'),
-            leading: const Icon(Icons.edit_outlined),
-            title: Text(l.editBranch),
-            onTap: () => _edit(context, b),
-          ),
-        ],
       ],
     );
   }

@@ -215,7 +215,7 @@ void main() {
   );
 
   testWidgets(
-    'the owner: Save and Directions, then Owner tools with the shared edit; no Report',
+    'the owner sees what any user sees: Save, Directions, Edit for themselves and Report',
     (t) async {
       final controller = PlacesController(FakePlaces());
       final auth = AuthController(
@@ -255,13 +255,15 @@ void main() {
       );
       await t.tap(find.text('open'));
       await t.pumpAndSettle();
-      expect(find.text('Report'), findsNothing);
+      expect(find.text('Report'), findsOneWidget);
       expect(find.byKey(const ValueKey('nearby-directions')), findsOneWidget);
-      expect(find.text('Owner tools'), findsOneWidget);
-      await t.tap(find.byKey(const ValueKey('nearby-owner-edit')));
+      expect(find.text('Owner tools'), findsNothing);
+      expect(find.byKey(const ValueKey('nearby-owner-edit')), findsNothing);
+      await t.tap(find.text('Edit branch'));
       await t.pumpAndSettle();
-      // The owner's edit is the shared one.
-      expect(find.text('Only you will see these changes.'), findsNothing);
+      // The owner's pencil here is the personal edit too.
+      expect(find.text('Only you will see these changes.'), findsOneWidget);
+      expect(find.byKey(const ValueKey('owner-strip')), findsNothing);
     },
   );
 

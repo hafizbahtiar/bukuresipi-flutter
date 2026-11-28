@@ -170,6 +170,7 @@ Future<Place> saveAsMine(
     messenger.showSnackBar(
       SnackBar(
         content: Text(anonymous ? l.saveFirstNoteAnonymous : l.saveFirstNote),
+        duration: const Duration(seconds: 8),
         action: SnackBarAction(
           label: l.saveFirstNoteChange,
           onPressed: () => showBaseSheet<void>(

@@ -9,7 +9,6 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/base.dart';
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../auth/presentation/auth_controller.dart';
 import '../../../auth/presentation/auth_text.dart';
 import '../../domain/nearby_branch.dart';
 import '../../domain/place.dart';
@@ -67,7 +66,6 @@ class _NearbySheetState extends State<NearbySheet> {
   );
 
   Future<void> _edit() async {
-    final owner = context.read<AuthController>().user?.isOwner ?? false;
     final places = context.read<PlacesController>();
     final close = sheetCloser(context);
     final p = widget.place;
@@ -82,8 +80,7 @@ class _NearbySheetState extends State<NearbySheet> {
           lat: p.lat,
           lng: p.lng,
         ),
-        canEditShared: owner,
-        onSuggest: owner ? () => places.suggestBranch(p.branchId) : null,
+        canEditShared: false,
         onSave: (edit, scope) => places.updateBranch(
           p.branchId,
           label: edit.label,
@@ -124,8 +121,6 @@ class _NearbySheetState extends State<NearbySheet> {
     final nb = Notebook.of(context);
     final text = Theme.of(context).textTheme;
     final p = widget.place;
-    // Owner: a shared edit (an owner tool, at the bottom), and no Report (it would only reach them).
-    final owner = context.watch<AuthController?>()?.user?.isOwner ?? false;
     final where = [
       p.label,
       p.address,
@@ -216,31 +211,30 @@ class _NearbySheetState extends State<NearbySheet> {
             ],
           ),
         ),
-        if (!owner)
-          Align(
-            alignment: Alignment.centerRight,
-            child: Padding(
-              padding: const EdgeInsets.only(right: spaceS),
-              // Wraps on a narrow phone or with large text instead of running off the edge.
-              child: Wrap(
-                alignment: WrapAlignment.end,
-                children: [
-                  TextButton.icon(
-                    onPressed: _edit,
-                    icon: const Icon(Icons.edit_outlined, size: 18),
-                    label: Text(l.editBranch),
-                  ),
-                  TextButton.icon(
-                    onPressed: _report,
-                    icon: const Icon(Icons.flag_outlined, size: 18),
-                    label: Text(l.report),
-                  ),
-                ],
-              ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: Padding(
+            padding: const EdgeInsets.only(right: spaceS),
+            // Wraps on a narrow phone or with large text instead of running off the edge.
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              children: [
+                TextButton.icon(
+                  onPressed: _edit,
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: Text(l.editBranch),
+                ),
+                TextButton.icon(
+                  onPressed: _report,
+                  icon: const Icon(Icons.flag_outlined, size: 18),
+                  label: Text(l.report),
+                ),
+              ],
             ),
           ),
+        ),
         Padding(
-          padding: EdgeInsets.fromLTRB(spaceM, owner ? spaceS : 0, spaceM, 0),
+          padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, 0),
           child: Row(
             children: [
               Expanded(
@@ -277,15 +271,6 @@ class _NearbySheetState extends State<NearbySheet> {
             ],
           ),
         ),
-        if (owner) ...[
-          SectionHeader(l.ownerTools),
-          ListTile(
-            key: const ValueKey('nearby-owner-edit'),
-            leading: const Icon(Icons.edit_outlined),
-            title: Text(l.editBranch),
-            onTap: _edit,
-          ),
-        ],
       ],
     );
     Widget sized(Widget w) => visible == null

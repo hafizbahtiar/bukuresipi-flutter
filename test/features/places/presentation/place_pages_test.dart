@@ -10,10 +10,12 @@ import 'package:bukuresipi_flutter/features/places/presentation/pages/place_deta
 import 'package:bukuresipi_flutter/features/places/presentation/pages/places_list_page.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/places_controller.dart';
 import 'package:bukuresipi_flutter/features/recipes/presentation/recipes_controller.dart';
+import 'package:bukuresipi_flutter/core/router/base_page_transitions.dart';
+import 'package:bukuresipi_flutter/features/places/presentation/pages/place_edit_page.dart';
 import 'package:bukuresipi_flutter/l10n/gen/app_localizations.dart';
 import 'package:flutter/material.dart';
 
-import 'dart:ui' show Tristate;
+import 'dart:async';
 
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -167,89 +169,13 @@ void main() {
     expect(find.text('Ayam Masak Merah'), findsOneWidget);
   });
 
-  testWidgets('the book has no FAB; Merge is the owner\'s only', (t) async {
-    repo = FakePlaces()..places = [place(id: 'a', name: 'Kedai A')];
-    await pump(t, const PlacesListPage());
-    expect(find.byType(FloatingActionButton), findsNothing);
-    expect(find.byKey(const ValueKey('book-merge')), findsNothing);
-  });
-
   testWidgets(
-    'the owner merges two places: recipes greyed out, the name the two share suggested',
+    'the book has no FAB, and no Merge: it is the owner page\'s tool',
     (t) async {
-      repo = FakePlaces()
-        ..places = [
-          place(id: 'a', name: 'Samurai Yakiniku Bangi'),
-          place(id: 'b', name: 'Samurai Yakiniku Setapak'),
-        ];
+      repo = FakePlaces()..places = [place(id: 'a', name: 'Kedai A')];
       await pump(t, const PlacesListPage(), role: 'owner');
-      fakeRecipes.recipes = [recipe(id: 'r1', name: 'Ayam Masak Merah')];
-      await t.fling(
-        find.text('Samurai Yakiniku Bangi'),
-        const Offset(0, 400),
-        1000,
-      );
-      await t.pumpAndSettle();
-      expect(find.text('Ayam Masak Merah'), findsOneWidget);
-      await t.tap(find.byKey(const ValueKey('book-merge')));
-      await t.pumpAndSettle();
-      final next = find.byKey(const ValueKey('merge-next'));
-      expect(t.widget<FilledButton>(next).onPressed, isNull);
-      expect(
-        find.text('Tap 2 or more places that are the same company.'),
-        findsOneWidget,
-      );
-      // A recipe can't be picked.
-      await t.tap(find.text('Ayam Masak Merah'), warnIfMissed: false);
-      await t.tap(find.byKey(const ValueKey('merge-r-a')));
-      await t.pump();
-      expect(t.widget<FilledButton>(next).onPressed, isNull);
-      await t.tap(find.byKey(const ValueKey('merge-r-b')));
-      await t.pump();
-      expect(find.text('2 picked'), findsOneWidget);
-      await t.tap(next);
-      await t.pumpAndSettle();
-      expect(
-        t
-            .widget<TextField>(find.byKey(const ValueKey('merge-name')))
-            .controller!
-            .text,
-        'Samurai Yakiniku',
-      );
-      await t.tap(find.byKey(const ValueKey('merge-confirm')));
-      await t.pumpAndSettle();
-      expect(repo.merges.single.$1, ['r-b']);
-      expect(repo.merges.single.$2, 'r-a');
-      expect(repo.merges.single.$3, 'Samurai Yakiniku');
-      expect(find.text('Merged'), findsOneWidget);
-      expect(find.byKey(const ValueKey('merge-next')), findsNothing);
-    },
-  );
-
-  testWidgets(
-    'back leaves merge mode, not the page; a picked place is marked selected',
-    (t) async {
-      repo = FakePlaces()
-        ..places = [
-          place(id: 'a', name: 'Samurai Yakiniku Bangi'),
-          place(id: 'b', name: 'Samurai Yakiniku Setapak'),
-        ];
-      await pump(t, const PlacesListPage(), role: 'owner');
-      await t.tap(find.byKey(const ValueKey('book-merge')));
-      await t.pumpAndSettle();
-      await t.tap(find.byKey(const ValueKey('merge-r-a')));
-      await t.pump();
-      expect(
-        t
-            .getSemantics(find.byKey(const ValueKey('merge-r-a')))
-            .flagsCollection
-            .isSelected,
-        Tristate.isTrue,
-      );
-      await t.binding.handlePopRoute();
-      await t.pumpAndSettle();
-      expect(find.byKey(const ValueKey('merge-next')), findsNothing);
-      expect(find.byKey(const ValueKey('book-merge')), findsOneWidget);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      expect(find.byKey(const ValueKey('book-merge')), findsNothing);
     },
   );
 
@@ -547,9 +473,7 @@ void main() {
       expect(find.byKey(const ValueKey('halal-empty')), findsOneWidget);
       expect(find.byKey(const ValueKey('jakim-outlet-0')), findsNothing);
       // Edit place > Halal: the brand's outlets, listed on open.
-      await tapKey(t, 'more-menu');
-      await t.tap(find.text('Edit place'));
-      await t.pumpAndSettle();
+      await openPlaceEdit(t);
       // Its cover on top of Details, with Change (the place page has no owner tools).
       expect(find.byKey(const ValueKey('place-cover-field')), findsOneWidget);
       expect(find.byKey(const ValueKey('place-cover-change')), findsOneWidget);
@@ -599,9 +523,7 @@ void main() {
       await t.pumpAndSettle();
       // Edit branch > Halal: Check JAKIM, or the owner's own words.
       await tapKey(t, 'place-tab-branches');
-      await branchMenu(t);
-      await t.tap(find.text('Edit branch'));
-      await t.pumpAndSettle();
+      await openBranchEdit(t);
       await tapKey(t, 'branch-tab-halal');
       String box() => t
           .widget<TextField>(find.byKey(const ValueKey('branch-halal-query')))
@@ -658,9 +580,7 @@ void main() {
           ),
         );
       await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
-      await branchMenu(t);
-      await t.tap(find.text('Edit branch'));
-      await t.pumpAndSettle();
+      await openBranchEdit(t);
       await tapKey(t, 'branch-tab-halal');
       expect(repo.companyCalls, ['get:b-1']);
       expect(
@@ -742,9 +662,7 @@ void main() {
           company: kopi,
         );
       await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
-      await branchMenu(t);
-      await t.tap(find.text('Edit branch'));
-      await t.pumpAndSettle();
+      await openBranchEdit(t);
       await tapKey(t, 'branch-tab-company');
       await tapKey(t, 'branch-company-same');
       expect(repo.companyCalls.last, 'list:r-a');
@@ -768,9 +686,7 @@ void main() {
     (t) async {
       repo = FakePlaces()..places = [place(id: 'a')];
       await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
-      await branchMenu(t);
-      await t.tap(find.text('Edit branch'));
-      await t.pumpAndSettle();
+      await openBranchEdit(t);
       await tapKey(t, 'branch-tab-company');
       expect(find.textContaining('Link a JAKIM certificate'), findsOneWidget);
       expect(
@@ -918,9 +834,7 @@ void main() {
           'jakim': 'nasi kandar pelita',
         };
       await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
-      await branchMenu(t);
-      await t.tap(find.text('Edit branch'));
-      await t.pumpAndSettle();
+      await openBranchEdit(t);
       // Swipe left from Branch: Find.
       Future<void> swipe() => t.flingFrom(
         t.getCenter(find.byType(PageView)),
@@ -980,9 +894,7 @@ void main() {
           ),
         );
       await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
-      await tapKey(t, 'more-menu');
-      await t.tap(find.text('Edit place'));
-      await t.pumpAndSettle();
+      await openPlaceEdit(t);
       expect(repo.companyCalls, isEmpty); // asked only when Company opens
       await tapKey(t, 'place-edit-tab-company');
       expect(repo.companyCalls, ['list:r-a']);
@@ -1049,9 +961,7 @@ void main() {
           ),
         );
       await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
-      await tapKey(t, 'more-menu');
-      await t.tap(find.text('Edit place'));
-      await t.pumpAndSettle();
+      await openPlaceEdit(t);
       await tapKey(t, 'place-edit-tab-company');
       expect(find.text('Get missing (2)'), findsOneWidget);
       await tapKey(t, 'place-companies-missing');
@@ -1071,7 +981,7 @@ void main() {
   });
 
   testWidgets(
-    'the owner\'s delete dialogs say who they reach: own book, or every user',
+    'removing says what it reaches: your own book, never other users',
     (t) async {
       await t.binding.setSurfaceSize(const Size(800, 2400));
       addTearDown(() => t.binding.setSurfaceSize(null));
@@ -1080,7 +990,8 @@ void main() {
       await tapKey(t, 'more-menu');
       await t.tap(find.text('Remove from my book'));
       await t.pumpAndSettle();
-      expect(find.byKey(const ValueKey('delete-scope-mine')), findsOneWidget);
+      // Only the caller's own save; the owner has no wider delete here.
+      expect(find.byKey(const ValueKey('delete-scope-mine')), findsNothing);
       await t.tap(find.text('Cancel'));
       await t.pumpAndSettle();
       expect(repo.removed, isEmpty);
@@ -1160,31 +1071,86 @@ void main() {
     expect(find.byType(AlertDialog), findsNothing);
   });
 
-  testWidgets('only the owner can delete a branch, after confirming', (
-    t,
-  ) async {
-    repo = FakePlaces()..places = [place(id: 'a')];
-    await pump(t, const PlaceDetailPage(id: 'a'));
-    await branchMenu(t);
-    expect(find.text('Delete branch'), findsNothing);
-    await t.tapAt(const Offset(10, 10)); // closes the sheet
-    await t.pumpAndSettle();
+  testWidgets(
+    'no one deletes a branch from the place page (the owner page does)',
+    (t) async {
+      repo = FakePlaces()..places = [place(id: 'a')];
+      await pump(t, const PlaceDetailPage(id: 'a'));
+      await branchMenu(t);
+      expect(find.text('Delete branch'), findsNothing);
+      await t.tapAt(const Offset(10, 10)); // closes the sheet
+      await t.pumpAndSettle();
 
-    await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
-    await branchMenu(t, longPress: true);
-    await t.tap(find.text('Delete branch'));
-    await t.pumpAndSettle();
-    await t.tap(find.widgetWithText(FilledButton, 'Delete'));
-    await t.pumpAndSettle();
-    expect(repo.deletedBranches, ['b-1']);
-  });
+      await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
+      await branchMenu(t, longPress: true);
+      expect(find.text('Delete branch'), findsNothing);
+      expect(repo.deletedBranches, isEmpty);
+    },
+  );
 
   testWidgets('the owner edits a branch from the place page', (t) async {
     repo = FakePlaces()..places = [place(id: 'a')];
+    await t.binding.setSurfaceSize(const Size(800, 2400));
+    addTearDown(() => t.binding.setSurfaceSize(null));
     await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
-    await branchMenu(t);
-    await t.tap(find.text('Edit branch'));
+    await t.tap(find.byKey(const ValueKey('branch-b-1')));
     await t.pumpAndSettle();
+    // A user's pencil here is the personal edit, the owner's included.
+    await tapKey(t, 'branch-edit');
+    await t.pumpAndSettle();
+    expect(find.text('Only you will see these changes.'), findsOneWidget);
+    expect(find.byKey(const ValueKey('owner-strip')), findsNothing);
+    expect(find.text('Suggest with AI'), findsNothing);
+
+    await t.enterText(find.byKey(const ValueKey('branch-label')), 'Kedai Baru');
+    final save = find.byKey(const ValueKey('branch-save'));
+    await t.ensureVisible(save);
+    await t.tap(save);
+    await t.pumpAndSettle();
+
+    expect(repo.branchUpdates.single.label, 'Kedai Baru');
+    expect(repo.branchUpdates.single.scope, BranchEditScope.personal);
+  });
+
+  testWidgets(
+    'an owner account sees no owner strip, AI draft, JAKIM, pin numbers or delete on the branch page, and Edit saves scope self',
+    (t) async {
+      repo = FakePlaces()..places = [place(id: 'a')];
+      await t.binding.setSurfaceSize(const Size(800, 2400));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
+      await t.tap(find.byKey(const ValueKey('branch-b-1')));
+      await t.pumpAndSettle();
+      expect(find.byType(BranchPage), findsOneWidget);
+      expect(find.byKey(const ValueKey('owner-strip')), findsNothing);
+      expect(find.textContaining('Latitude'), findsNothing);
+      expect(find.text('Check JAKIM'), findsNothing);
+      await tapKey(t, 'more-menu');
+      expect(find.text('Delete branch'), findsNothing);
+      await closeMenu(t);
+
+      await tapKey(t, 'branch-edit');
+      expect(find.byKey(const ValueKey('owner-strip')), findsNothing);
+      expect(find.text('Suggest with AI'), findsNothing);
+      expect(find.byKey(const ValueKey('branch-tab-halal')), findsNothing);
+      await t.enterText(
+        find.byKey(const ValueKey('branch-label')),
+        'Kedai Baru',
+      );
+      final save = find.byKey(const ValueKey('branch-save'));
+      await t.ensureVisible(save);
+      await t.tap(save);
+      await t.pumpAndSettle();
+      expect(repo.branchUpdates.single.scope, BranchEditScope.personal);
+    },
+  );
+
+  testWidgets('the owner edits a branch for everyone from the owner page', (
+    t,
+  ) async {
+    repo = FakePlaces()..places = [place(id: 'a')];
+    await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
+    await openBranchEdit(t);
     // One door: the owner edits for everyone, said by the strip under the bar.
     expect(find.byKey(const ValueKey('owner-strip')), findsOneWidget);
 
@@ -1214,9 +1180,7 @@ void main() {
         ..places = [place(id: 'a')]
         ..coverIds = ['aa', 'bb'];
       await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
-      await tapKey(t, 'more-menu');
-      await t.tap(find.text('Edit place'));
-      await t.pumpAndSettle();
+      await openPlaceEdit(t);
       await tapKey(t, 'place-cover-change');
       await tapKey(t, 'cover-bb');
       expect(repo.coverPicks, isEmpty);
@@ -1236,12 +1200,17 @@ void main() {
     await pump(t, const PlaceDetailPage(id: 'a'));
     await tapKey(t, 'more-menu');
     expect(find.text('Edit place'), findsNothing);
+    expect(find.text('Check branches'), findsNothing);
     await closeMenu(t);
 
+    // The owner sees what any user sees here: their tools live on Owner > Places.
     await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
     await tapKey(t, 'more-menu');
-    await t.tap(find.text('Edit place'));
-    await t.pumpAndSettle();
+    expect(find.text('Edit place'), findsNothing);
+    expect(find.text('Check branches'), findsNothing);
+    await closeMenu(t);
+
+    await openPlaceEdit(t);
     // A name is required.
     await t.enterText(find.byKey(const ValueKey('place-name')), ' ');
     await t.tap(find.byKey(const ValueKey('place-save')));
@@ -1347,7 +1316,8 @@ void main() {
       await t.tap(find.byKey(const ValueKey('branch-b-1')));
       await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('branch-photo')), findsOneWidget);
-      await tapKey(t, 'branch-edit');
+      // The photo is the shared branch's: the owner's page edits it (a user's edit has no cover field).
+      await openBranchEdit(t);
       expect(find.byKey(const ValueKey('branch-cover-field')), findsOneWidget);
       await tapKey(t, 'branch-cover-remove');
       expect(repo.branchCovers, [('b-1', null)]);
@@ -1388,9 +1358,7 @@ void main() {
   testWidgets('town and state are dropdowns from the server list', (t) async {
     repo = FakePlaces()..places = [place(id: 'a')];
     await pump(t, const PlaceDetailPage(id: 'a'));
-    await branchMenu(t);
-    await t.tap(find.text('Edit branch'));
-    await t.pumpAndSettle();
+    await openBranchEdit(t);
     TextEditingController ctl(String key) => t
         .widget<TextField>(
           find.descendant(
@@ -1433,9 +1401,7 @@ void main() {
     repo = FakePlaces()..places = [place(id: 'a')];
     await pump(t, const PlaceDetailPage(id: 'a'));
 
-    await branchMenu(t);
-    await t.tap(find.text('Edit branch'));
-    await t.pumpAndSettle();
+    await openBranchEdit(t, shared: false);
     expect(find.text('Only you will see these changes.'), findsOneWidget);
     expect(find.byKey(const ValueKey('owner-strip')), findsNothing);
     expect(find.text('Suggest with AI'), findsNothing);
@@ -1449,23 +1415,6 @@ void main() {
     expect(repo.branchUpdates.single.label, 'My Kedai');
     expect(repo.branchUpdates.single.scope, BranchEditScope.personal);
     expect(find.text('Saved for you.'), findsOneWidget);
-  });
-
-  testWidgets('the owner has no Only-me switch: their save is for everyone', (
-    t,
-  ) async {
-    await t.binding.setSurfaceSize(const Size(800, 2400));
-    addTearDown(() => t.binding.setSurfaceSize(null));
-    repo = FakePlaces()..places = [place(id: 'a')];
-    await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
-    await branchMenu(t);
-    await t.tap(find.text('Edit branch'));
-    await t.pumpAndSettle();
-    expect(find.byType(SegmentedButton<BranchEditScope>), findsNothing);
-    expect(find.byTooltip('Save for everyone'), findsOneWidget);
-    await t.enterText(find.byKey(const ValueKey('branch-label')), 'Shared');
-    await tapKey(t, 'branch-save');
-    expect(repo.branchUpdates.single.scope, BranchEditScope.shared);
   });
 
   testWidgets('a branch row shows its rating as one line, without overflow', (
@@ -1510,9 +1459,7 @@ void main() {
       summary: 'Cleaned from the map.',
     );
     await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
-    await branchMenu(t);
-    await t.tap(find.text('Edit branch'));
-    await t.pumpAndSettle();
+    await openBranchEdit(t);
 
     await tapKey(t, 'branch-tab-find');
     final suggest = find.text('Suggest with AI');
@@ -1599,9 +1546,7 @@ void main() {
         placeId: 'r-9',
       );
       await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
-      await branchMenu(t);
-      await t.tap(find.text('Edit branch'));
-      await t.pumpAndSettle();
+      await openBranchEdit(t);
       await tapKey(t, 'branch-tab-find');
       final suggest = find.text('Suggest with AI');
       await t.ensureVisible(suggest);
@@ -1656,9 +1601,7 @@ void main() {
         ),
       );
       await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
-      await branchMenu(t);
-      await t.tap(find.text('Edit branch'));
-      await t.pumpAndSettle();
+      await openBranchEdit(t);
       await tapKey(t, 'branch-tab-find');
       final suggest = find.text('Suggest with AI');
       await t.ensureVisible(suggest);
@@ -1704,9 +1647,7 @@ void main() {
   ) async {
     repo = FakePlaces()..places = [place(id: 'a')];
     await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
-    await branchMenu(t);
-    await t.tap(find.text('Edit branch'));
-    await t.pumpAndSettle();
+    await openBranchEdit(t);
 
     final lat = find.byKey(const ValueKey('branch-lat'));
     final lng = find.byKey(const ValueKey('branch-lng'));
@@ -1728,9 +1669,7 @@ void main() {
   ) async {
     repo = FakePlaces()..places = [place(id: 'a')];
     await pump(t, const PlaceDetailPage(id: 'a'));
-    await branchMenu(t);
-    await t.tap(find.text('Edit branch'));
-    await t.pumpAndSettle();
+    await openBranchEdit(t, shared: false);
 
     final link = find.byKey(const ValueKey('branch-maps-link'));
     await t.ensureVisible(link);
@@ -1779,9 +1718,7 @@ void main() {
       ],
     );
     await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
-    await branchMenu(t);
-    await t.tap(find.text('Edit branch'));
-    await t.pumpAndSettle();
+    await openBranchEdit(t);
     await tapKey(t, 'branch-tab-find');
     final suggest = find.text('Suggest with AI');
     await t.ensureVisible(suggest);
@@ -1839,9 +1776,7 @@ void main() {
         ),
       ];
     await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
-    await branchMenu(t);
-    await t.tap(find.text('Edit branch'));
-    await t.pumpAndSettle();
+    await openBranchEdit(t);
     await tapKey(t, 'branch-tab-find');
     Future<void> search(String source) async {
       await t.ensureVisible(find.byKey(ValueKey('pin-source-$source')));
@@ -1955,13 +1890,11 @@ void main() {
   testWidgets('a user does not see the map search', (t) async {
     repo = FakePlaces()..places = [place(id: 'a')];
     await pump(t, const PlaceDetailPage(id: 'a'));
-    await branchMenu(t);
-    await t.tap(find.text('Edit branch'));
-    await t.pumpAndSettle();
+    await openBranchEdit(t);
     expect(find.byKey(const ValueKey('pin-search-query')), findsNothing);
   });
 
-  testWidgets('the owner can check a restaurant\'s branches; users cannot', (
+  testWidgets('no one checks a restaurant\'s branches from the place page', (
     t,
   ) async {
     repo = FakePlaces()..places = [place(id: 'a')];
@@ -1972,10 +1905,9 @@ void main() {
 
     await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
     await tapKey(t, 'more-menu');
-    await t.tap(find.text('Check branches'));
-    await t.pumpAndSettle();
-    expect(repo.tidied, [places.byId('a')!.restaurant.id]);
-    expect(find.text('Branches checked: 1 merged, 1 removed.'), findsOneWidget);
+    expect(find.text('Check branches'), findsNothing);
+    await closeMenu(t);
+    expect(repo.tidied, isEmpty);
   });
 
   testWidgets(
@@ -2103,6 +2035,17 @@ void main() {
       await showChoice(t, 'Everyone');
       await t.tap(find.byType(Switch).last);
       await t.pumpAndSettle();
+      expect(find.byType(SnackBar), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(SnackBar),
+          matching: find.text(
+            AppLocalizations.of(t.element(find.byType(Scaffold).first))
+                .errUnknown,
+          ),
+        ),
+        findsOneWidget,
+      );
       expect(
         (await SharedPreferences.getInstance()).getBool('save.anonymous'),
         isNull,
@@ -2272,5 +2215,54 @@ Future<void> tapKey(WidgetTester t, String key) async {
 /// Closes an open popup menu (a tap outside it).
 Future<void> closeMenu(WidgetTester t) async {
   await t.tapAt(const Offset(1, 1));
+  await t.pumpAndSettle();
+}
+
+/// The branch's edit page as the owner's place page opens it (the user pages have no owner tools):
+/// the shared form, `BranchEditPage(canEditShared: true)`.
+Future<void> openBranchEdit(WidgetTester t, {bool shared = true}) async {
+  final places = Provider.of<PlacesController>(
+    t.element(find.byType(Scaffold)),
+    listen: false,
+  );
+  final place = places.places.first;
+  final branch = place.branches.first;
+  unawaited(
+    Navigator.of(t.element(find.byType(Scaffold))).push(
+      standardRoute(
+        (_) => BranchEditPage(
+          placeId: place.id,
+          branch: branch,
+          canEditShared: shared,
+          onSuggest: shared ? () => places.suggestBranch(branch.id) : null,
+          onSave: (edit, scope) => places.updateBranch(
+            branch.id,
+            label: edit.label,
+            address: edit.address,
+            city: edit.city,
+            state: edit.state,
+            lat: edit.lat,
+            lng: edit.lng,
+            scope: scope,
+          ),
+        ),
+      ),
+    ),
+  );
+  await t.pumpAndSettle();
+}
+
+/// The place's edit page as Owner > Places opens it.
+Future<void> openPlaceEdit(WidgetTester t) async {
+  final places = Provider.of<PlacesController>(
+    t.element(find.byType(Scaffold)),
+    listen: false,
+  );
+  unawaited(
+    PlaceEditPage.open(
+      t.element(find.byType(Scaffold)),
+      places.places.first.restaurant,
+    ),
+  );
   await t.pumpAndSettle();
 }
