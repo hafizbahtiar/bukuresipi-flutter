@@ -7,6 +7,7 @@ import 'package:bukuresipi_flutter/features/places/domain/nearby_branch.dart';
 import 'package:bukuresipi_flutter/features/places/domain/place.dart';
 import 'package:bukuresipi_flutter/features/places/domain/places_repository.dart';
 import 'package:bukuresipi_flutter/features/places/domain/rating.dart';
+import 'package:bukuresipi_flutter/features/places/domain/saver.dart';
 import 'package:bukuresipi_flutter/features/places/domain/report.dart';
 import 'package:bukuresipi_flutter/features/places/domain/review.dart';
 
@@ -350,13 +351,21 @@ class FakePlaces implements PlacesRepository {
       coverUrls.add((placeId, url));
 
   @override
-  Future<Place> savePoi(String poiId) async {
+  Future<Place> savePoi(
+    String poiId, {
+    SaveVisibility visibility = SaveVisibility.public,
+    bool anonymous = false,
+  }) async {
     savedPois.add(poiId);
     return saveBranchResult ?? place();
   }
 
   @override
-  Future<Place> saveBranch(String branchId) async {
+  Future<Place> saveBranch(
+    String branchId, {
+    SaveVisibility visibility = SaveVisibility.public,
+    bool anonymous = false,
+  }) async {
     if (saveBranchError != null) throw saveBranchError!;
     savedBranches.add(branchId);
     return saveBranchResult ?? place();
@@ -374,12 +383,31 @@ class FakePlaces implements PlacesRepository {
     notes[id] = note;
   }
 
-  final privates = <String, bool>{};
+  final visibilities = <String, SaveVisibility>{};
 
   @override
-  Future<void> setPrivate(String id, bool private) async {
+  Future<void> setVisibility(
+    String id,
+    SaveVisibility v, {
+    bool? anonymous,
+  }) async {
     if (error != null) throw error!;
-    privates[id] = private;
+    visibilities[id] = v;
+  }
+
+  SaversPage saversPage = const SaversPage(count: 0, savers: []);
+  final noteReports = <(String, ReviewReason)>[];
+
+  @override
+  Future<SaversPage> savedBy(String placeId, {String? cursor}) async {
+    if (error != null) throw error!;
+    return saversPage;
+  }
+
+  @override
+  Future<void> reportNote(String saveId, ReviewReason reason) async {
+    if (error != null) throw error!;
+    noteReports.add((saveId, reason));
   }
 
   final myBranches = <String, String>{};
@@ -580,8 +608,9 @@ class FakePlaces implements PlacesRepository {
   Future<({RatingSummary rating, Review? review})> saveReview(
     String branchId,
     int stars,
-    String text,
-  ) async {
+    String text, {
+    bool anonymous = false,
+  }) async {
     if (reviewError != null) throw reviewError!;
     reviewSaves.add((branchId, stars, text));
     return (rating: ratingResult, review: savedReview);

@@ -5,6 +5,9 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/network/db_time.dart';
 import '../../recipes/data/recipes_repository_impl.dart';
 import '../../recipes/domain/recipe.dart';
+import '../../places/domain/market.dart';
+import '../../places/domain/place.dart';
+import '../../places/domain/saver.dart';
 import '../../recipes/domain/recipe_variant.dart';
 import '../domain/owner.dart';
 import '../domain/owner_repository.dart';
@@ -183,7 +186,13 @@ class OwnerRepositoryImpl implements OwnerRepository {
   );
 
   @override
-  Future<({List<HiddenRecipe> recipes, List<HiddenReview> reviews})>
+  Future<
+    ({
+      List<HiddenRecipe> recipes,
+      List<HiddenReview> reviews,
+      List<HiddenNote> notes,
+    })
+  >
   hiddenContent() => apiCall(() async {
     final j = await _get('/owner/hidden');
     return (
@@ -208,8 +217,49 @@ class OwnerRepositoryImpl implements OwnerRepository {
             hiddenAt: dbTime(r['hiddenAt'] as String),
           ),
       ],
+      notes: [
+        for (final r
+            in (j['notes'] as List? ?? const []).cast<Map<String, dynamic>>())
+          HiddenNote(
+            saveId: r['saveId'] as String,
+            note: r['note'] as String,
+            author: r['author'] as String,
+            place: r['place'] as String,
+            hiddenAt: dbTime(r['hiddenAt'] as String),
+          ),
+      ],
     );
   });
+
+  @override
+  Future<void> unhideNote(String saveId) =>
+      apiCall(() => _dio.delete<void>('/owner/saves/$saveId/hidden'));
+
+  @override
+  Future<List<NoteReport>> noteReports() => apiCall(() async {
+    final j = await _get('/owner/note-reports');
+    return [
+      for (final r in (j['reports'] as List).cast<Map<String, dynamic>>())
+        NoteReport(
+          saveId: r['saveId'] as String,
+          note: r['note'] as String,
+          author: r['author'] as String,
+          place: r['place'] as String,
+          count: (r['count'] as num).toInt(),
+          reasons: (r['reasons'] as List).cast<String>(),
+          latestAt: dbTime(r['latestAt'] as String),
+        ),
+    ];
+  });
+
+  @override
+  Future<void> resolveNoteReport(String saveId, {required bool hide}) =>
+      apiCall(
+        () => _dio.post<void>(
+          '/owner/note-reports/resolve',
+          data: {'saveId': saveId, 'action': hide ? 'hide' : 'keep'},
+        ),
+      );
 
   @override
   Future<void> unhideRecipe(String recipeId) =>
@@ -272,24 +322,87 @@ class OwnerRepositoryImpl implements OwnerRepository {
       });
 
   @override
-  Future<List<OwnerPlace>> places() => apiCall(() async {
-    final j = await _get('/owner/places');
-    return [
-      for (final p in (j['places'] as List).cast<Map<String, dynamic>>())
-        OwnerPlace(
-          branchId: p['branchId'] as String,
-          placeId: p['placeId'] as String,
-          name: p['name'] as String,
-          label: p['label'] as String?,
-          address: p['address'] as String?,
-          city: p['city'] as String?,
-          state: p['state'] as String?,
-          lat: (p['lat'] as num).toDouble(),
-          lng: (p['lng'] as num).toDouble(),
-          pinSource: p['pinSource'] as String?,
-          savers: p['savers'] as int,
-        ),
-    ];
+  Future<OwnerPlacesPage> places({
+    String? q,
+    OwnerPlaceFilter filter = OwnerPlaceFilter.all,
+    String? cursor,
+  }) => apiCall(() async {
+    final j = await _get('/owner/places', {
+      if (q != null && q.isNotEmpty) 'q': q,
+      'filter': filter.wire,
+      'cursor': ?cursor,
+    });
+    return OwnerPlacesPage(
+      next: j['next'] as String?,
+      places: [
+        for (final p in (j['places'] as List).cast<Map<String, dynamic>>())
+          OwnerPlace(
+            branchId: p['branchId'] as String,
+            placeId: p['placeId'] as String,
+            name: p['name'] as String,
+            label: p['label'] as String?,
+            city: p['city'] as String?,
+            state: p['state'] as String?,
+            lat: (p['lat'] as num?)?.toDouble(),
+            lng: (p['lng'] as num?)?.toDouble(),
+            pinSource: p['pinSource'] as String?,
+            saves: (p['saves'] as num?)?.toInt() ?? 0,
+            openReports: (p['openReports'] as num?)?.toInt() ?? 0,
+            hidden: OwnerPlaceHidden.values
+                .where((h) => h.wire == p['hidden'])
+                .firstOrNull,
+            closed: p['closed'] as bool? ?? false,
+          ),
+      ],
+    );
+  });
+
+  @override
+  Future<OwnerPlaceDetail> place(String branchId) => apiCall(() async {
+    final j = await _get('/owner/places/$branchId');
+    final b = j['branch'] as Map<String, dynamic>;
+    return OwnerPlaceDetail(
+      branchId: b['branchId'] as String,
+      placeId: b['placeId'] as String,
+      name: b['name'] as String,
+      label: b['label'] as String?,
+      address: b['address'] as String?,
+      city: b['city'] as String?,
+      state: b['state'] as String?,
+      lat: (b['lat'] as num?)?.toDouble(),
+      lng: (b['lng'] as num?)?.toDouble(),
+      pinSource: b['pinSource'] as String?,
+      closedAt: switch (b['closedAt']) {
+        final String at => dbTime(at),
+        _ => null,
+      },
+      cover: j['cover'] as String?,
+      halalCert: HalalCert.fromJson(j['halalCert']),
+      savers: [
+        for (final s in (j['savers'] as List).cast<Map<String, dynamic>>())
+          OwnerSaver(
+            name: s['name'] as String,
+            avatar: s['avatar'] as String?,
+            visibility: SaveVisibility.fromWire(s['visibility']),
+            anonymous: s['anonymous'] as bool? ?? false,
+            note: s['note'] as String?,
+          ),
+      ],
+      reports: [
+        for (final r in (j['reports'] as List).cast<Map<String, dynamic>>())
+          OwnerPlaceReport(
+            field: r['field'] as String,
+            count: (r['count'] as num).toInt(),
+            summary: r['summary'] as String?,
+          ),
+      ],
+      marketDays: [
+        for (final d
+            in (j['marketDays'] as List? ?? const [])
+                .cast<Map<String, dynamic>>())
+          MarketDay.fromJson(d),
+      ],
+    );
   });
 
   @override

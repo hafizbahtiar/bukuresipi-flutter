@@ -15,6 +15,7 @@ import '../../../receipts/domain/receipt.dart' show rm;
 import '../../../shares/presentation/widgets/share_image.dart';
 import '../../domain/place.dart';
 import '../../domain/report.dart';
+import '../../domain/saver.dart';
 import '../places_controller.dart';
 import '../widgets/halal_status.dart';
 import '../widgets/market_days.dart';
@@ -134,7 +135,10 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
   Future<void> _setPrivate(Place place, bool private) async {
     final l = AppLocalizations.of(context);
     try {
-      await context.read<PlacesController>().setPrivate(place.id, private);
+      await context.read<PlacesController>().setVisibility(
+        place.id,
+        private ? SaveVisibility.private : SaveVisibility.family,
+      );
     } catch (e) {
       _snack(errorText(l, e));
     }

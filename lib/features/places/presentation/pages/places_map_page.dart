@@ -112,7 +112,11 @@ class _PlacesMapPageState extends State<PlacesMapPage>
   Future<void> _loadAll() async {
     if (!_owner) return;
     try {
-      _all = await context.read<OwnerRepository>().places();
+      // A.2 deletes this layer; until then only pinned rows are drawn.
+      _all = [
+        for (final o in (await context.read<OwnerRepository>().places()).places)
+          if (o.lat != null) o,
+      ];
       if (mounted) unawaited(_draw());
     } catch (_) {
       // The owner's extra layer only; the map works without it.
@@ -734,8 +738,8 @@ class _PlacesMapPageState extends State<PlacesMapPage>
 
     for (final a in all) {
       add(
-        a.lat,
-        a.lng,
+        a.lat!,
+        a.lng!,
         {..._mark(MapMark.forSource(a.pinSource), nb), 'z': 0, 'book': false},
         {'ownerBranch': a.branchId},
       );

@@ -504,7 +504,7 @@ class _OwnerPlaceSheetState extends State<OwnerPlaceSheet> {
                 ),
               Text(
                 [
-                  l.ownerPlaceSavers(place.savers),
+                  l.ownerPlaceSavers(place.saves),
                   place.pinSource == null
                       ? l.branchPinNone
                       : l.ownerPlacePinSource(sourceName(l, place.pinSource!)),
@@ -524,7 +524,7 @@ class _OwnerPlaceSheetState extends State<OwnerPlaceSheet> {
             ),
             onPressed: () => openLink(
               context,
-              mapsSearchUrl(place.lat, place.lng),
+              mapsSearchUrl(place.lat!, place.lng!),
               failed: l.openFailed,
             ),
             icon: const Icon(Icons.directions),

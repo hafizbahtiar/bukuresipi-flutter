@@ -199,7 +199,30 @@ class FakeOwner implements OwnerRepository {
   Future<void> inviteTester(String email) async => invited.add(email);
 
   @override
-  Future<List<OwnerPlace>> places() async => const [];
+  Future<OwnerPlacesPage> places({
+    String? q,
+    OwnerPlaceFilter filter = OwnerPlaceFilter.all,
+    String? cursor,
+  }) async => const OwnerPlacesPage(places: []);
+
+  @override
+  Future<OwnerPlaceDetail> place(String branchId) async =>
+      throw UnimplementedError();
+
+  var noteReportList = <NoteReport>[];
+  final resolvedNotes = <(String, bool)>[];
+  final unhiddenNotes = <String>[];
+  var hiddenNotes = <HiddenNote>[];
+
+  @override
+  Future<List<NoteReport>> noteReports() async => noteReportList;
+
+  @override
+  Future<void> resolveNoteReport(String saveId, {required bool hide}) async =>
+      resolvedNotes.add((saveId, hide));
+
+  @override
+  Future<void> unhideNote(String saveId) async => unhiddenNotes.add(saveId);
 
   List<RecipeVariant> foundVariants = const [];
   final variantSearches = <String>[];
@@ -245,8 +268,15 @@ class FakeOwner implements OwnerRepository {
   Object? unhideError;
 
   @override
-  Future<({List<HiddenRecipe> recipes, List<HiddenReview> reviews})>
-  hiddenContent() async => (recipes: hiddenList, reviews: hiddenReviews);
+  Future<
+    ({
+      List<HiddenRecipe> recipes,
+      List<HiddenReview> reviews,
+      List<HiddenNote> notes,
+    })
+  >
+  hiddenContent() async =>
+      (recipes: hiddenList, reviews: hiddenReviews, notes: hiddenNotes);
 
   @override
   Future<void> unhideRecipe(String recipeId) async {
