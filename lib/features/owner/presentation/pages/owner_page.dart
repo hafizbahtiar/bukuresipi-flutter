@@ -116,6 +116,10 @@ class _OwnerPageState extends State<OwnerPage> {
                         onTap: () => context.push('/owner/reports'),
                       ),
                       _Ledger(
+                        label: l.ownerPlaces,
+                        onTap: () => context.push('/owner/places'),
+                      ),
+                      _Ledger(
                         label: l.ownerReviewReports,
                         value: s.reviewReportsOpen,
                         onTap: () => context.push('/owner/review-reports'),

@@ -203,7 +203,16 @@ class FakeOwner implements OwnerRepository {
     String? q,
     OwnerPlaceFilter filter = OwnerPlaceFilter.all,
     String? cursor,
-  }) async => const OwnerPlacesPage(places: []);
+  }) async {
+    placeCalls.add((q, filter, cursor));
+    if (placesError != null) throw placesError!;
+    return placePages[cursor] ?? const OwnerPlacesPage(places: []);
+  }
+
+  /// Every places() call: (q, filter, cursor). [placePages] answers by cursor (null = first page).
+  final placeCalls = <(String?, OwnerPlaceFilter, String?)>[];
+  var placePages = <String?, OwnerPlacesPage>{};
+  Object? placesError;
 
   @override
   Future<OwnerPlaceDetail> place(String branchId) async =>
