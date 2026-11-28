@@ -68,10 +68,14 @@ Place place({
   bool visited = false,
   bool regular = false,
   bool mine = true,
+  SaveVisibility visibility = SaveVisibility.family,
+  bool anonymous = false,
   List<({String? name, bool isMe, String? userId, String? avatar})> savedBy =
       const [],
 }) => Place(
   id: id,
+  visibility: visibility,
+  anonymous: anonymous,
   mine: mine,
   savedBy: savedBy,
   visited: visited,
@@ -369,7 +373,8 @@ class FakePlaces implements PlacesRepository {
   }) async {
     savedPois.add(poiId);
     saves.add((poiId, visibility, anonymous));
-    return saveBranchResult ?? place();
+    return saveBranchResult ??
+        place(visibility: visibility, anonymous: anonymous);
   }
 
   @override
@@ -381,7 +386,8 @@ class FakePlaces implements PlacesRepository {
     if (saveBranchError != null) throw saveBranchError!;
     savedBranches.add(branchId);
     saves.add((branchId, visibility, anonymous));
-    return saveBranchResult ?? place();
+    return saveBranchResult ??
+        place(visibility: visibility, anonymous: anonymous);
   }
 
   @override

@@ -273,6 +273,50 @@ void main() {
       expect(d.marketDays.single.day, 1);
     });
 
+    test(
+      'a note the author cleared (note: null) does not break the lists',
+      () async {
+        final repo = make(
+          (o) => switch (o.path) {
+            '/owner/note-reports' => (
+              200,
+              {
+                'reports': [
+                  {
+                    'saveId': 's-1',
+                    'note': null,
+                    'author': 'Ali',
+                    'place': 'Pelita',
+                    'count': 1,
+                    'reasons': ['spam'],
+                    'latestAt': '2026-11-02 12:00:00',
+                  },
+                ],
+              },
+            ),
+            _ => (
+              200,
+              {
+                'recipes': [],
+                'reviews': [],
+                'notes': [
+                  {
+                    'saveId': 's-2',
+                    'note': null,
+                    'author': 'Ali',
+                    'place': 'Pelita',
+                    'hiddenAt': '2026-11-02 12:00:00',
+                  },
+                ],
+              },
+            ),
+          },
+        );
+        expect((await repo.noteReports()).single.note, '');
+        expect((await repo.hiddenContent()).notes.single.note, '');
+      },
+    );
+
     test('note reports: read, resolve, hidden notes, unhide', () async {
       final repo = make(
         (o) => switch (o.path) {

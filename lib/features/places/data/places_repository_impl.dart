@@ -13,6 +13,7 @@ import '../domain/place.dart';
 import '../domain/places_repository.dart';
 import '../domain/rating.dart';
 import '../domain/report.dart';
+import '../domain/restaurant_json.dart';
 import '../domain/review.dart';
 import '../domain/saver.dart';
 
@@ -861,25 +862,6 @@ ReviewPage reviewPageFromJson(Map<String, dynamic> j) {
     nextOffset: (j['nextOffset'] as num?)?.toInt(),
   );
 }
-
-PlaceRestaurant restaurantFromJson(Map<String, dynamic> r) => PlaceRestaurant(
-  id: r['id'] as String,
-  name: r['name'] as String,
-  category: r['category'] as String,
-  subcategory: r['subcategory'] as String?,
-  cuisine: r['cuisine'] as String?,
-  halalClaim: r['halalClaim'] as String?,
-  halalQuote: r['halalQuote'] as String?,
-  halalSourceUrl: r['halalSourceUrl'] as String?,
-  cover: r['cover'] as String?,
-  halalBrand: switch (r['halalBrand']) {
-    final Map<String, dynamic> b => (
-      outlets: (b['outlets'] as num).toInt(),
-      url: b['url'] as String,
-    ),
-    _ => null,
-  },
-);
 
 Place placeFromJson(Map<String, dynamic> j) {
   final r = j['restaurant'] as Map<String, dynamic>;

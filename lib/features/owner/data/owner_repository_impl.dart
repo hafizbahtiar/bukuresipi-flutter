@@ -5,7 +5,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/network/db_time.dart';
 import '../../recipes/data/recipes_repository_impl.dart';
 import '../../recipes/domain/recipe.dart';
-import '../../places/data/places_repository_impl.dart' show restaurantFromJson;
+import '../../places/domain/restaurant_json.dart';
 import '../../places/domain/market.dart';
 import '../../places/domain/place.dart';
 import '../../places/domain/saver.dart';
@@ -223,7 +223,7 @@ class OwnerRepositoryImpl implements OwnerRepository {
             in (j['notes'] as List? ?? const []).cast<Map<String, dynamic>>())
           HiddenNote(
             saveId: r['saveId'] as String,
-            note: r['note'] as String,
+            note: r['note'] as String? ?? '',
             author: r['author'] as String,
             place: r['place'] as String,
             hiddenAt: dbTime(r['hiddenAt'] as String),
@@ -243,7 +243,7 @@ class OwnerRepositoryImpl implements OwnerRepository {
       for (final r in (j['reports'] as List).cast<Map<String, dynamic>>())
         NoteReport(
           saveId: r['saveId'] as String,
-          note: r['note'] as String,
+          note: r['note'] as String? ?? '',
           author: r['author'] as String,
           place: r['place'] as String,
           count: (r['count'] as num).toInt(),

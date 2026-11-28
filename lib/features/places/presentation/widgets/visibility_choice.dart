@@ -165,11 +165,15 @@ Future<Place> saveAsMine(
   final prefs = await SharedPreferences.getInstance();
   final anonymous = lastAnonymous(prefs, 'save');
   final place = await save(anonymous);
-  if (prefs.getBool(firstNoteKey) != true) {
+  // The server ignores visibility on a re-save, so what it returned decides: only a public save has a note to give.
+  if (place.visibility == SaveVisibility.public &&
+      prefs.getBool(firstNoteKey) != true) {
     await prefs.setBool(firstNoteKey, true);
     messenger.showSnackBar(
       SnackBar(
-        content: Text(anonymous ? l.saveFirstNoteAnonymous : l.saveFirstNote),
+        content: Text(
+          place.anonymous ? l.saveFirstNoteAnonymous : l.saveFirstNote,
+        ),
         duration: const Duration(seconds: 8),
         action: SnackBarAction(
           label: l.saveFirstNoteChange,

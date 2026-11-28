@@ -10,3 +10,10 @@ bool lastAnonymous(SharedPreferences prefs, String kind) =>
 
 Future<void> rememberAnonymous(SharedPreferences prefs, String kind, bool v) =>
     prefs.setBool(_anonymousKey(kind), v);
+
+/// Per account, not per phone: forgotten on sign-out.
+Future<void> clearSavePrefs(SharedPreferences prefs) => Future.wait([
+  prefs.remove(firstNoteKey),
+  prefs.remove(_anonymousKey('save')),
+  prefs.remove(_anonymousKey('review')),
+]);

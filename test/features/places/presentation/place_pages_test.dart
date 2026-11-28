@@ -2179,7 +2179,7 @@ void main() {
 
     testWidgets('Change opens the choice for that save', (t) async {
       repo = nearbyRepo();
-      repo.saveBranchResult = place(id: 'a');
+      repo.saveBranchResult = place(id: 'a', visibility: SaveVisibility.public);
       await pump(t, PlacesListPage(locate: () async => (lat: 3.1, lng: 101.7)));
       await t.pumpAndSettle();
       await saveNearby(t);

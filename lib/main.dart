@@ -31,6 +31,7 @@ import 'features/owner/data/owner_repository_impl.dart';
 import 'features/owner/domain/owner_repository.dart';
 import 'features/places/data/places_repository_impl.dart';
 import 'features/places/presentation/places_controller.dart';
+import 'features/places/presentation/save_prefs.dart';
 import 'features/push/push_controller.dart';
 import 'features/push/push_messaging.dart';
 import 'features/recipes/data/recipes_repository_impl.dart';
@@ -88,6 +89,7 @@ Future<void> main() async {
       recipes.clear();
       shopping.clear();
       family.clear();
+      clearSavePrefs(prefs);
     }
   });
   final ShareRepository shareRepo = ShareRepositoryImpl(api.dio);
