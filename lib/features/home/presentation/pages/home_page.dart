@@ -134,7 +134,10 @@ class _HomePageState extends State<HomePage> {
       }
     }
 
-    WidgetsBinding.instance.addPostFrameCallback((_) => refresh());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      refresh();
+      if (mounted) recoverLostPhoto(context);
+    });
     _life = AppLifecycleListener(onResume: refresh);
   }
 
