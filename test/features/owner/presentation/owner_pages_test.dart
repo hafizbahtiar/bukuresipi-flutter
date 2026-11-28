@@ -362,6 +362,26 @@ void main() {
       expect(find.text('Bad note'), findsNothing);
     });
 
+    testWidgets('a failed note read keeps the review rows', (t) async {
+      repo.reviewReportGroups = [
+        ReviewReportGroup(
+          reviewId: 'r-1',
+          stars: 1,
+          text: 'Review yang salah.',
+          author: 'Aina',
+          hidden: false,
+          createdAt: at,
+          count: 2,
+          reasons: const ['spam'],
+          updatedAt: at,
+        ),
+      ];
+      repo.noteReportsError = Exception('offline');
+      await pump(t, const OwnerReviewReportsPage());
+      expect(find.text('Review yang salah.'), findsOneWidget);
+      expect(find.text("Couldn't load note reports."), findsOneWidget);
+    });
+
     testWidgets('a hidden note is shown again', (t) async {
       repo.hiddenNotes = [
         HiddenNote(

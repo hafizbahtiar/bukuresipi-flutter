@@ -1562,5 +1562,6 @@
   "ownerNoteHideConfirm": "Sembunyikan nota ini daripada orang lain? Penyimpan masih nampak.",
   "ownerNoteKeepConfirm": "Kekalkan nota ini kelihatan dan tutup laporan?",
   "ownerHiddenNotes": "Nota",
-  "ownerUnhideNoteConfirm": "Berhenti sembunyikan nota ini? Semua yang boleh melihat simpanan itu boleh membacanya semula."
+  "ownerUnhideNoteConfirm": "Berhenti sembunyikan nota ini? Semua yang boleh melihat simpanan itu boleh membacanya semula.",
+  "ownerNoteReportsFailed": "Laporan nota tidak dapat dimuatkan."
 }

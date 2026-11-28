@@ -224,7 +224,10 @@ class FakeOwner implements OwnerRepository {
   var hiddenNotes = <HiddenNote>[];
 
   @override
-  Future<List<NoteReport>> noteReports() async => noteReportList;
+  Future<List<NoteReport>> noteReports() async =>
+      noteReportsError == null ? noteReportList : throw noteReportsError!;
+
+  Object? noteReportsError;
 
   @override
   Future<void> resolveNoteReport(String saveId, {required bool hide}) async =>

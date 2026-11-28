@@ -137,7 +137,9 @@ class _OwnerPlaceListPageState extends State<OwnerPlaceListPage> {
         toolbarHeight: 76,
         title: NotebookTitle(l.ownerPlaces),
         bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(112),
+          preferredSize: const Size.fromHeight(
+            kMinInteractiveDimension * 2 + spaceM,
+          ),
           child: Column(
             children: [
               Padding(
@@ -165,7 +167,7 @@ class _OwnerPlaceListPageState extends State<OwnerPlaceListPage> {
               ),
               SizedBox(
                 width: double.infinity,
-                height: 48,
+                height: kMinInteractiveDimension,
                 child: SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   padding: const EdgeInsets.symmetric(horizontal: spaceM),
@@ -202,7 +204,7 @@ class _OwnerPlaceListPageState extends State<OwnerPlaceListPage> {
             ? ListView(
                 children: [
                   Padding(
-                    padding: const EdgeInsets.all(32),
+                    padding: const EdgeInsets.all(spaceL + spaceS),
                     child: Text(
                       l.ownerPlacesEmpty,
                       textAlign: TextAlign.center,

@@ -4314,5 +4314,7 @@
   "ownerHiddenNotes": "Notes",
   "@ownerHiddenNotes": {},
   "ownerUnhideNoteConfirm": "Stop hiding this note? Everyone who can see the save can read it again.",
-  "@ownerUnhideNoteConfirm": {}
+  "@ownerUnhideNoteConfirm": {},
+  "ownerNoteReportsFailed": "Couldn't load note reports.",
+  "@ownerNoteReportsFailed": {}
 }

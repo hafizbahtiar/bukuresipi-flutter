@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
-
-import '../../../../core/widgets/base.dart';
-
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_theme_constant.dart';
-import '../../../places/presentation/widgets/owner_panel.dart';
+import '../../../../core/widgets/base.dart';
+import '../../../../core/widgets/load_view.dart';
 import '../../../../core/widgets/notebook.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../auth/presentation/auth_text.dart';
+import '../../../places/presentation/widgets/owner_panel.dart';
 import '../../domain/owner.dart';
 import '../../domain/owner_repository.dart';
-import '../../../../core/widgets/load_view.dart';
 
 /// Owner moderation queue: reviews reported by the community; hide the text or keep it.
 class OwnerReviewReportsPage extends StatefulWidget {
@@ -25,6 +23,7 @@ class OwnerReviewReportsPage extends StatefulWidget {
 class _OwnerReviewReportsPageState extends State<OwnerReviewReportsPage> {
   List<ReviewReportGroup>? _groups;
   List<NoteReport> _notes = const [];
+  bool _notesFailed = false;
   Object? _error;
   bool _loading = true;
 
@@ -39,11 +38,17 @@ class _OwnerReviewReportsPageState extends State<OwnerReviewReportsPage> {
     try {
       final repo = context.read<OwnerRepository>();
       final groups = await repo.reviewReports();
-      final notes = await repo.noteReports();
+      // The review queue still shows when only the notes fail to load.
+      var notesFailed = false;
+      final notes = await repo.noteReports().catchError((_) {
+        notesFailed = true;
+        return <NoteReport>[];
+      });
       if (mounted) {
         setState(() {
           _groups = groups;
           _notes = notes;
+          _notesFailed = notesFailed;
           _error = null;
         });
       }
@@ -117,7 +122,21 @@ class _OwnerReviewReportsPageState extends State<OwnerReviewReportsPage> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.only(bottom: 24),
                   children: [
-                    if (groups.isEmpty && _notes.isEmpty)
+                    if (_notesFailed)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          notebookGutter + 10,
+                          spaceS,
+                          spaceM,
+                          0,
+                        ),
+                        child: Text(
+                          l.ownerNoteReportsFailed,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: nb.inkSoft),
+                        ),
+                      ),
+                    if (groups.isEmpty && _notes.isEmpty && !_notesFailed)
                       NotebookRow(
                         minHeight: 110,
                         mark: Icon(
