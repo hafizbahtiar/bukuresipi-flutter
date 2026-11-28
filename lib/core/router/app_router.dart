@@ -43,6 +43,7 @@ import '../../features/owner/presentation/pages/owner_testers_page.dart';
 import '../../features/owner/presentation/pages/owner_review_reports_page.dart';
 import '../../features/owner/presentation/pages/owner_shares_page.dart';
 import '../../features/owner/presentation/pages/owner_places_page.dart';
+import '../../features/owner/presentation/pages/owner_place_page.dart';
 import '../../features/owner/presentation/pages/owner_users_page.dart';
 import '../../features/recipes/presentation/pages/recipe_detail_page.dart';
 import '../../features/shares/presentation/share_page.dart';
@@ -241,9 +242,8 @@ GoRouter buildRouter(
             routes: [
               _page(
                 path: ':branchId',
-                builder: (_, state) => OwnerPlaceStubPage(
-                  branchId: state.pathParameters['branchId']!,
-                ),
+                builder: (_, state) =>
+                    OwnerPlacePage(branchId: state.pathParameters['branchId']!),
               ),
             ],
           ),

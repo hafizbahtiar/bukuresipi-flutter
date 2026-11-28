@@ -7,6 +7,8 @@ import 'package:bukuresipi_flutter/features/recipes/domain/recipe_variant.dart';
 import 'package:bukuresipi_flutter/features/owner/data/owner_repository_impl.dart';
 import 'package:bukuresipi_flutter/features/owner/domain/owner.dart';
 import 'package:bukuresipi_flutter/features/owner/domain/owner_repository.dart';
+import 'package:bukuresipi_flutter/features/places/domain/market.dart';
+import 'package:bukuresipi_flutter/features/places/domain/saver.dart';
 
 Meter meter({
   String code = 'geo:nominatim',
@@ -215,8 +217,15 @@ class FakeOwner implements OwnerRepository {
   Object? placesError;
 
   @override
-  Future<OwnerPlaceDetail> place(String branchId) async =>
-      throw UnimplementedError();
+  Future<OwnerPlaceDetail> place(String branchId) async {
+    placeReads.add(branchId);
+    if (placeError != null) throw placeError!;
+    return placeDetail;
+  }
+
+  final placeReads = <String>[];
+  Object? placeError;
+  var placeDetail = ownerPlaceDetail();
 
   var noteReportList = <NoteReport>[];
   final resolvedNotes = <(String, bool)>[];
@@ -772,3 +781,36 @@ class FakeOwner implements OwnerRepository {
   catalogueRows() async =>
       (makers: '| 122 | Kilang Baru |', brands: '', products: '');
 }
+
+/// One branch as GET /owner/places/:branchId sends it: two savers (one anonymous), one report.
+OwnerPlaceDetail ownerPlaceDetail({List<MarketDay> marketDays = const []}) =>
+    OwnerPlaceDetail(
+      branchId: 'b-1',
+      placeId: 'r-1',
+      name: 'Nasi Kandar Pelita',
+      label: 'Jalan Ampang',
+      address: 'Jalan Ampang 1',
+      city: 'Kuala Lumpur',
+      state: 'Wilayah Persekutuan',
+      lat: 3.1579,
+      lng: 101.7116,
+      pinSource: 'user',
+      cover: 'c-1',
+      savers: const [
+        OwnerSaver(
+          name: 'Aishah Rahman',
+          visibility: SaveVisibility.public,
+          anonymous: true,
+          note: 'Roti canai sedap',
+        ),
+        OwnerSaver(
+          name: 'Lim Wei',
+          visibility: SaveVisibility.family,
+          anonymous: false,
+        ),
+      ],
+      reports: const [
+        OwnerPlaceReport(field: 'address', count: 3, summary: 'Jalan Ampang 2'),
+      ],
+      marketDays: marketDays,
+    );

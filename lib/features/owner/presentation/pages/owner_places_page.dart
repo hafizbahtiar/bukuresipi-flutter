@@ -266,15 +266,3 @@ class _PlaceTile extends StatelessWidget {
     );
   }
 }
-
-/// A8 replaces this with the branch page.
-class OwnerPlaceStubPage extends StatelessWidget {
-  const OwnerPlaceStubPage({super.key, required this.branchId});
-
-  final String branchId;
-
-  @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(toolbarHeight: 76, title: NotebookTitle(branchId)),
-  );
-}

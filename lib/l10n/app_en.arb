@@ -4316,5 +4316,19 @@
   "ownerUnhideNoteConfirm": "Stop hiding this note? Everyone who can see the save can read it again.",
   "@ownerUnhideNoteConfirm": {},
   "ownerNoteReportsFailed": "Couldn't load note reports.",
-  "@ownerNoteReportsFailed": {}
+  "@ownerNoteReportsFailed": {},
+  "ownerPlaceTabSaved": "Saved by",
+  "@ownerPlaceTabSaved": {},
+  "ownerPlaceNoSavers": "No one has saved this place.",
+  "@ownerPlaceNoSavers": {},
+  "ownerPlaceNoReports": "No open reports.",
+  "@ownerPlaceNoReports": {},
+  "ownerPlaceMerge": "Merge with another place",
+  "@ownerPlaceMerge": {},
+  "ownerPlaceMergeNone": "No other place with a similar name.",
+  "@ownerPlaceMergeNone": {},
+  "ownerPlaceCoverSet": "Has a cover photo",
+  "@ownerPlaceCoverSet": {},
+  "ownerPlaceEditNeedsBook": "This restaurant is not in your book, so its type and cuisine are not known here yet.",
+  "@ownerPlaceEditNeedsBook": {}
 }

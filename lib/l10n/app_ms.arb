@@ -1563,5 +1563,12 @@
   "ownerNoteKeepConfirm": "Kekalkan nota ini kelihatan dan tutup laporan?",
   "ownerHiddenNotes": "Nota",
   "ownerUnhideNoteConfirm": "Berhenti sembunyikan nota ini? Semua yang boleh melihat simpanan itu boleh membacanya semula.",
-  "ownerNoteReportsFailed": "Laporan nota tidak dapat dimuatkan."
+  "ownerNoteReportsFailed": "Laporan nota tidak dapat dimuatkan.",
+  "ownerPlaceTabSaved": "Disimpan oleh",
+  "ownerPlaceNoSavers": "Tiada yang menyimpan tempat ini.",
+  "ownerPlaceNoReports": "Tiada laporan terbuka.",
+  "ownerPlaceMerge": "Gabung dengan tempat lain",
+  "ownerPlaceMergeNone": "Tiada tempat lain dengan nama yang serupa.",
+  "ownerPlaceCoverSet": "Ada gambar muka depan",
+  "ownerPlaceEditNeedsBook": "Restoran ini tiada dalam buku anda, jadi jenis dan masakannya belum diketahui di sini."
 }

@@ -62,6 +62,15 @@ photos, or Open Food Facts' from the fill, sent after Save). Credits names Open 
 Brand logos: the brand form's photo field + "Cari logo dengan AI" (pictures from its site, tap one), sent after Save;
 a product without its own photo shows its brand's logo (the server picks), a brand pick shows its logo.
 
+Owner places (`features/owner/`): Owner > Places (`/owner/places`, `owner_places_page.dart`: every branch, 50 a page, search + filter
+all/hidden/hand pin/reported/no pin/closed) opens `/owner/places/:branchId` (`owner_place_page.dart`, `OwnerPlacePage`; tabs
+Details, Saved by with real names, level and anonymous tags and the note, Reports). Here, and only here, the owner edits for
+everyone: the pencil is `BranchEditPage(canEditShared: true)` (sends `scope: 'owner'`; AI draft, JAKIM check, pin search and the
+Days/Hours tab, shown for a market only once the server says so, live inside it); ⋮ has Edit place (`PlaceEditPage`, needs the
+restaurant in the owner's own book), Check branches, Change cover, Merge (`MergeSheet`), Delete branch. After an edit the page
+reads again; after a merge or delete it pops to the list. User place pages (book, map sheets, branch pages) show the owner exactly
+what any user sees and save with `scope: 'self'`: no owner tool is on them.
+
 Ingredients (owner): Owner > Bahan dan nama lain (`owner_ingredient_list_page.dart`, also the gaps page's ⋮) lists
 every ingredient; its page (`owner_ingredient_page.dart`, `/owner/ingredient/:id`) only shows (tabs: other names,
 may be the same); Edit (`owner_ingredient_edit_page.dart`, `/:id/edit`, EditTabs) renames (the old name stays as

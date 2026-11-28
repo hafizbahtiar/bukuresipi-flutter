@@ -446,6 +446,21 @@ class OwnerPlaceDetail {
   final List<MarketDay> marketDays;
 
   bool get closed => closedAt != null;
+
+  /// As the place screens' branch, for the shared edit page.
+  Branch get branch => Branch(
+    id: branchId,
+    label: label,
+    address: address,
+    city: city,
+    state: state,
+    lat: lat,
+    lng: lng,
+    pinSource: pinSource,
+    closed: closed,
+    halalCert: halalCert,
+    cover: cover,
+  );
 }
 
 /// A public note under report (GET /owner/note-reports); [author] is the real name.
