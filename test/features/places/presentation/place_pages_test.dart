@@ -16,6 +16,7 @@ import 'dart:ui' show Tristate;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/widgets/merge_sheet.dart';
+import 'package:bukuresipi_flutter/features/places/presentation/widgets/nearby_sheet.dart';
 import 'package:provider/provider.dart';
 
 import 'package:bukuresipi_flutter/features/shares/domain/share.dart';
@@ -776,10 +777,6 @@ void main() {
           place(id: 'c', name: 'Kedai Tiga'),
         ];
       await pump(t, const PlacesListPage());
-      expect(
-        find.byKey(const ValueKey('book-filter-mine')),
-        findsNothing,
-      ); // not in a family
       expect(find.text('Been there · 1'), findsOneWidget);
       expect(find.text('Want to try · 2'), findsOneWidget);
       await tapKey(t, 'book-visit-toTry');
@@ -809,10 +806,62 @@ void main() {
     expect(find.text('Your regular'), findsOneWidget);
   });
 
-  testWidgets('Book: no receipts and no family, no filter row', (t) async {
-    repo = FakePlaces()..places = [place(id: 'a')];
-    await pump(t, const PlacesListPage());
-    expect(find.byKey(const ValueKey('book-filters')), findsNothing);
+  testWidgets(
+    'list All includes a nearby unsaved place, Mine only own saves, Family only family',
+    (t) async {
+      repo = FakePlaces()
+        ..places = [
+          place(id: 'a', name: 'Kedai Satu'),
+          place(
+            id: 'b',
+            name: 'Kedai Dua',
+            mine: false,
+            savedBy: [(name: 'Siti', isMe: false, userId: 'u-2', avatar: null)],
+          ),
+        ]
+        ..nearbyResults = [
+          nearbyBranch(branchId: 'b-1', name: 'Kedai Satu', saved: true),
+          nearbyBranch(branchId: 'b-9', name: 'Warung Orang'),
+        ];
+      await pump(t, PlacesListPage(locate: () async => (lat: 3.1, lng: 101.7)));
+      await t.pumpAndSettle();
+      // The default is All; a book row wins over the same nearby row.
+      expect(find.text('Kedai Satu'), findsOneWidget);
+      expect(find.text('Kedai Dua'), findsOneWidget);
+      expect(find.text('Warung Orang'), findsOneWidget);
+      await tapKey(t, 'book-filter-mine');
+      expect(find.text('Kedai Satu'), findsOneWidget);
+      expect(find.text('Kedai Dua'), findsNothing);
+      expect(find.text('Warung Orang'), findsNothing);
+      await tapKey(t, 'book-filter-family');
+      expect(find.text('Kedai Satu'), findsNothing);
+      expect(find.text('Kedai Dua'), findsOneWidget);
+      expect(find.text('Warung Orang'), findsNothing);
+    },
+  );
+
+  testWidgets('list All with no known position is the book only', (t) async {
+    repo = FakePlaces()
+      ..places = [place(id: 'a', name: 'Kedai Satu')]
+      ..nearbyResults = [nearbyBranch(branchId: 'b-9', name: 'Warung Orang')];
+    await pump(t, PlacesListPage(locate: () async => null));
+    await t.pumpAndSettle();
+    expect(find.text('Kedai Satu'), findsOneWidget);
+    expect(find.text('Warung Orang'), findsNothing);
+    expect(repo.nearbyCalls, isEmpty);
+  });
+
+  testWidgets('a nearby row in the list opens the unsaved-place sheet', (
+    t,
+  ) async {
+    repo = FakePlaces()
+      ..places = [place(id: 'a', name: 'Kedai Satu')]
+      ..nearbyResults = [nearbyBranch(branchId: 'b-9', name: 'Warung Orang')];
+    await pump(t, PlacesListPage(locate: () async => (lat: 3.1, lng: 101.7)));
+    await t.pumpAndSettle();
+    await tapKey(t, 'nearby-card-b-9');
+    await t.pumpAndSettle();
+    expect(find.byType(NearbySheet), findsOneWidget);
   });
 
   testWidgets(

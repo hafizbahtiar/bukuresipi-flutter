@@ -51,6 +51,16 @@ Future<({double lat, double lng})?> startPosition() async {
   return p == null ? null : (lat: p.latitude, lng: p.longitude);
 }
 
+/// The phone's last known position, or null: never asks for permission, never waits for a fix.
+Future<({double lat, double lng})?> lastKnownPosition() async {
+  try {
+    final p = await Geolocator.getLastKnownPosition();
+    return p == null ? null : (lat: p.latitude, lng: p.longitude);
+  } catch (_) {
+    return null; // no permission (yet) or no location service
+  }
+}
+
 /// Why [currentPosition] gave nothing: what the user can do about it differs.
 enum LocationIssue { serviceOff, blocked, refused, noFix }
 

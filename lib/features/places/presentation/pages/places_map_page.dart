@@ -13,8 +13,6 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/notebook.dart';
 import '../../../auth/presentation/auth_controller.dart';
-import '../../../owner/domain/owner.dart';
-import '../../../owner/domain/owner_repository.dart';
 import '../../domain/market.dart';
 import '../../domain/nearby_branch.dart';
 import '../../domain/nearby_math.dart';
@@ -102,36 +100,8 @@ class _PlacesMapPageState extends State<PlacesMapPage>
   bool _marketsLoading = false;
   late String? _focusMarket = widget.focusMarket;
 
-  /// Only the owner sees restaurants other users saved: every pinned one (GET /owner/places), switchable in the
-  /// legend. Users see their own and their family's only (other users' places: later, to be designed).
-  late final bool _owner =
-      context.read<AuthController>().user?.isOwner ?? false;
-  late bool _showCommunity = _owner;
-  List<OwnerPlace> _all = const [];
-
-  Future<void> _loadAll() async {
-    if (!_owner) return;
-    try {
-      // A.2 deletes this layer; until then only pinned rows are drawn.
-      _all = [
-        for (final o in (await context.read<OwnerRepository>().places()).places)
-          if (o.lat != null) o,
-      ];
-      if (mounted) unawaited(_draw());
-    } catch (_) {
-      // The owner's extra layer only; the map works without it.
-    }
-  }
-
-  List<NearbyBranch> get _shownNearby => _showCommunity
-      ? _nearby
-      : [
-          for (final n in _nearby)
-            if (n.saved) n,
-        ];
-
   /// What the sheet shows: null = the list (near me); else a NearbyBranch, (Place, Branch?), PlaceHit,
-  /// OwnerPlace, [_unpinned] or a map label ([MapLabel]). [_shown] bumps on each pick: the sheet rises for it.
+  /// [_unpinned] or a map label ([MapLabel]). [_shown] bumps on each pick: the sheet rises for it.
   Object? _selected;
   int _shown = 0;
   final _sheet = DraggableScrollableController();
@@ -161,7 +131,6 @@ class _PlacesMapPageState extends State<PlacesMapPage>
     _places.changes.addListener(_loadNearby);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _askLocationOnce();
-      _loadAll();
     });
   }
 
@@ -702,19 +671,7 @@ class _PlacesMapPageState extends State<PlacesMapPage>
       await _paintMarkets();
       if (!mounted) return;
     }
-    final nearby = [
-      for (final n in _nearby)
-        if (!n.saved && _showCommunity && _all.isEmpty) n,
-    ];
-    final mineIds = {
-      for (final p in places)
-        for (final b in p.pins) b.id,
-    };
-    final all = [
-      if (_showCommunity)
-        for (final a in _all)
-          if (!mineIds.contains(a.branchId)) a,
-    ];
+    final nearby = othersNearby(_nearby, places);
     final features = <Map<String, dynamic>>[];
     _features.clear();
     void add(
@@ -736,19 +693,11 @@ class _PlacesMapPageState extends State<PlacesMapPage>
       });
     }
 
-    for (final a in all) {
-      add(
-        a.lat!,
-        a.lng!,
-        {..._mark(MapMark.forSource(a.pinSource), nb), 'z': 0, 'book': false},
-        {'ownerBranch': a.branchId},
-      );
-    }
     for (final n in nearby) {
       add(
         n.lat,
         n.lng,
-        {..._mark(MapMark.otherMap, nb), 'z': 0, 'book': false},
+        {..._mark(MapMark.other, nb), 'z': 0, 'book': false},
         {'nearbyBranch': n.branchId},
       );
     }
@@ -893,19 +842,6 @@ class _PlacesMapPageState extends State<PlacesMapPage>
 
   void _onTap(Map<dynamic, dynamic>? data) {
     if (!mounted) return;
-    final ownerBranch = data?['ownerBranch'] as String?;
-    if (ownerBranch != null) {
-      final nearby = _nearby
-          .where((n) => n.branchId == ownerBranch)
-          .firstOrNull;
-      final all = _all.where((a) => a.branchId == ownerBranch).firstOrNull;
-      if (nearby != null) {
-        _showNearby(nearby);
-      } else if (all != null) {
-        _show(all, lat: all.branch.lat, lng: all.branch.lng);
-      }
-      return;
-    }
     final nearbyBranch = data?['nearbyBranch'] as String?;
     if (nearbyBranch != null) {
       final nearby = _nearby
@@ -1118,7 +1054,7 @@ class _PlacesMapPageState extends State<PlacesMapPage>
   Widget _nearbyList(AppLocalizations l) {
     final nb = Notebook.of(context);
     final text = Theme.of(context).textTheme;
-    final shown = _shownNearby;
+    final shown = _nearby;
     final unpinned = _places.unpinned.length;
     return ListView(
       key: const ValueKey('map-sheet-list'),
@@ -1184,7 +1120,6 @@ class _PlacesMapPageState extends State<PlacesMapPage>
     final NearbyBranch n => _nearbySheet(n),
     (final Place p, final Branch? b) => PinSheet(place: p, branch: b),
     final PlaceHit h => SearchHitSheet(hit: h, places: _places),
-    final OwnerPlace o => OwnerPlaceSheet(place: o, onChanged: _loadAll),
     final MapLabel label => MapLabelSheet(label: label),
     final Market m => MarketSheet(
       market: m,
@@ -1299,14 +1234,7 @@ class _PlacesMapPageState extends State<PlacesMapPage>
                         onPressed: _toggleTilt,
                       ),
                       const SizedBox(height: 8),
-                      MapLegendButton(
-                        owner: _owner,
-                        showCommunity: _showCommunity,
-                        onShowCommunity: (on) {
-                          setState(() => _showCommunity = on);
-                          unawaited(_draw());
-                        },
-                      ),
+                      const MapLegendButton(),
                     ],
                   ),
                 ),

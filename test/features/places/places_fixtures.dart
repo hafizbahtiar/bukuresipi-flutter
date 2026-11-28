@@ -67,8 +67,13 @@ Place place({
   ({int outlets, String url})? brand,
   bool visited = false,
   bool regular = false,
+  bool mine = true,
+  List<({String? name, bool isMe, String? userId, String? avatar})> savedBy =
+      const [],
 }) => Place(
   id: id,
+  mine: mine,
+  savedBy: savedBy,
   visited: visited,
   regular: regular,
   sourceUrl: sourceUrl,
