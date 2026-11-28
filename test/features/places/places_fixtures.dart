@@ -221,6 +221,12 @@ class FakePlaces implements PlacesRepository {
   final searches = <(String, bool)>[];
   final savedPois = <String>[];
 
+  /// What each save sent: (branch or poi id, visibility, anonymous).
+  final saves = <(String, SaveVisibility, bool)>[];
+
+  /// What each [setVisibility] sent as `anonymous` (null = not sent), by place id.
+  final anonymousSent = <String, bool?>{};
+
   @override
   Future<List<PlaceHit>> search(
     String query,
@@ -362,6 +368,7 @@ class FakePlaces implements PlacesRepository {
     bool anonymous = false,
   }) async {
     savedPois.add(poiId);
+    saves.add((poiId, visibility, anonymous));
     return saveBranchResult ?? place();
   }
 
@@ -373,6 +380,7 @@ class FakePlaces implements PlacesRepository {
   }) async {
     if (saveBranchError != null) throw saveBranchError!;
     savedBranches.add(branchId);
+    saves.add((branchId, visibility, anonymous));
     return saveBranchResult ?? place();
   }
 
@@ -398,6 +406,7 @@ class FakePlaces implements PlacesRepository {
   }) async {
     if (error != null) throw error!;
     visibilities[id] = v;
+    anonymousSent[id] = anonymous;
   }
 
   SaversPage saversPage = const SaversPage(count: 0, savers: []);

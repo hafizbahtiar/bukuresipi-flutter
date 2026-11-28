@@ -3,6 +3,7 @@ import 'package:bukuresipi_flutter/features/auth/presentation/auth_controller.da
 import 'package:bukuresipi_flutter/features/family/presentation/family_controller.dart';
 import 'package:bukuresipi_flutter/features/places/domain/place.dart';
 import 'package:bukuresipi_flutter/features/places/domain/rating.dart';
+import 'package:bukuresipi_flutter/features/places/domain/saver.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/pages/branch_edit_page.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/pages/branch_page.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/pages/place_detail_page.dart';
@@ -16,6 +17,7 @@ import 'dart:ui' show Tristate;
 
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/widgets/merge_sheet.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/widgets/nearby_sheet.dart';
 import 'package:provider/provider.dart';
@@ -52,6 +54,8 @@ void main() {
   late FakeShares fakeShares;
   late FakeRecipes fakeRecipes;
   var shared = <Share>[];
+  // A save reads the "Show my name" switch from the phone.
+  setUp(() => SharedPreferences.setMockInitialValues({}));
 
   Future<void> pump(
     WidgetTester t,
@@ -2048,6 +2052,171 @@ void main() {
       expect(field.top, greaterThanOrEqualTo(0));
     },
   );
+  group('who sees a save', () {
+    Future<void> bigPage(WidgetTester t) async {
+      await t.binding.setSurfaceSize(const Size(800, 2400));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+    }
+
+    Future<void> showChoice(WidgetTester t, String text) async {
+      await tapKey(t, 'place-tab-note');
+      final f = find.text(text);
+      await t.ensureVisible(f);
+      await t.pumpAndSettle();
+    }
+
+    testWidgets('picking Only me sends visibility private', (t) async {
+      await bigPage(t);
+      repo = FakePlaces()..places = [place(id: 'a')];
+      await pump(t, const PlaceDetailPage(id: 'a'));
+      await showChoice(t, 'Only me');
+      await t.tap(find.text('Only me'));
+      await t.pumpAndSettle();
+      expect(repo.visibilities, {'a': SaveVisibility.private});
+      expect(repo.anonymousSent['a'], isNull); // only Everyone sends it
+    });
+
+    testWidgets('Family is disabled outside a family, with a hint', (t) async {
+      await bigPage(t);
+      repo = FakePlaces()..places = [place(id: 'a')];
+      await pump(t, const PlaceDetailPage(id: 'a'));
+      await showChoice(t, 'Family');
+      await t.tap(find.text('Family'));
+      await t.pumpAndSettle();
+      expect(repo.visibilities, isEmpty);
+      expect(find.text('Join a family to share with it'), findsOneWidget);
+    });
+
+    testWidgets('Family is a choice inside a family', (t) async {
+      await bigPage(t);
+      repo = FakePlaces()
+        ..places = [
+          place(id: 'a').copyWith(visibility: SaveVisibility.private),
+        ];
+      final family = FamilyController(FakeFamily()..current = aFamily());
+      await family.load();
+      await pump(t, const PlaceDetailPage(id: 'a'), family: family);
+      await t.pumpAndSettle();
+      await showChoice(t, 'Family');
+      await t.tap(find.text('Family'));
+      await t.pumpAndSettle();
+      expect(repo.visibilities, {'a': SaveVisibility.family});
+      expect(find.text('Join a family to share with it'), findsNothing);
+    });
+
+    testWidgets(
+      'the anonymous switch is sent and remembered for the next save',
+      (t) async {
+        await bigPage(t);
+        repo = FakePlaces()..places = [place(id: 'a')];
+        await pump(t, const PlaceDetailPage(id: 'a'));
+        await showChoice(t, 'Everyone');
+        await t.tap(find.text('Everyone'));
+        await t.pumpAndSettle();
+        await t.tap(find.byType(Switch).last);
+        await t.pumpAndSettle();
+        expect(repo.visibilities, {'a': SaveVisibility.public});
+        expect(repo.anonymousSent['a'], isTrue);
+        expect(
+          (await SharedPreferences.getInstance()).getBool('save.anonymous'),
+          isTrue,
+        );
+      },
+    );
+
+    Future<void> saveNearby(WidgetTester t) async {
+      await t.tap(find.byKey(const ValueKey('nearby-card-b-9')));
+      await t.pumpAndSettle();
+      await t.tap(
+        find
+            .descendant(
+              of: find.byType(NearbySheet),
+              matching: find.byType(FilledButton),
+            )
+            .first,
+      );
+      await t.pumpAndSettle();
+    }
+
+    FakePlaces nearbyRepo() => FakePlaces()
+      ..places = [place(id: 'a', name: 'Kedai Satu')]
+      ..nearbyResults = [nearbyBranch(branchId: 'b-9', name: 'Warung Orang')];
+
+    testWidgets('a new save sends visibility public by default', (t) async {
+      repo = nearbyRepo();
+      await pump(t, PlacesListPage(locate: () async => (lat: 3.1, lng: 101.7)));
+      await t.pumpAndSettle();
+      await saveNearby(t);
+      expect(repo.saves, [('b-9', SaveVisibility.public, false)]);
+    });
+
+    testWidgets('a save sends the remembered anonymous switch', (t) async {
+      SharedPreferences.setMockInitialValues({'save.anonymous': true});
+      repo = nearbyRepo();
+      await pump(t, PlacesListPage(locate: () async => (lat: 3.1, lng: 101.7)));
+      await t.pumpAndSettle();
+      await saveNearby(t);
+      expect(repo.saves, [('b-9', SaveVisibility.public, true)]);
+      expect(find.textContaining('masked name'), findsOneWidget);
+    });
+
+    testWidgets('the first save shows the note once, the second does not', (
+      t,
+    ) async {
+      repo = nearbyRepo();
+      await pump(t, PlacesListPage(locate: () async => (lat: 3.1, lng: 101.7)));
+      await t.pumpAndSettle();
+      await saveNearby(t);
+      expect(
+        find.text('Your name and note show on this place for everyone'),
+        findsOneWidget,
+      );
+      expect(find.text('Change'), findsOneWidget);
+      expect(
+        (await SharedPreferences.getInstance()).getBool('save.firstNoteShown'),
+        isTrue,
+      );
+      ScaffoldMessenger.of(t.element(find.byType(PlacesListPage)))
+          .clearSnackBars();
+      await t.pumpAndSettle();
+      repo.nearbyResults = [
+        nearbyBranch(branchId: 'b-9', name: 'Warung Orang'),
+      ];
+      await saveNearby(t);
+      expect(repo.saves.length, 2);
+      expect(
+        find.text('Your name and note show on this place for everyone'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('Change opens the choice for that save', (t) async {
+      repo = nearbyRepo();
+      repo.saveBranchResult = place(id: 'a');
+      await pump(t, PlacesListPage(locate: () async => (lat: 3.1, lng: 101.7)));
+      await t.pumpAndSettle();
+      await saveNearby(t);
+      await t.tap(find.text('Change'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Only me'));
+      await t.pumpAndSettle();
+      expect(repo.visibilities, {'a': SaveVisibility.private});
+    });
+
+    testWidgets('a failed save shows no note and leaves the pref unset', (
+      t,
+    ) async {
+      repo = nearbyRepo()..saveBranchError = Exception('no');
+      await pump(t, PlacesListPage(locate: () async => (lat: 3.1, lng: 101.7)));
+      await t.pumpAndSettle();
+      await saveNearby(t);
+      expect(find.text('Change'), findsNothing);
+      expect(
+        (await SharedPreferences.getInstance()).getBool('save.firstNoteShown'),
+        isNull,
+      );
+    });
+  });
 }
 
 /// Taps the widget with [key] (a tab, the ⋮ menu) and waits for it to settle.

@@ -29,6 +29,7 @@ import '../../../shares/presentation/widgets/share_image.dart';
 import '../../../recipes/presentation/pages/recipe_detail_page.dart'
     show RecipePreview, recipePhotoTag;
 import 'place_detail_page.dart' show PlacePhotoFlight, placePhotoTag;
+import '../widgets/visibility_choice.dart';
 
 enum PlacesFilter { all, mine, family }
 
@@ -86,7 +87,10 @@ class _PlacesListPageState extends State<PlacesListPage> {
         place: n,
         onEdited: _loadNearby,
         onSave: () async {
-          await places.saveBranch(n.branchId);
+          await saveAsMine(
+            context,
+            (a) => places.saveBranch(n.branchId, anonymous: a),
+          );
           await _loadNearby();
         },
       ),
@@ -496,7 +500,7 @@ class PlaceTile extends StatelessWidget {
               children: [
                 if (place.private)
                   Tooltip(
-                    message: l.placeOnlyMe,
+                    message: l.visibilityOnlyMe,
                     child: Icon(
                       Icons.lock_outline,
                       size: 18,

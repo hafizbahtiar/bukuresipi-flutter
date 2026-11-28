@@ -13,6 +13,7 @@ import '../places_controller.dart';
 import 'map_sheet.dart';
 import 'market_days.dart';
 import 'place_category.dart';
+import 'visibility_choice.dart';
 
 /// A market tapped on the map: what is on today, its days, then save or open it, and directions.
 class MarketSheet extends StatefulWidget {
@@ -45,7 +46,10 @@ class _MarketSheetState extends State<MarketSheet> {
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _saving = true);
     try {
-      final place = await widget.places.saveBranch(widget.market.branchId);
+      final place = await saveAsMine(
+        context,
+        (a) => widget.places.saveBranch(widget.market.branchId, anonymous: a),
+      );
       widget.onSaved(place.id);
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));

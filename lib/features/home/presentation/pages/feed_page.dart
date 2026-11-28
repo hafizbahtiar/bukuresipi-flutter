@@ -37,6 +37,7 @@ import '../../../places/presentation/widgets/nearby_sheet.dart';
 import '../../../recipes/domain/recipe.dart';
 import '../../../recipes/presentation/pages/recipe_detail_page.dart';
 import '../../../recipes/presentation/recipes_controller.dart';
+import '../../../places/presentation/widgets/visibility_choice.dart';
 
 enum FeedKind { all, recipes, restaurants }
 
@@ -306,7 +307,10 @@ class _FeedPageState extends State<FeedPage> {
         place: place,
         onEdited: _loadNearby,
         onSave: () async {
-          await places.saveBranch(place.branchId);
+          await saveAsMine(
+            context,
+            (a) => places.saveBranch(place.branchId, anonymous: a),
+          );
           await _loadNearby();
         },
       ),

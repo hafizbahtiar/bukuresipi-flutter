@@ -20,6 +20,7 @@ import 'map_sheet.dart';
 import 'market_days.dart';
 import 'notebook_rating.dart';
 import '../../../shares/presentation/widgets/share_image.dart';
+import 'visibility_choice.dart';
 
 /// What the map page's sheet shows for one thing: a pin, a search hit, a map label, the owner's place.
 
@@ -119,9 +120,12 @@ class _SearchHitSheetState extends State<SearchHitSheet> {
     final h = widget.hit;
     setState(() => _saving = true);
     try {
-      final place = await (h.branchId != null
-          ? widget.places.saveBranch(h.branchId!)
-          : widget.places.savePoi(h.poiId!));
+      final place = await saveAsMine(
+        context,
+        (a) => h.branchId != null
+            ? widget.places.saveBranch(h.branchId!, anonymous: a)
+            : widget.places.savePoi(h.poiId!, anonymous: a),
+      );
       close(place);
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));

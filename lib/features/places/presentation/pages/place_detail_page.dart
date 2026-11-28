@@ -25,6 +25,7 @@ import '../widgets/notebook_rating.dart';
 import '../widgets/place_category.dart';
 import '../widgets/place_report_sheet.dart';
 import '../widgets/unpinned_actions.dart';
+import '../widgets/visibility_choice.dart';
 
 /// One saved place as a notebook page; its actions (directions, save note, check branches, remove) float in a dock.
 /// The route `extra` from a card whose photo flies into the page's header: the page fades in instead of flipping.
@@ -122,22 +123,29 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
     if (branch == null) return;
     final router = GoRouter.of(context);
     try {
-      final saved = await context.read<PlacesController>().saveBranch(
-        branch.id,
+      final places = context.read<PlacesController>();
+      final saved = await saveAsMine(
+        context,
+        (a) => places.saveBranch(branch.id, anonymous: a),
+        savedText: l.placeSavedToMine,
       );
-      _snack(l.placeSavedToMine);
       router.replace('/places/${saved.id}');
     } catch (e) {
       _snack(errorText(l, e));
     }
   }
 
-  Future<void> _setPrivate(Place place, bool private) async {
+  Future<void> _setVisibility(
+    Place place,
+    SaveVisibility v,
+    bool? anonymous,
+  ) async {
     final l = AppLocalizations.of(context);
     try {
       await context.read<PlacesController>().setVisibility(
         place.id,
-        private ? SaveVisibility.private : SaveVisibility.family,
+        v,
+        anonymous: anonymous,
       );
     } catch (e) {
       _snack(errorText(l, e));
@@ -411,14 +419,6 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
             leading: const Icon(Icons.people_outline),
             title: Text(l.placeSavedBy(savers.join(', '))),
           ),
-        if (place.mine && inFamily)
-          SwitchListTile(
-            secondary: const Icon(Icons.lock_outline),
-            title: Text(l.placeOnlyMe),
-            subtitle: Text(l.placeOnlyMeHint),
-            value: place.private,
-            onChanged: (v) => _setPrivate(place, v),
-          ),
       ],
     );
 
@@ -541,6 +541,21 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                     controller: _note,
                     saving: _savingNote,
                     onSave: dirty ? () => _saveNote(place) : null,
+                  ),
+                  SectionHeader(l.visibilityTitle),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      spaceM,
+                      0,
+                      spaceM,
+                      spaceM,
+                    ),
+                    child: VisibilityChoice(
+                      value: place.visibility,
+                      anonymous: place.anonymous,
+                      inFamily: inFamily,
+                      onChanged: (v, a) => _setVisibility(place, v, a),
+                    ),
                   ),
                 ],
               ),

@@ -31,6 +31,7 @@ import '../widgets/north_button.dart';
 import '../widgets/unpinned_actions.dart';
 import '../widgets/view_mode_button.dart';
 import '../location.dart';
+import '../widgets/visibility_choice.dart';
 
 /// OpenFreeMap: free vector tiles, no key, no request cap; its styles carry the OpenStreetMap attribution.
 /// Liberty in light mode, Dark in dark mode; a switch reloads the style, and [_styleLoaded] redraws our layers.
@@ -985,7 +986,10 @@ class _PlacesMapPageState extends State<PlacesMapPage>
     place: place,
     onEdited: _loadNearby,
     onSave: () async {
-      final saved = await _places.saveBranch(place.branchId);
+      final saved = await saveAsMine(
+        context,
+        (a) => _places.saveBranch(place.branchId, anonymous: a),
+      );
       if (!mounted) return;
       // The saved place carries the branch's fresh rating: canRate is true now for a verified saver.
       final rating = saved.branches
