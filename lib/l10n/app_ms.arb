@@ -577,6 +577,8 @@
   "visibilityEveryone": "Semua orang",
   "visibilityFamily": "Keluarga",
   "visibilityOnlyMe": "Hanya saya",
+  "visibilityLineNamed": "Semua orang · Tunjuk nama saya",
+  "visibilityLineMasked": "Semua orang · nama disamarkan",
   "visibilityTitle": "Siapa boleh nampak simpanan ini",
   "visibilityFamilyHint": "Sertai keluarga untuk berkongsi dengannya",
   "visibilityShowName": "Tunjuk nama saya",

@@ -20,6 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/widgets/merge_sheet.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/widgets/nearby_sheet.dart';
+import 'package:bukuresipi_flutter/features/places/presentation/widgets/visibility_choice.dart';
 import 'package:provider/provider.dart';
 
 import 'package:bukuresipi_flutter/features/shares/domain/share.dart';
@@ -2025,6 +2026,8 @@ void main() {
       expect(t.widget<ButtonStyleButton>(save).enabled, isFalse);
       await t.enterText(find.byType(TextField), 'Order the ayam goreng');
       await t.pump();
+      await t.ensureVisible(save);
+      await t.pumpAndSettle();
       await t.tap(save);
       await t.pumpAndSettle();
       expect(repo.notes, {'a': 'Order the ayam goreng'});
@@ -2058,19 +2061,60 @@ void main() {
       addTearDown(() => t.binding.setSurfaceSize(null));
     }
 
+    // The choice's own segment (the header line may say the same word).
+    Finder seg(String text) => find.descendant(
+      of: find.byType(SegmentedButton<SaveVisibility>),
+      matching: find.text(text),
+    );
+
     Future<void> showChoice(WidgetTester t, String text) async {
       await tapKey(t, 'place-tab-note');
-      final f = find.text(text);
+      final f = seg(text);
       await t.ensureVisible(f);
       await t.pumpAndSettle();
     }
+
+    testWidgets('the header line shows the level; a tap opens the choice', (
+      t,
+    ) async {
+      repo = FakePlaces()
+        ..places = [place(id: 'a').copyWith(visibility: SaveVisibility.public)];
+      await pump(t, const PlaceDetailPage(id: 'a'));
+      expect(find.text('Everyone · Show my name'), findsOneWidget);
+      await tapKey(t, 'place-visibility-line');
+      expect(find.byType(SaveChoiceSheet), findsOneWidget);
+      await t.tap(
+        find.descendant(
+          of: find.byType(SaveChoiceSheet),
+          matching: find.text('Only me'),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(repo.visibilities, {'a': SaveVisibility.private});
+      expect(find.text('Only me'), findsWidgets);
+    });
+
+    testWidgets('a failed change does not remember the switch', (t) async {
+      await bigPage(t);
+      repo = FakePlaces()
+        ..places = [place(id: 'a').copyWith(visibility: SaveVisibility.public)];
+      await pump(t, const PlaceDetailPage(id: 'a'));
+      repo.error = Exception('no');
+      await showChoice(t, 'Everyone');
+      await t.tap(find.byType(Switch).last);
+      await t.pumpAndSettle();
+      expect(
+        (await SharedPreferences.getInstance()).getBool('save.anonymous'),
+        isNull,
+      );
+    });
 
     testWidgets('picking Only me sends visibility private', (t) async {
       await bigPage(t);
       repo = FakePlaces()..places = [place(id: 'a')];
       await pump(t, const PlaceDetailPage(id: 'a'));
       await showChoice(t, 'Only me');
-      await t.tap(find.text('Only me'));
+      await t.tap(seg('Only me'));
       await t.pumpAndSettle();
       expect(repo.visibilities, {'a': SaveVisibility.private});
       expect(repo.anonymousSent['a'], isNull); // only Everyone sends it
@@ -2081,7 +2125,7 @@ void main() {
       repo = FakePlaces()..places = [place(id: 'a')];
       await pump(t, const PlaceDetailPage(id: 'a'));
       await showChoice(t, 'Family');
-      await t.tap(find.text('Family'));
+      await t.tap(seg('Family'));
       await t.pumpAndSettle();
       expect(repo.visibilities, isEmpty);
       expect(find.text('Join a family to share with it'), findsOneWidget);
@@ -2098,7 +2142,7 @@ void main() {
       await pump(t, const PlaceDetailPage(id: 'a'), family: family);
       await t.pumpAndSettle();
       await showChoice(t, 'Family');
-      await t.tap(find.text('Family'));
+      await t.tap(seg('Family'));
       await t.pumpAndSettle();
       expect(repo.visibilities, {'a': SaveVisibility.family});
       expect(find.text('Join a family to share with it'), findsNothing);
@@ -2111,7 +2155,7 @@ void main() {
         repo = FakePlaces()..places = [place(id: 'a')];
         await pump(t, const PlaceDetailPage(id: 'a'));
         await showChoice(t, 'Everyone');
-        await t.tap(find.text('Everyone'));
+        await t.tap(seg('Everyone'));
         await t.pumpAndSettle();
         await t.tap(find.byType(Switch).last);
         await t.pumpAndSettle();
@@ -2198,7 +2242,7 @@ void main() {
       await saveNearby(t);
       await t.tap(find.text('Change'));
       await t.pumpAndSettle();
-      await t.tap(find.text('Only me'));
+      await t.tap(seg('Only me'));
       await t.pumpAndSettle();
       expect(repo.visibilities, {'a': SaveVisibility.private});
     });

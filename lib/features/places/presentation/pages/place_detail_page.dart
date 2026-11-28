@@ -135,21 +135,39 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
     }
   }
 
-  Future<void> _setVisibility(
-    Place place,
-    SaveVisibility v,
-    bool? anonymous,
-  ) async {
-    final l = AppLocalizations.of(context);
-    try {
-      await context.read<PlacesController>().setVisibility(
+  Future<void> _setVisibility(Place place, SaveVisibility v, bool? anonymous) =>
+      context.read<PlacesController>().setVisibility(
         place.id,
         v,
         anonymous: anonymous,
       );
-    } catch (e) {
-      _snack(errorText(l, e));
-    }
+
+  /// One line on the header: who sees my save now; a tap opens the choice.
+  Widget _visibilityLine(Place place, bool inFamily) {
+    final l = AppLocalizations.of(context);
+    final text = switch (place.visibility) {
+      SaveVisibility.public =>
+        place.anonymous ? l.visibilityLineMasked : l.visibilityLineNamed,
+      SaveVisibility.family => l.visibilityFamily,
+      SaveVisibility.private => l.visibilityOnlyMe,
+    };
+    return ListTile(
+      key: const ValueKey('place-visibility-line'),
+      dense: true,
+      leading: Icon(
+        place.private ? Icons.lock_outline : Icons.visibility_outlined,
+      ),
+      title: Text(text),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => showBaseSheet<void>(
+        context,
+        builder: (_) => SaveChoiceSheet(
+          places: context.read<PlacesController>(),
+          id: place.id,
+          inFamily: inFamily,
+        ),
+      ),
+    );
   }
 
   Future<void> _report(Place place) => showBaseSheet<void>(
@@ -414,6 +432,7 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
             ],
           ),
         ),
+        if (place.mine) _visibilityLine(place, inFamily),
         if (savers.length > 1 || !place.mine)
           ListTile(
             leading: const Icon(Icons.people_outline),

@@ -27,12 +27,26 @@ class VisibilityChoice extends StatelessWidget {
   final SaveVisibility value;
   final bool anonymous;
   final bool inFamily;
-  final void Function(SaveVisibility v, bool? anonymous) onChanged;
+
+  /// Throws when the server said no: the choice shows the error and remembers nothing.
+  final Future<void> Function(SaveVisibility v, bool? anonymous) onChanged;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final nb = Notebook.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    // True when the change went through.
+    Future<bool> apply(SaveVisibility v, bool? a) async {
+      try {
+        await onChanged(v, a);
+        return true;
+      } catch (e) {
+        messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
+        return false;
+      }
+    }
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -56,7 +70,7 @@ class VisibilityChoice extends StatelessWidget {
               ),
             ],
             selected: {value},
-            onSelectionChanged: (s) => onChanged(
+            onSelectionChanged: (s) => apply(
               s.first,
               s.first == SaveVisibility.public ? anonymous : null,
             ),
@@ -77,12 +91,13 @@ class VisibilityChoice extends StatelessWidget {
             title: Text(l.visibilityShowName),
             value: !anonymous,
             onChanged: (show) async {
-              onChanged(SaveVisibility.public, !show);
-              rememberAnonymous(
-                await SharedPreferences.getInstance(),
-                'save',
-                !show,
-              );
+              if (await apply(SaveVisibility.public, !show)) {
+                rememberAnonymous(
+                  await SharedPreferences.getInstance(),
+                  'save',
+                  !show,
+                );
+              }
             },
           ),
       ],
@@ -106,7 +121,6 @@ class SaveChoiceSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final messenger = ScaffoldMessenger.of(context);
     return ListenableBuilder(
       listenable: places,
       builder: (context, _) {
@@ -125,15 +139,7 @@ class SaveChoiceSheet extends StatelessWidget {
               value: p.visibility,
               anonymous: p.anonymous,
               inFamily: inFamily,
-              onChanged: (v, a) async {
-                try {
-                  await places.setVisibility(id, v, anonymous: a);
-                } catch (e) {
-                  messenger.showSnackBar(
-                    SnackBar(content: Text(errorText(l, e))),
-                  );
-                }
-              },
+              onChanged: (v, a) => places.setVisibility(id, v, anonymous: a),
             ),
           ],
         );
