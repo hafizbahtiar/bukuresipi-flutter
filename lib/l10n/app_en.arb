@@ -4329,6 +4329,6 @@
   "@ownerPlaceMergeNone": {},
   "ownerPlaceCoverSet": "Has a cover photo",
   "@ownerPlaceCoverSet": {},
-  "ownerPlaceEditNeedsBook": "This restaurant is not in your book, so its type and cuisine are not known here yet.",
-  "@ownerPlaceEditNeedsBook": {}
+  "ownerPlaceMergeConfirm": "Merge {a} ({ca}) and {b} ({cb}) into {kept}? Their branches, saves and receipts move to it for every user. This cannot be undone.",
+  "@ownerPlaceMergeConfirm": {"placeholders": {"a": {"type": "String"}, "ca": {"type": "String"}, "b": {"type": "String"}, "cb": {"type": "String"}, "kept": {"type": "String"}}}
 }

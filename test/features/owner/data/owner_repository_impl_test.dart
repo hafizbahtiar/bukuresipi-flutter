@@ -227,8 +227,21 @@ void main() {
             },
             'halalCert': null,
             'cover': 'c1',
+            'restaurant': {
+              'id': 'r-1',
+              'name': 'Pelita',
+              'category': 'food',
+              'subcategory': 'mamak',
+              'cuisine': 'Mamak',
+              'halalClaim': null,
+              'halalQuote': null,
+              'halalSourceUrl': null,
+              'cover': 'c1',
+              'halalBrand': null,
+            },
             'savers': [
               {
+                'userId': 'u-9',
                 'name': 'Aminah',
                 'avatar': null,
                 'visibility': 'public',
@@ -251,6 +264,9 @@ void main() {
       expect(d.name, 'Pelita');
       expect(d.closed, isTrue);
       expect(d.cover, 'c1');
+      expect(d.restaurant.cuisine, 'Mamak');
+      expect(d.restaurant.subcategory, 'mamak');
+      expect(d.savers.single.userId, 'u-9');
       expect(d.savers.single.visibility, SaveVisibility.public);
       expect(d.savers.single.anonymous, isTrue);
       expect(d.reports.single.count, 2);

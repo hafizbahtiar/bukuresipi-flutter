@@ -66,8 +66,8 @@ Owner places (`features/owner/`): Owner > Places (`/owner/places`, `owner_places
 all/hidden/hand pin/reported/no pin/closed) opens `/owner/places/:branchId` (`owner_place_page.dart`, `OwnerPlacePage`; tabs
 Details, Saved by with real names, level and anonymous tags and the note, Reports). Here, and only here, the owner edits for
 everyone: the pencil is `BranchEditPage(canEditShared: true)` (sends `scope: 'owner'`; AI draft, JAKIM check, pin search and the
-Days/Hours tab, shown for a market only once the server says so, live inside it); ⋮ has Edit place (`PlaceEditPage`, needs the
-restaurant in the owner's own book), Check branches, Change cover, Merge (`MergeSheet`), Delete branch. After an edit the page
+Days/Hours tab, shown for a market only once the server says so, live inside it); ⋮ has Edit place (`PlaceEditPage`, from the detail's
+`restaurant`, any place), Check branches, Change cover, Merge (`MergeSheet`), Delete branch. After an edit the page
 reads again; after a merge or delete it pops to the list. User place pages (book, map sheets, branch pages) show the owner exactly
 what any user sees and save with `scope: 'self'`: no owner tool is on them.
 

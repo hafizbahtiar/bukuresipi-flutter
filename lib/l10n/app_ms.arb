@@ -1570,5 +1570,5 @@
   "ownerPlaceMerge": "Gabung dengan tempat lain",
   "ownerPlaceMergeNone": "Tiada tempat lain dengan nama yang serupa.",
   "ownerPlaceCoverSet": "Ada gambar muka depan",
-  "ownerPlaceEditNeedsBook": "Restoran ini tiada dalam buku anda, jadi jenis dan masakannya belum diketahui di sini."
+  "ownerPlaceMergeConfirm": "Gabungkan {a} ({ca}) dan {b} ({cb}) menjadi {kept}? Cawangan, simpanan dan resit mereka berpindah kepadanya untuk semua pengguna. Ini tidak boleh dibuat asal."
 }

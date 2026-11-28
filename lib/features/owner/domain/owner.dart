@@ -380,6 +380,7 @@ class OwnerPlacesPage {
 /// A saver as the owner sees them: the real name, whatever the saver chose to show others.
 class OwnerSaver {
   const OwnerSaver({
+    required this.userId,
     required this.name,
     required this.visibility,
     required this.anonymous,
@@ -387,6 +388,7 @@ class OwnerSaver {
     this.note,
   });
 
+  final String userId;
   final String name;
   final String? avatar;
   final SaveVisibility visibility;
@@ -413,6 +415,7 @@ class OwnerPlaceDetail {
     required this.branchId,
     required this.placeId,
     required this.name,
+    required this.restaurant,
     required this.savers,
     required this.reports,
     required this.marketDays,
@@ -440,6 +443,9 @@ class OwnerPlaceDetail {
   final String? pinSource;
   final DateTime? closedAt;
   final String? cover;
+
+  /// The restaurant as the book has it, for Edit place (any place, saved or not).
+  final PlaceRestaurant restaurant;
   final HalalCert? halalCert;
   final List<OwnerSaver> savers;
   final List<OwnerPlaceReport> reports;

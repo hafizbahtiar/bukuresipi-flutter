@@ -8,6 +8,7 @@ import 'package:bukuresipi_flutter/features/owner/data/owner_repository_impl.dar
 import 'package:bukuresipi_flutter/features/owner/domain/owner.dart';
 import 'package:bukuresipi_flutter/features/owner/domain/owner_repository.dart';
 import 'package:bukuresipi_flutter/features/places/domain/market.dart';
+import 'package:bukuresipi_flutter/features/places/domain/place.dart';
 import 'package:bukuresipi_flutter/features/places/domain/saver.dart';
 
 Meter meter({
@@ -788,6 +789,11 @@ OwnerPlaceDetail ownerPlaceDetail({List<MarketDay> marketDays = const []}) =>
       branchId: 'b-1',
       placeId: 'r-1',
       name: 'Nasi Kandar Pelita',
+      restaurant: const PlaceRestaurant(
+        id: 'r-1',
+        name: 'Nasi Kandar Pelita',
+        cuisine: 'Mamak',
+      ),
       label: 'Jalan Ampang',
       address: 'Jalan Ampang 1',
       city: 'Kuala Lumpur',
@@ -798,12 +804,15 @@ OwnerPlaceDetail ownerPlaceDetail({List<MarketDay> marketDays = const []}) =>
       cover: 'c-1',
       savers: const [
         OwnerSaver(
+          userId: 'u-aishah',
+          avatar: 'av-1',
           name: 'Aishah Rahman',
           visibility: SaveVisibility.public,
           anonymous: true,
           note: 'Roti canai sedap',
         ),
         OwnerSaver(
+          userId: 'u-lim',
           name: 'Lim Wei',
           visibility: SaveVisibility.family,
           anonymous: false,

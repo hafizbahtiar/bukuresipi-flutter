@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
@@ -103,19 +105,8 @@ class _OwnerPlacePageState extends State<OwnerPlacePage> {
     if (mounted) await _load();
   }
 
-  /// Edit place needs the restaurant's category and cuisine, which only the owner's book carries.
   Future<void> _editPlace(OwnerPlaceDetail d) async {
-    final r = context
-        .read<PlacesController>()
-        .places
-        .map((p) => p.restaurant)
-        .where((r) => r.id == d.placeId)
-        .firstOrNull;
-    if (r == null) {
-      _snack(AppLocalizations.of(context).ownerPlaceEditNeedsBook);
-      return;
-    }
-    await PlaceEditPage.open(context, r);
+    await PlaceEditPage.open(context, d.restaurant);
     if (mounted) await _load();
   }
 
@@ -149,33 +140,20 @@ class _OwnerPlacePageState extends State<OwnerPlacePage> {
     await _load();
   }
 
-  /// The other restaurant is found by the first word of this one's name (the owner's list, 50 a page).
+  /// Where a place is, for a pick and a question: its city, else its address.
+  String _where(String? city, String? address) => city ?? address ?? '-';
+
   Future<void> _merge(OwnerPlaceDetail d) async {
     final l = AppLocalizations.of(context);
-    final owner = context.read<OwnerRepository>();
     final places = context.read<PlacesController>();
     final nav = Navigator.of(context);
-    OwnerPlacesPage? page;
-    if (!await _try(
-      () async => page = await owner.places(q: d.name.split(' ').first),
-    )) {
-      return;
-    }
-    final others = <String, OwnerPlace>{
-      for (final p in page!.places)
-        if (p.placeId != d.placeId) p.placeId: p,
-    };
-    if (!mounted) return;
-    if (others.isEmpty) {
-      _snack(l.ownerPlaceMergeNone);
-      return;
-    }
-    final other = await showBasePicker<OwnerPlace>(
+    final other = await showBaseSheet<OwnerPlace>(
       context,
-      title: l.ownerPlaceMerge,
-      options: others.values.toList(),
-      selected: null,
-      label: (p) => p.name,
+      builder: (_) => _PartnerSheet(
+        owner: context.read<OwnerRepository>(),
+        placeId: d.placeId,
+        query: d.name,
+      ),
     );
     if (other == null || !mounted) return;
     Place of(String id, String name) => Place(
@@ -193,6 +171,22 @@ class _OwnerPlacePageState extends State<OwnerPlacePage> {
       ),
     );
     if (r == null || !mounted) return;
+    // A merge cannot be undone: ask, naming both restaurants and where they are.
+    if (!await showBaseDialog(
+      context,
+      message: l.ownerPlaceMergeConfirm(
+        d.name,
+        _where(d.city, d.address),
+        other.name,
+        _where(other.city, other.address),
+        r.name ?? (r.into == d.placeId ? d.name : other.name),
+      ),
+      tone: DialogTone.danger,
+      confirmLabel: l.mergeAction,
+    )) {
+      return;
+    }
+    if (!mounted) return;
     final ok = await _try(
       () => places.mergeRestaurants(
         [
@@ -210,7 +204,9 @@ class _OwnerPlacePageState extends State<OwnerPlacePage> {
 
   Future<void> _delete(OwnerPlaceDetail d) async {
     final nav = Navigator.of(context);
-    if (await deleteBranch(context, d.branch)) nav.pop();
+    if (await deleteBranch(context, d.branch, fallback: d.name) && mounted) {
+      nav.pop();
+    }
   }
 
   @override
@@ -379,10 +375,9 @@ class _OwnerPlacePageState extends State<OwnerPlacePage> {
                           child: BaseTile(
                             title: s.name,
                             subtitle: s.note,
-                            // The owner's DTO has no user id, so no picture can be asked for: the initial.
                             leading: Avatar(
-                              userId: '',
-                              avatar: null,
+                              userId: s.userId,
+                              avatar: s.avatar,
                               name: s.name,
                             ),
                             tags: [
@@ -412,6 +407,130 @@ class _OwnerPlacePageState extends State<OwnerPlacePage> {
                 ],
               ),
       ),
+    );
+  }
+}
+
+/// Merge: finds the other restaurant. The search starts with the whole name; refine it by typing. Each row says
+/// where it is (city, address), so two of one name are told apart. Pops the picked [OwnerPlace].
+class _PartnerSheet extends StatefulWidget {
+  const _PartnerSheet({
+    required this.owner,
+    required this.placeId,
+    required this.query,
+  });
+
+  final OwnerRepository owner;
+  final String placeId;
+  final String query;
+
+  @override
+  State<_PartnerSheet> createState() => _PartnerSheetState();
+}
+
+class _PartnerSheetState extends State<_PartnerSheet> {
+  late final _q = TextEditingController(text: widget.query);
+  Timer? _debounce;
+  List<OwnerPlace>? _hits;
+  Object? _error;
+  int _gen = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    _search();
+  }
+
+  @override
+  void dispose() {
+    _debounce?.cancel();
+    _q.dispose();
+    super.dispose();
+  }
+
+  Future<void> _search() async {
+    final gen = ++_gen;
+    try {
+      final page = await widget.owner.places(q: _q.text.trim());
+      if (mounted && gen == _gen) {
+        setState(() {
+          _hits = [
+            for (final p in {
+              for (final p in page.places)
+                if (p.placeId != widget.placeId) p.placeId: p,
+            }.values)
+              p,
+          ];
+          _error = null;
+        });
+      }
+    } catch (e) {
+      if (mounted && gen == _gen) setState(() => _error = e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final hits = _hits;
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, spaceS),
+          child: TextField(
+            key: const ValueKey('merge-partner-search'),
+            controller: _q,
+            decoration: InputDecoration(
+              labelText: l.ownerPlaceMerge,
+              prefixIcon: const Icon(Icons.search),
+            ),
+            onChanged: (_) {
+              _debounce?.cancel();
+              _debounce = Timer(const Duration(milliseconds: 400), _search);
+            },
+          ),
+        ),
+        ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.5,
+          ),
+          child: switch ((hits, _error)) {
+            (_, final Object e) => Padding(
+              padding: const EdgeInsets.all(spaceM),
+              child: Text(errorText(l, e)),
+            ),
+            (null, _) => const Padding(
+              padding: EdgeInsets.all(spaceM),
+              child: Center(child: CircularProgressIndicator.adaptive()),
+            ),
+            (final h?, _) when h.isEmpty => Padding(
+              padding: const EdgeInsets.all(spaceM),
+              child: Text(l.ownerPlaceMergeNone),
+            ),
+            (final h?, _) => ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, spaceM),
+              children: [
+                for (final p in h)
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: spaceXs),
+                    child: BaseTile(
+                      dense: true,
+                      title: p.name,
+                      subtitle: [
+                        p.address,
+                        p.city,
+                      ].whereType<String>().join(', '),
+                      onTap: () => Navigator.pop(context, p),
+                    ),
+                  ),
+              ],
+            ),
+          },
+        ),
+      ],
     );
   }
 }

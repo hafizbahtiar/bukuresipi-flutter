@@ -61,13 +61,19 @@ Future<void> editBranch(BuildContext context, Place place, Branch branch) {
 }
 
 /// Owner: deletes the branch after asking. true = deleted.
-Future<bool> deleteBranch(BuildContext context, Branch branch) async {
+Future<bool> deleteBranch(
+  BuildContext context,
+  Branch branch, {
+  String? fallback,
+}) async {
   final l = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final places = context.read<PlacesController>();
   final yes = await showBaseDialog(
     context,
-    message: l.deleteBranchConfirm(branch.label ?? branch.where ?? ''),
+    message: l.deleteBranchConfirm(
+      branch.label ?? branch.where ?? fallback ?? '',
+    ),
     tone: DialogTone.danger,
     confirmLabel: l.delete,
     // Only the owner deletes a branch.

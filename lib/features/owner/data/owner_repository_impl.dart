@@ -5,6 +5,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/network/db_time.dart';
 import '../../recipes/data/recipes_repository_impl.dart';
 import '../../recipes/domain/recipe.dart';
+import '../../places/data/places_repository_impl.dart' show restaurantFromJson;
 import '../../places/domain/market.dart';
 import '../../places/domain/place.dart';
 import '../../places/domain/saver.dart';
@@ -377,10 +378,12 @@ class OwnerRepositoryImpl implements OwnerRepository {
         _ => null,
       },
       cover: j['cover'] as String?,
+      restaurant: restaurantFromJson(j['restaurant'] as Map<String, dynamic>),
       halalCert: HalalCert.fromJson(j['halalCert']),
       savers: [
         for (final s in (j['savers'] as List).cast<Map<String, dynamic>>())
           OwnerSaver(
+            userId: s['userId'] as String,
             name: s['name'] as String,
             avatar: s['avatar'] as String?,
             visibility: SaveVisibility.fromWire(s['visibility']),

@@ -19,6 +19,7 @@ import '../owner_fixtures.dart';
 void main() {
   late FakeOwner owner;
   late FakePlaces places;
+  late FakeAuthRepository authRepo;
   setUp(() {
     owner = FakeOwner();
     places = FakePlaces();
@@ -32,7 +33,7 @@ void main() {
     final controller = PlacesController(places);
     await controller.load();
     final auth = AuthController(
-      FakeAuthRepository()
+      (authRepo = FakeAuthRepository())
         ..session = true
         ..meResult = User(
           id: 'u-1',
@@ -185,34 +186,73 @@ void main() {
     );
   });
 
-  testWidgets('Merge picks another place, merges, and pops to the list', (
+  testWidgets('Edit place opens for a place that is not in the book', (
     t,
   ) async {
-    owner.placePages = {
-      null: const OwnerPlacesPage(
-        places: [
-          OwnerPlace(
-            branchId: 'b-1',
-            placeId: 'r-1',
-            name: 'Nasi Kandar Pelita',
-          ),
-          OwnerPlace(
-            branchId: 'b-9',
-            placeId: 'r-9',
-            name: 'Nasi Kandar Pelita 2',
-          ),
-        ],
-      ),
-    };
+    expect(places.places, isEmpty);
     await pump(t);
     await tapKey(t, 'more-menu');
-    await tapText(t, 'Merge with another place');
-    await tapText(t, 'Nasi Kandar Pelita 2');
-    await tapKey(t, 'merge-confirm');
-    expect(places.merges.single.$1, ['r-9']);
-    expect(places.merges.single.$2, 'r-1');
-    expect(find.byType(OwnerPlacePage), findsNothing);
+    await tapText(t, 'Edit place');
+    expect(find.byKey(const ValueKey('place-name')), findsOneWidget);
+    expect(
+      t
+          .widget<TextField>(find.byKey(const ValueKey('place-cuisine')))
+          .controller!
+          .text,
+      'Mamak',
+    );
   });
+
+  testWidgets('a saver\'s picture is asked for with the saver\'s user id', (
+    t,
+  ) async {
+    await pump(t);
+    await tapKey(t, 'owner-place-tab-saved');
+    expect(authRepo.avatarRequests, [('u-aishah', 'av-1')]);
+  });
+
+  testWidgets(
+    'Merge: the pick shows city and address, the confirmation names both',
+    (t) async {
+      owner.placePages = {
+        null: const OwnerPlacesPage(
+          places: [
+            OwnerPlace(
+              branchId: 'b-1',
+              placeId: 'r-1',
+              name: 'Nasi Kandar Pelita',
+              address: 'Jalan Ampang 1',
+              city: 'Kuala Lumpur',
+            ),
+            OwnerPlace(
+              branchId: 'b-9',
+              placeId: 'r-9',
+              name: 'Nasi Kandar Pelita',
+              address: 'Jalan Bangi 2',
+              city: 'Bangi',
+            ),
+          ],
+        ),
+      };
+      await pump(t);
+      await tapKey(t, 'more-menu');
+      await tapText(t, 'Merge with another place');
+      // The search starts with the whole name; this restaurant itself is not offered.
+      expect(owner.placeCalls.last.$1, 'Nasi Kandar Pelita');
+      expect(find.textContaining('Jalan Bangi 2'), findsOneWidget);
+      await t.tap(find.textContaining('Jalan Bangi 2'));
+      await t.pumpAndSettle();
+      await tapKey(t, 'merge-confirm');
+      // Asked first, naming both with their cities.
+      expect(places.merges, isEmpty);
+      expect(find.textContaining('(Kuala Lumpur)'), findsOneWidget);
+      expect(find.textContaining('(Bangi)'), findsOneWidget);
+      await tapText(t, 'Merge');
+      expect(places.merges.single.$1, ['r-9']);
+      expect(places.merges.single.$2, 'r-1');
+      expect(find.byType(OwnerPlacePage), findsNothing);
+    },
+  );
 
   testWidgets('delete asks first, then deletes and pops', (t) async {
     await pump(t);
