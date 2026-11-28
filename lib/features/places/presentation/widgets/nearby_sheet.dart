@@ -14,12 +14,14 @@ import '../../../auth/presentation/auth_text.dart';
 import '../../domain/nearby_branch.dart';
 import '../../domain/place.dart';
 import '../../domain/report.dart';
+import '../../domain/saver.dart';
 import '../places_controller.dart';
 import '../pages/branch_edit_page.dart';
 import 'halal_status.dart';
 import 'map_sheet.dart';
 import 'notebook_rating.dart';
 import 'place_report_sheet.dart';
+import 'saved_by.dart';
 
 /// A nearby branch on a sheet: where it is, how far, the post's halal claim, and Save.
 class NearbySheet extends StatefulWidget {
@@ -42,6 +44,19 @@ class NearbySheet extends StatefulWidget {
 
 class _NearbySheetState extends State<NearbySheet> {
   bool _saving = false;
+  late final Future<SaversPage?> _saved = SavedBy.load(
+    context,
+    widget.place.placeId,
+  );
+
+  /// The 'See all' step (the first page already read), or null = the sheet's main step.
+  SaversPage? _all;
+  bool _forward = true;
+
+  void _step(SaversPage? page) => setState(() {
+    _all = page;
+    _forward = page != null;
+  });
 
   Future<void> _report() => showBaseSheet<void>(
     context,
@@ -197,6 +212,7 @@ class _NearbySheetState extends State<NearbySheet> {
                   sourceUrl: p.halalSourceUrl,
                 ),
               ],
+              SavedBy(page: _saved, onSeeAll: _step),
             ],
           ),
         ),
@@ -272,8 +288,24 @@ class _NearbySheetState extends State<NearbySheet> {
         ],
       ],
     );
-    return visible == null
-        ? card
-        : SizedBox(height: math.max(visible, 220), child: card);
+    Widget sized(Widget w) => visible == null
+        ? w
+        : SizedBox(height: math.max(visible, 220), child: w);
+    final all = _all;
+    return SheetSwitcher(
+      forward: _forward,
+      child: all == null
+          ? KeyedSubtree(key: const ValueKey('nearby-main'), child: sized(card))
+          : KeyedSubtree(
+              key: const ValueKey('nearby-saved-all'),
+              child: sized(
+                SavedByAll(
+                  placeId: p.placeId,
+                  first: all,
+                  onBack: () => _step(null),
+                ),
+              ),
+            ),
+    );
   }
 }

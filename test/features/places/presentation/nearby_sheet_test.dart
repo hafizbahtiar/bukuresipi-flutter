@@ -2,7 +2,10 @@ import 'package:bukuresipi_flutter/core/widgets/base.dart';
 import 'package:bukuresipi_flutter/features/auth/domain/user.dart';
 import 'package:bukuresipi_flutter/features/auth/presentation/auth_controller.dart';
 import 'package:bukuresipi_flutter/features/places/domain/place.dart';
+import 'package:bukuresipi_flutter/core/network/api_exception.dart';
 import 'package:bukuresipi_flutter/features/places/domain/rating.dart';
+import 'package:bukuresipi_flutter/features/places/domain/review.dart';
+import 'package:bukuresipi_flutter/features/places/domain/saver.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/places_controller.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/widgets/map_sheet.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/widgets/nearby_sheet.dart';
@@ -294,4 +297,181 @@ void main() {
       expect(t.takeException(), isNull);
     },
   );
+
+  Saver saver(
+    String id, {
+    String? note,
+    bool mine = false,
+    bool anonymous = false,
+  }) => Saver(
+    saveId: id,
+    name: 'Name $id',
+    note: note,
+    mine: mine,
+    anonymous: anonymous,
+  );
+
+  Future<void> openSheet(
+    WidgetTester t,
+    FakePlaces repo, {
+    double height = 3000,
+  }) async {
+    // Tall, so the whole list of the sheet is built.
+    t.view.physicalSize = Size(800, height);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    final controller = PlacesController(repo);
+    final auth = AuthController(FakeAuthRepository()..session = true);
+    await auth.restore();
+    await t.pumpWidget(
+      app(
+        providers: [
+          ChangeNotifierProvider.value(value: controller),
+          ChangeNotifierProvider.value(value: auth),
+        ],
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: ElevatedButton(
+                onPressed: () => showBaseSheet<void>(
+                  context,
+                  builder: (_) =>
+                      NearbySheet(place: nearbyBranch(), onSave: () async {}),
+                ),
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await t.tap(find.text('open'));
+    await t.pumpAndSettle();
+  }
+
+  group('Saved by', () {
+    testWidgets('the sheet shows 3 savers and the count', (t) async {
+      final repo = FakePlaces()
+        ..saversPage = SaversPage(
+          count: 5,
+          savers: [
+            saver('s1', note: 'Sedap'),
+            saver('s2', mine: true),
+            saver('s3'),
+            saver('s4'),
+          ],
+          next: 'c1',
+        );
+      await openSheet(t, repo);
+      expect(repo.savedByCalls.single, ('r-1', null));
+      expect(find.text('Saved by · 5'), findsOneWidget);
+      expect(find.text('Name s1'), findsOneWidget);
+      expect(find.text('Sedap'), findsOneWidget);
+      expect(find.text('Name s3'), findsOneWidget);
+      expect(find.text('Name s4'), findsNothing);
+      expect(find.text('(you)'), findsOneWidget);
+      expect(find.text('See all'), findsOneWidget);
+    });
+
+    testWidgets('see all pages on scroll (next cursor sent)', (t) async {
+      final repo = FakePlaces()
+        ..saversPage = SaversPage(
+          count: 30,
+          savers: [for (var i = 0; i < 20; i++) saver('a$i')],
+          next: 'c1',
+        )
+        ..saversByCursor['c1'] = SaversPage(
+          count: 30,
+          savers: [for (var i = 0; i < 10; i++) saver('b$i')],
+        );
+      await openSheet(t, repo, height: 1000);
+      await t.ensureVisible(find.text('See all'));
+      await t.tap(find.text('See all'));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('sheet-back')), findsOneWidget);
+      expect(repo.savedByCalls, [('r-1', null)]);
+      await t.drag(
+        find.byKey(const ValueKey('saved-by-all')),
+        const Offset(0, -3000),
+      );
+      await t.pumpAndSettle();
+      expect(repo.savedByCalls.last, ('r-1', 'c1'));
+      await t.drag(
+        find.byKey(const ValueKey('saved-by-all')),
+        const Offset(0, -3000),
+      );
+      await t.pumpAndSettle();
+      expect(find.text('Name b9'), findsOneWidget);
+      expect(repo.savedByCalls.length, 2);
+      await t.tap(find.byKey(const ValueKey('sheet-back')));
+      await t.pumpAndSettle();
+      expect(find.text('Saved by · 30'), findsOneWidget);
+    });
+
+    testWidgets('report on another\'s note sends the reason', (t) async {
+      final repo = FakePlaces()
+        ..saversPage = SaversPage(
+          count: 1,
+          savers: [saver('s1', note: 'Sedap')],
+        );
+      await openSheet(t, repo);
+      await t.ensureVisible(find.byIcon(Icons.more_vert));
+      await t.tap(find.byIcon(Icons.more_vert));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Report').last);
+      await t.pumpAndSettle();
+      await t.tap(find.text('Offensive'));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(FilledButton, 'Report'));
+      await t.pumpAndSettle();
+      expect(repo.noteReports.single, ('s1', ReviewReason.offensive));
+      expect(find.text('Report sent.'), findsOneWidget);
+    });
+
+    testWidgets('a 404 on report says the note is gone', (t) async {
+      final repo = FakePlaces()
+        ..saversPage = SaversPage(
+          count: 1,
+          savers: [saver('s1', note: 'Sedap')],
+        )
+        ..reportNoteError = const ApiException('not_found', status: 404);
+      await openSheet(t, repo);
+      await t.ensureVisible(find.byIcon(Icons.more_vert));
+      await t.tap(find.byIcon(Icons.more_vert));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Report').last);
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(FilledButton, 'Report'));
+      await t.pumpAndSettle();
+      expect(find.text('This is no longer there.'), findsOneWidget);
+    });
+
+    testWidgets('no report on my own note', (t) async {
+      final repo = FakePlaces()
+        ..saversPage = SaversPage(
+          count: 1,
+          savers: [saver('s1', note: 'Sedap', mine: true)],
+        );
+      await openSheet(t, repo);
+      expect(find.text('Sedap'), findsOneWidget);
+      expect(find.byIcon(Icons.more_vert), findsNothing);
+    });
+
+    testWidgets('empty: no Saved by section when count is 0', (t) async {
+      final repo = FakePlaces();
+      await openSheet(t, repo);
+      expect(repo.savedByCalls.length, 1);
+      expect(find.textContaining('Saved by'), findsNothing);
+    });
+
+    testWidgets('error: a failed saved-by read leaves the sheet usable', (
+      t,
+    ) async {
+      final repo = FakePlaces()..savedByError = const ApiException('network');
+      await openSheet(t, repo);
+      expect(find.textContaining('Saved by'), findsNothing);
+      expect(find.text('Save'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  });
 }

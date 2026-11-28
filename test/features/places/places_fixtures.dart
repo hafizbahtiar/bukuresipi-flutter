@@ -401,17 +401,26 @@ class FakePlaces implements PlacesRepository {
   }
 
   SaversPage saversPage = const SaversPage(count: 0, savers: []);
+
+  /// A page by the cursor that asks for it (null = the first); a cursor with no entry answers [saversPage].
+  final saversByCursor = <String, SaversPage>{};
+  final savedByCalls = <(String, String?)>[];
+  Object? savedByError;
+  Completer<void>? savedByHold;
+  Object? reportNoteError;
   final noteReports = <(String, ReviewReason)>[];
 
   @override
   Future<SaversPage> savedBy(String placeId, {String? cursor}) async {
-    if (error != null) throw error!;
-    return saversPage;
+    savedByCalls.add((placeId, cursor));
+    if (savedByHold case final h?) await h.future;
+    if (savedByError != null) throw savedByError!;
+    return saversByCursor[cursor] ?? saversPage;
   }
 
   @override
   Future<void> reportNote(String saveId, ReviewReason reason) async {
-    if (error != null) throw error!;
+    if (reportNoteError != null) throw reportNoteError!;
     noteReports.add((saveId, reason));
   }
 

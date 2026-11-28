@@ -47,6 +47,7 @@ String errorText(
     'rate_limited' => l.errRateLimited,
     'email_unavailable' => l.errEmailUnavailable,
     'already_verified' => l.errAlreadyVerified,
+    'not_found' => l.errNotFound,
     'daily_limit' => l.errReportDailyLimit,
     'not_saved' => l.ratingNotSaved,
     'email_unverified' => l.errEmailUnverified,

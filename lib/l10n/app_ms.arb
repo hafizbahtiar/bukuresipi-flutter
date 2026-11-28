@@ -1525,5 +1525,11 @@
   "catalogueLogoNone": "Tiada gambar di laman webnya. Tambah foto sendiri.",
   "locationServiceOff": "Lokasi telefon anda dimatikan. Hidupkan untuk melihat kedudukan anda.",
   "locationBlocked": "Lokasi disekat untuk Bukuresipi. Benarkan dalam Tetapan.",
-  "locationNoFix": "Tidak dapat mencari lokasi anda. Cuba lagi, atau gerakkan peta secara manual."
+  "locationNoFix": "Tidak dapat mencari lokasi anda. Cuba lagi, atau gerakkan peta secara manual.",
+  "savedByTitle": "Disimpan oleh · {count}",
+  "savedBySeeAll": "Lihat semua",
+  "savedByMe": "(anda)",
+  "savedByAnon": "tanpa nama",
+  "noteReportTitle": "Kenapa laporkan nota ini?",
+  "errNotFound": "Ini sudah tiada."
 }

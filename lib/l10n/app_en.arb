@@ -4240,5 +4240,17 @@
   "locationBlocked": "Location is blocked for Bukuresipi. Allow it in Settings.",
   "@locationBlocked": {},
   "locationNoFix": "Couldn't find your location. Try again, or move the map by hand.",
-  "@locationNoFix": {}
+  "@locationNoFix": {},
+  "savedByTitle": "Saved by · {count}",
+  "@savedByTitle": {"placeholders": {"count": {"type": "int"}}},
+  "savedBySeeAll": "See all",
+  "@savedBySeeAll": {},
+  "savedByMe": "(you)",
+  "@savedByMe": {},
+  "savedByAnon": "anonymous",
+  "@savedByAnon": {},
+  "noteReportTitle": "Why report this note?",
+  "@noteReportTitle": {},
+  "errNotFound": "This is no longer there.",
+  "@errNotFound": {}
 }

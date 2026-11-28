@@ -349,6 +349,13 @@ class PlacesController extends ChangeNotifier {
   ) => _repo.reportReview(reviewId, reason, note);
 
   /// Throws ApiException; the screen shows it.
+  Future<SaversPage> savedBy(String placeId, {String? cursor}) =>
+      _repo.savedBy(placeId, cursor: cursor);
+
+  Future<void> reportNote(String saveId, ReviewReason reason) =>
+      _repo.reportNote(saveId, reason);
+
+  /// Throws ApiException; the screen shows it.
   Future<void> remove(String id) async {
     await _repo.remove(id);
     _places = _places.where((p) => p.id != id).toList();
