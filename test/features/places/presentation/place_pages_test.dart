@@ -1,5 +1,6 @@
 import 'package:bukuresipi_flutter/features/auth/domain/user.dart';
 import 'package:bukuresipi_flutter/features/auth/presentation/auth_controller.dart';
+import 'package:bukuresipi_flutter/features/family/presentation/family_controller.dart';
 import 'package:bukuresipi_flutter/features/places/domain/place.dart';
 import 'package:bukuresipi_flutter/features/places/domain/rating.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/pages/branch_edit_page.dart';
@@ -23,6 +24,7 @@ import 'package:bukuresipi_flutter/features/shares/domain/share.dart';
 import 'package:bukuresipi_flutter/features/shares/presentation/recent_shares.dart';
 
 import '../../../fakes.dart';
+import '../../family/family_fixtures.dart';
 import '../../shares/presentation/share_intake_test.dart' show FakeShares;
 import '../places_fixtures.dart';
 import '../../recipes/recipes_fixtures.dart';
@@ -51,7 +53,12 @@ void main() {
   late FakeRecipes fakeRecipes;
   var shared = <Share>[];
 
-  Future<void> pump(WidgetTester t, Widget page, {String role = 'user'}) async {
+  Future<void> pump(
+    WidgetTester t,
+    Widget page, {
+    String role = 'user',
+    FamilyController? family,
+  }) async {
     places = PlacesController(repo);
     await places.load();
     final recipes = RecipesController(fakeRecipes = FakeRecipes());
@@ -75,6 +82,8 @@ void main() {
           ChangeNotifierProvider.value(value: places),
           ChangeNotifierProvider.value(value: recipes),
           ChangeNotifierProvider.value(value: auth),
+          if (family != null)
+            ChangeNotifierProvider<FamilyController?>.value(value: family),
           ChangeNotifierProvider(
             create: (_) => RecentShares(
               fakeShares = FakeShares()..recentList = shared,
@@ -823,7 +832,13 @@ void main() {
           nearbyBranch(branchId: 'b-1', name: 'Kedai Satu', saved: true),
           nearbyBranch(branchId: 'b-9', name: 'Warung Orang'),
         ];
-      await pump(t, PlacesListPage(locate: () async => (lat: 3.1, lng: 101.7)));
+      final family = FamilyController(FakeFamily()..current = aFamily());
+      await family.load();
+      await pump(
+        t,
+        PlacesListPage(locate: () async => (lat: 3.1, lng: 101.7)),
+        family: family,
+      );
       await t.pumpAndSettle();
       // The default is All; a book row wins over the same nearby row.
       expect(find.text('Kedai Satu'), findsOneWidget);
@@ -839,6 +854,26 @@ void main() {
       expect(find.text('Warung Orang'), findsNothing);
     },
   );
+
+  testWidgets('the Family chip is only for a user in a family', (t) async {
+    repo = FakePlaces()..places = [place(id: 'a')];
+    await pump(t, PlacesListPage(locate: () async => null));
+    expect(find.byKey(const ValueKey('book-filter-mine')), findsOneWidget);
+    expect(find.byKey(const ValueKey('book-filter-family')), findsNothing);
+  });
+
+  testWidgets('with Been there / Want to try on, no nearby row shows', (
+    t,
+  ) async {
+    repo = FakePlaces()
+      ..places = [place(id: 'a', name: 'Kedai Satu', visited: true)]
+      ..nearbyResults = [nearbyBranch(branchId: 'b-9', name: 'Warung Orang')];
+    await pump(t, PlacesListPage(locate: () async => (lat: 3.1, lng: 101.7)));
+    await t.pumpAndSettle();
+    expect(find.text('Warung Orang'), findsOneWidget);
+    await tapKey(t, 'book-visit-been');
+    expect(find.text('Warung Orang'), findsNothing);
+  });
 
   testWidgets('list All with no known position is the book only', (t) async {
     repo = FakePlaces()

@@ -12,6 +12,7 @@ import '../../../../core/widgets/notebook.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../auth/presentation/auth_controller.dart';
 import '../../../auth/presentation/auth_text.dart';
+import '../../../family/presentation/family_controller.dart';
 import '../../../recipes/domain/recipe.dart';
 import '../../../recipes/presentation/recipes_controller.dart';
 import '../../../shares/presentation/recent_shares.dart';
@@ -61,6 +62,7 @@ class _PlacesListPageState extends State<PlacesListPage> {
     unawaited(_loadNearby());
   }
 
+  // Loaded once per page open (and after a save or edit), not on every return to the tab.
   Future<void> _loadNearby() async {
     final here = await widget.locate();
     if (here == null || !mounted) return;
@@ -137,7 +139,8 @@ class _PlacesListPageState extends State<PlacesListPage> {
     final nb = Notebook.of(context);
     final places = context.watch<PlacesController>();
     final recipes = context.watch<RecipesController>();
-    final filter = _filter;
+    final inFamily = context.watch<FamilyController?>()?.inFamily ?? false;
+    final filter = inFamily ? _filter : PlacesFilter.all;
     final q = _search.text.trim().toLowerCase();
     bool hit(String? s) => q.isEmpty || (s?.toLowerCase().contains(q) ?? false);
     // Shown once a receipt has marked a place: before that every place would be "Want to try".
@@ -173,7 +176,10 @@ class _PlacesListPageState extends State<PlacesListPage> {
         if (visit == VisitFilter.all && hit(r.name)) r,
     ];
     // Under All, after the book: places nobody in it saved (the book's own row wins), nearest first.
-    final nearby = filter != PlacesFilter.all || merging != null
+    final nearby =
+        filter != PlacesFilter.all ||
+            visit != VisitFilter.all ||
+            merging != null
         ? const <NearbyBranch>[]
         : [
             for (final n in othersNearby(_nearby, places.places))
@@ -210,7 +216,7 @@ class _PlacesListPageState extends State<PlacesListPage> {
             for (final (f, label) in [
               (PlacesFilter.all, l.bookAll),
               (PlacesFilter.mine, l.bookMine),
-              (PlacesFilter.family, l.bookFamily),
+              if (inFamily) (PlacesFilter.family, l.bookFamily),
             ])
               ChoiceChip(
                 key: ValueKey('book-filter-${f.name}'),
