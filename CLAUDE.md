@@ -62,6 +62,12 @@ photos, or Open Food Facts' from the fill, sent after Save). Credits names Open 
 Brand logos: the brand form's photo field + "Cari logo dengan AI" (pictures from its site, tap one), sent after Save;
 a product without its own photo shows its brand's logo (the server picks), a brand pick shows its logo.
 
+Public places (user side): the map and Book list show everyone's places (others drawn small and light under yours; list filter
+All/Mine/Family). `NearbySheet` has "Saved by" (Everyone saves, 20 a page, a note's ⋮ reports it, anonymous = masked name by the
+server, default avatar). `VisibilityChoice` (Everyone/Family/Only me + Post anonymously) is on the save and the place page, whose
+header line says who sees it; a re-save is a PATCH. The first-save note explains the levels once (`save_prefs.dart`). Reviews have
+"Post anonymously". User pages send `scope: 'self'` and always send `visibility`.
+
 Owner places (`features/owner/`): Owner > Places (`/owner/places`, `owner_places_page.dart`: every branch, 50 a page, search + filter
 all/hidden/hand pin/reported/no pin/closed) opens `/owner/places/:branchId` (`owner_place_page.dart`, `OwnerPlacePage`; tabs
 Details, Saved by with real names, level and anonymous tags and the note, Reports). Here, and only here, the owner edits for
