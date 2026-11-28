@@ -4248,5 +4248,11 @@
   "catalogueLogoSearch": "Find the logo with AI",
   "@catalogueLogoSearch": {},
   "catalogueLogoNone": "No pictures found on its site. Add a photo instead.",
-  "@catalogueLogoNone": {}
+  "@catalogueLogoNone": {},
+  "locationServiceOff": "Your phone's location is off. Turn it on to see where you are.",
+  "@locationServiceOff": {},
+  "locationBlocked": "Location is blocked for Bukuresipi. Allow it in Settings.",
+  "@locationBlocked": {},
+  "locationNoFix": "Couldn't find your location. Try again, or move the map by hand.",
+  "@locationNoFix": {}
 }

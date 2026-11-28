@@ -4,6 +4,8 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:firebase_analytics/firebase_analytics.dart';
+import 'package:firebase_crashlytics/firebase_crashlytics.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
@@ -107,12 +109,21 @@ Future<void> main() async {
     WebViewCaptionReader(),
   ); // started by the app, once the router exists
 
-  // Android only until iOS has its Firebase file: pushes and Analytics share the one Firebase app.
+  // Android only until iOS has its Firebase file: pushes, Analytics and crash reports share the one Firebase app.
   PushController? push;
   NavigatorObserver? analytics;
   if (Platform.isAndroid) {
     try {
       final messaging = await FirebasePushMessaging.start();
+      // Crash reports: a Flutter error (a red screen, a failed build) and any async error nothing caught, so a bug
+      // on someone's phone reaches the Crashlytics dashboard. Not from debug builds (`flutter run`, tests).
+      final crashes = FirebaseCrashlytics.instance;
+      await crashes.setCrashlyticsCollectionEnabled(!kDebugMode);
+      FlutterError.onError = crashes.recordFlutterFatalError;
+      PlatformDispatcher.instance.onError = (error, stack) {
+        crashes.recordError(error, stack, fatal: true);
+        return true;
+      };
       analytics = FirebaseAnalyticsObserver(
         analytics: FirebaseAnalytics.instance,
       );

@@ -195,11 +195,17 @@ class _Header extends StatelessWidget {
                   ),
                 ),
               ),
-              TextButton(
-                key: const ValueKey('kcal-target-button'),
-                onPressed: onTarget,
-                child: Text(
-                  target == null ? l.caloriesSetTarget : l.caloriesChangeTarget,
+              // Large system text on a narrow phone: the button gives way (wraps) instead of pushing past the edge.
+              Flexible(
+                child: TextButton(
+                  key: const ValueKey('kcal-target-button'),
+                  onPressed: onTarget,
+                  child: Text(
+                    target == null
+                        ? l.caloriesSetTarget
+                        : l.caloriesChangeTarget,
+                    textAlign: TextAlign.end,
+                  ),
                 ),
               ),
             ],

@@ -340,7 +340,7 @@ class _PlacesMapPageState extends State<PlacesMapPage>
       if (!mounted) return;
       final here = fresh ?? _here;
       if (here == null) {
-        messenger.showSnackBar(SnackBar(content: Text(l.locationDenied)));
+        await showLocationIssue(messenger, l);
         return;
       }
       if (fresh != null) {

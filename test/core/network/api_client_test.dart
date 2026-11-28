@@ -120,6 +120,31 @@ void main() {
     },
   );
 
+  test('a refresh the phone cannot save, or a garbled reply: the request fails, it never hangs', () async {
+    var ended = 0;
+    // Some Android keystores refuse a write: the new tokens cannot be kept.
+    tokens = _FailingSave(const Tokens(access: 'old-a', refresh: 'old-r'));
+    final api = client(FakeAdapter(server))..onSessionEnded = () => ended++;
+    await expectLater(
+      api.dio.get('/auth/me').timeout(const Duration(seconds: 2)),
+      throwsA(isA<DioException>()),
+    );
+    // A reply without the tokens.
+    tokens = MemoryTokenStore(const Tokens(access: 'old-a', refresh: 'old-r'));
+    final garbled = client(
+      FakeAdapter(
+        (o) => o.path == '/auth/refresh'
+            ? (200, {'unexpected': true})
+            : (401, {'error': 'unauthorized'}),
+      ),
+    )..onSessionEnded = () => ended++;
+    await expectLater(
+      garbled.dio.get('/auth/me').timeout(const Duration(seconds: 2)),
+      throwsA(isA<DioException>()),
+    );
+    expect(ended, 0); // the session is kept: the next launch tries again
+  });
+
   test('a 401 on a public request (wrong password) never refreshes', () async {
     final adapter = FakeAdapter((_) => (401, {'error': 'invalid_credentials'}));
     final error = await client(adapter).dio
@@ -163,4 +188,11 @@ void main() {
     );
     expect(ApiException.from(StateError('x')).code, 'unknown');
   });
+}
+
+class _FailingSave extends MemoryTokenStore {
+  _FailingSave(super.current);
+
+  @override
+  Future<void> save(Tokens tokens) async => throw Exception('keystore');
 }

@@ -117,7 +117,7 @@ class _PinPickerPageState extends State<PinPickerPage> {
     try {
       final here = await currentPosition();
       if (here == null) {
-        messenger.showSnackBar(SnackBar(content: Text(l.locationDenied)));
+        await showLocationIssue(messenger, l);
         return;
       }
       final target = LatLng(here.latitude, here.longitude);
@@ -126,7 +126,7 @@ class _PinPickerPageState extends State<PinPickerPage> {
         _map?.animateCamera(CameraUpdate.newLatLngZoom(target, 18)),
       );
     } catch (_) {
-      messenger.showSnackBar(SnackBar(content: Text(l.locationDenied)));
+      await showLocationIssue(messenger, l);
     } finally {
       if (mounted) setState(() => _locating = false);
     }

@@ -1529,5 +1529,8 @@
   "creditsOffDetail": "Butiran produk mengikut kod bar, ODbL; foto produk, CC BY-SA.",
   "catalogueSavedNoPhoto": "Disimpan. Foto tidak disimpan.",
   "catalogueLogoSearch": "Cari logo dengan AI",
-  "catalogueLogoNone": "Tiada gambar di laman webnya. Tambah foto sendiri."
+  "catalogueLogoNone": "Tiada gambar di laman webnya. Tambah foto sendiri.",
+  "locationServiceOff": "Lokasi telefon anda dimatikan. Hidupkan untuk melihat kedudukan anda.",
+  "locationBlocked": "Lokasi disekat untuk Bukuresipi. Benarkan dalam Tetapan.",
+  "locationNoFix": "Tidak dapat mencari lokasi anda. Cuba lagi, atau gerakkan peta secara manual."
 }
