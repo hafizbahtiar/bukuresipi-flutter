@@ -15,12 +15,16 @@ class ReviewSheet extends StatefulWidget {
     required this.initialText,
     required this.onSave,
     this.onRemove,
+    this.initialAnonymous = false,
   });
 
   final int initialStars;
   final String? initialText;
-  final Future<void> Function(int stars, String text) onSave;
+
+  /// Gets the "Post anonymously" choice, starting at the user's last one.
+  final Future<void> Function(int stars, String text, bool anonymous) onSave;
   final Future<void> Function()? onRemove;
+  final bool initialAnonymous;
 
   @override
   State<ReviewSheet> createState() => _ReviewSheetState();
@@ -29,6 +33,7 @@ class ReviewSheet extends StatefulWidget {
 class _ReviewSheetState extends State<ReviewSheet> {
   late int _stars = widget.initialStars.clamp(1, 5);
   late final _text = TextEditingController(text: widget.initialText ?? '');
+  late bool _anonymous = widget.initialAnonymous;
   bool _saving = false;
   bool _removing = false;
 
@@ -44,7 +49,7 @@ class _ReviewSheetState extends State<ReviewSheet> {
     final navigator = Navigator.of(context);
     setState(() => _saving = true);
     try {
-      await widget.onSave(_stars, _text.text.trim());
+      await widget.onSave(_stars, _text.text.trim(), _anonymous);
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(l.reviewSaved)));
       navigator.pop(true);
@@ -125,6 +130,16 @@ class _ReviewSheetState extends State<ReviewSheet> {
                   textCapitalization: TextCapitalization.sentences,
                   onChanged: (_) => setState(() {}),
                   decoration: InputDecoration(hintText: l.reviewTextHint),
+                ),
+                SwitchListTile(
+                  key: const ValueKey('review-anonymous'),
+                  contentPadding: EdgeInsets.zero,
+                  title: Text(l.reviewAnonymous),
+                  subtitle: Text(l.reviewAnonymousHint),
+                  value: _anonymous,
+                  onChanged: _saving || _removing
+                      ? null
+                      : (v) => setState(() => _anonymous = v),
                 ),
                 if (widget.onRemove != null)
                   Align(

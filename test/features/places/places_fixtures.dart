@@ -462,7 +462,7 @@ class FakePlaces implements PlacesRepository {
   final ratingCalls = <(String, int?)>[];
   RatingSummary ratingResult = const RatingSummary();
   Object? ratingError;
-  final reviewSaves = <(String, int, String)>[];
+  final reviewSaves = <(String, int, String, bool)>[];
   final reviewRemoves = <String>[];
   final reviewVotes = <(String, ReviewVote?)>[];
   final reviewReports = <(String, ReviewReason, String?)>[];
@@ -635,7 +635,7 @@ class FakePlaces implements PlacesRepository {
     bool anonymous = false,
   }) async {
     if (reviewError != null) throw reviewError!;
-    reviewSaves.add((branchId, stars, text));
+    reviewSaves.add((branchId, stars, text, anonymous));
     return (rating: ratingResult, review: savedReview);
   }
 

@@ -1539,6 +1539,8 @@
   "savedBySeeAll": "Lihat semua",
   "savedByMe": "(anda)",
   "savedByAnon": "tanpa nama",
+  "reviewAnonymous": "Hantar tanpa nama",
+  "reviewAnonymousHint": "Orang lain nampak nama bertopeng dan tiada gambar.",
   "noteReportTitle": "Kenapa laporkan nota ini?",
   "errNotFound": "Ini sudah tiada."
 }
