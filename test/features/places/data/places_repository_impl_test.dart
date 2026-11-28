@@ -423,6 +423,7 @@ void main() {
             'savers': [
               {
                 'saveId': 's-1',
+                'userId': 'u-9',
                 'name': 'sa***h',
                 'avatar': null,
                 'note': 'Sedap',
@@ -440,6 +441,7 @@ void main() {
       expect(page.count, 5);
       expect(page.next, 'c2');
       expect(page.savers.single.saveId, 's-1');
+      expect(page.savers.single.userId, 'u-9');
       expect(page.savers.single.anonymous, isTrue);
       expect(page.savers.single.note, 'Sedap');
     });

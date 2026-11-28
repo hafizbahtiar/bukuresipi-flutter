@@ -69,6 +69,7 @@ class PlacesRepositoryImpl implements PlacesRepository {
             for (final s in (j['savers'] as List).cast<Map<String, dynamic>>())
               Saver(
                 saveId: s['saveId'] as String,
+                userId: s['userId'] as String?,
                 name: s['name'] as String,
                 avatar: s['avatar'] as String?,
                 note: s['note'] as String?,

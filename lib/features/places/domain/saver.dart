@@ -23,9 +23,13 @@ class Saver {
     required this.mine,
     this.avatar,
     this.note,
+    this.userId,
   });
 
   final String saveId;
+
+  /// The saver's public user id (what the avatar route takes); null when the row is masked.
+  final String? userId;
   final String name;
   final String? avatar;
   final String? note;

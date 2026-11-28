@@ -311,7 +311,7 @@ void main() {
     anonymous: anonymous,
   );
 
-  Future<void> openSheet(
+  Future<FakeAuthRepository> openSheet(
     WidgetTester t,
     FakePlaces repo, {
     double height = 3000,
@@ -321,7 +321,8 @@ void main() {
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
     final controller = PlacesController(repo);
-    final auth = AuthController(FakeAuthRepository()..session = true);
+    final authRepo = FakeAuthRepository()..session = true;
+    final auth = AuthController(authRepo);
     await auth.restore();
     await t.pumpWidget(
       app(
@@ -347,9 +348,57 @@ void main() {
     );
     await t.tap(find.text('open'));
     await t.pumpAndSettle();
+    return authRepo;
   }
 
   group('Saved by', () {
+    testWidgets('a named saver\'s avatar is asked for with the user id', (
+      t,
+    ) async {
+      final repo = FakePlaces()
+        ..saversPage = const SaversPage(
+          count: 1,
+          savers: [
+            Saver(
+              saveId: 's1',
+              userId: 'u-7',
+              avatar: 'av-1',
+              name: 'Siti',
+              anonymous: false,
+              mine: false,
+            ),
+          ],
+        );
+      final auth = await openSheet(t, repo);
+      expect(auth.avatarRequests, [('u-7', 'av-1')]);
+    });
+
+    testWidgets('a masked saver makes no avatar request', (t) async {
+      final repo = FakePlaces()
+        ..saversPage = const SaversPage(
+          count: 2,
+          savers: [
+            Saver(
+              saveId: 's1',
+              avatar: 'av-1',
+              name: 'sa***h',
+              anonymous: true,
+              mine: false,
+            ),
+            Saver(
+              saveId: 's2',
+              userId: 'u-8',
+              avatar: 'av-2',
+              name: 'Mine',
+              anonymous: true,
+              mine: true,
+            ),
+          ],
+        );
+      final auth = await openSheet(t, repo);
+      expect(auth.avatarRequests, isEmpty);
+    });
+
     testWidgets('the sheet shows 3 savers and the count', (t) async {
       final repo = FakePlaces()
         ..saversPage = SaversPage(

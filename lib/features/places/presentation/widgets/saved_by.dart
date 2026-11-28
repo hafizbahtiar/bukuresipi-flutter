@@ -166,8 +166,9 @@ class SaverTile extends StatelessWidget {
       style: TileStyle.plain,
       dense: true,
       leading: Avatar(
-        userId: saver.saveId,
-        avatar: saver.anonymous ? null : saver.avatar,
+        userId: saver.userId ?? '',
+        // A masked row (no userId) or an anonymous one: the default avatar, no request.
+        avatar: saver.userId == null || saver.anonymous ? null : saver.avatar,
         name: saver.name,
       ),
       title: saver.name,
