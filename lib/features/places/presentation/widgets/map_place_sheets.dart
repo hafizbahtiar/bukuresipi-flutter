@@ -11,17 +11,15 @@ import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/base.dart';
 import '../../../../core/widgets/notebook.dart';
 import '../../../auth/presentation/auth_text.dart';
-import '../../../auth/presentation/auth_controller.dart';
-import '../../../owner/domain/owner.dart';
 import '../../domain/nearby_branch.dart';
 import '../../domain/place.dart';
 import '../places_controller.dart';
 import '../pages/branch_edit_page.dart';
-import 'map_legend.dart';
 import 'map_sheet.dart';
 import 'market_days.dart';
 import 'notebook_rating.dart';
 import '../../../shares/presentation/widgets/share_image.dart';
+import 'visibility_choice.dart';
 
 /// What the map page's sheet shows for one thing: a pin, a search hit, a map label, the owner's place.
 
@@ -121,9 +119,12 @@ class _SearchHitSheetState extends State<SearchHitSheet> {
     final h = widget.hit;
     setState(() => _saving = true);
     try {
-      final place = await (h.branchId != null
-          ? widget.places.saveBranch(h.branchId!)
-          : widget.places.savePoi(h.poiId!));
+      final place = await saveAsMine(
+        context,
+        (a) => h.branchId != null
+            ? widget.places.saveBranch(h.branchId!, anonymous: a)
+            : widget.places.savePoi(h.poiId!, anonymous: a),
+      );
       close(place);
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
@@ -185,17 +186,13 @@ class PinSheet extends StatelessWidget {
   final Branch? branch;
 
   Future<void> _edit(BuildContext context, Branch b) async {
-    final owner = context.read<AuthController>().user?.isOwner ?? false;
     final close = sheetCloser(context);
     final saved = await showBranchEdit(
       context,
       builder: (_) => BranchEditPage(
         placeId: place.id,
         branch: b,
-        canEditShared: owner,
-        onSuggest: owner
-            ? () => context.read<PlacesController>().suggestBranch(b.id)
-            : null,
+        canEditShared: false,
         onSave: (edit, scope) => context.read<PlacesController>().updateBranch(
           b.id,
           label: edit.label,
@@ -218,8 +215,6 @@ class PinSheet extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final soft = text.bodySmall?.copyWith(color: nb.inkSoft);
     final b = branch;
-    // Owner: where the pin came from, and the shared edit under Owner tools (a user's pencil edits their own copy).
-    final owner = context.watch<AuthController>().user?.isOwner ?? false;
     return ListView(
       shrinkWrap: true,
       children: [
@@ -257,13 +252,11 @@ class PinSheet extends StatelessWidget {
         if (b != null)
           ListTile(
             leading: PinMark(pinned: b.hasPin),
-            trailing: owner
-                ? null
-                : IconButton(
-                    tooltip: l.editBranch,
-                    icon: Icon(Icons.edit_outlined, color: nb.inkSoft),
-                    onPressed: () => _edit(context, b),
-                  ),
+            trailing: IconButton(
+              tooltip: l.editBranch,
+              icon: Icon(Icons.edit_outlined, color: nb.inkSoft),
+              onPressed: () => _edit(context, b),
+            ),
             title: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -276,15 +269,7 @@ class PinSheet extends StatelessWidget {
                     b.where!,
                     style: text.bodySmall?.copyWith(color: nb.inkSoft),
                   ),
-                if (owner)
-                  Text(
-                    b.pinSource == null
-                        ? l.branchPinNone
-                        : l.ownerPlacePinSource(sourceName(l, b.pinSource!)),
-                    key: const ValueKey('pin-sheet-source'),
-                    style: soft,
-                  )
-                else if (b.pinnedByUser)
+                if (b.pinnedByUser)
                   Text(l.pinnedByUser, style: soft)
                 else if (b.pinnedByOwner)
                   Text(l.pinnedByOwner, style: soft),
@@ -350,205 +335,6 @@ class PinSheet extends StatelessWidget {
               ],
             ],
           ),
-        ),
-        if (owner && b != null) ...[
-          SectionHeader(l.ownerTools),
-          ListTile(
-            key: const ValueKey('pin-sheet-owner-edit'),
-            leading: const Icon(Icons.edit_outlined),
-            title: Text(l.editBranch),
-            onTap: () => _edit(context, b),
-          ),
-        ],
-      ],
-    );
-  }
-}
-
-/// The owner's look at any restaurant on the map (one they did not save): where its pin came from, how many saved
-/// it, and the shared edits: edit (with the AI draft), check the restaurant's branches, delete the branch.
-class OwnerPlaceSheet extends StatefulWidget {
-  const OwnerPlaceSheet({
-    super.key,
-    required this.place,
-    required this.onChanged,
-  });
-
-  final OwnerPlace place;
-
-  /// The shared data changed: the map reloads the owner's layer.
-  final VoidCallback onChanged;
-
-  @override
-  State<OwnerPlaceSheet> createState() => _OwnerPlaceSheetState();
-}
-
-class _OwnerPlaceSheetState extends State<OwnerPlaceSheet> {
-  bool _busy = false;
-
-  OwnerPlace get place => widget.place;
-
-  void _snack(String message) =>
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text(message)));
-
-  Future<void> _edit() async {
-    final places = context.read<PlacesController>();
-    final close = sheetCloser(context);
-    final b = place.branch;
-    final saved = await showBranchEdit(
-      context,
-      builder: (_) => BranchEditPage(
-        placeId: '',
-        branch: b,
-        canEditShared: true,
-        onSuggest: () => places.suggestBranch(b.id),
-        onSave: (edit, scope) => places.updateBranch(
-          b.id,
-          label: edit.label,
-          address: edit.address,
-          city: edit.city,
-          state: edit.state,
-          lat: edit.lat,
-          lng: edit.lng,
-          scope: scope,
-        ),
-      ),
-    );
-    if (saved == true) {
-      widget.onChanged();
-      close(null);
-    }
-  }
-
-  Future<void> _run(Future<String?> Function() action) async {
-    final l = AppLocalizations.of(context);
-    final close = sheetCloser(context);
-    setState(() => _busy = true);
-    try {
-      final done = await action();
-      if (done == null) return;
-      widget.onChanged();
-      _snack(done);
-      close(null);
-    } catch (e) {
-      _snack(errorText(l, e));
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
-  }
-
-  Future<String?> _check() async {
-    final l = AppLocalizations.of(context);
-    final done = await context.read<PlacesController>().tidyBranches(
-      place.placeId,
-    );
-    return l.branchesChecked(done.merged, done.removed);
-  }
-
-  Future<String?> _delete() async {
-    final l = AppLocalizations.of(context);
-    final places = context.read<PlacesController>();
-    final sure = await showBaseDialog(
-      context,
-      message: l.deleteBranchConfirm(
-        place.label ?? place.address ?? place.name,
-      ),
-      tone: DialogTone.danger,
-      confirmLabel: l.delete,
-      content: DeleteScopeCard(everyone: true, text: l.deleteScopeBranch),
-    );
-    if (!sure) return null;
-    await places.deleteBranch(place.branchId);
-    return l.deleteBranch;
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l = AppLocalizations.of(context);
-    final nb = Notebook.of(context);
-    final text = Theme.of(context).textTheme;
-    final where = [
-      for (final line in [place.address, place.city, place.state])
-        if (line != null && line.isNotEmpty) line,
-    ].join(', ');
-    final soft = text.bodySmall?.copyWith(color: nb.inkSoft);
-    return ListView(
-      shrinkWrap: true,
-      children: [
-        // As a saved pin's sheet: the place, then its branch and where; then the facts, Directions, the tools.
-        Padding(
-          padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, spaceXs),
-          child: Text(
-            place.name,
-            style: text.titleLarge?.copyWith(
-              fontWeight: FontWeight.w700,
-              height: 1.15,
-            ),
-          ),
-        ),
-        ListTile(
-          leading: MapMarkDot(MapMark.forSource(place.pinSource)),
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (place.label != null && place.label != place.name)
-                Text(
-                  place.label!,
-                  style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
-                ),
-              if (where.isNotEmpty)
-                Text(
-                  where,
-                  style: text.bodyMedium?.copyWith(color: nb.inkSoft),
-                ),
-              Text(
-                [
-                  l.ownerPlaceSavers(place.savers),
-                  place.pinSource == null
-                      ? l.branchPinNone
-                      : l.ownerPlacePinSource(sourceName(l, place.pinSource!)),
-                ].join(' · '),
-                key: const ValueKey('owner-sheet-facts'),
-                style: soft,
-              ),
-            ],
-          ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(spaceM, spaceS, spaceM, 0),
-          child: OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 46),
-              shape: const StadiumBorder(),
-            ),
-            onPressed: () => openLink(
-              context,
-              mapsSearchUrl(place.lat, place.lng),
-              failed: l.openFailed,
-            ),
-            icon: const Icon(Icons.directions),
-            label: Text(l.directions),
-          ),
-        ),
-        SectionHeader(l.ownerTools),
-        ListTile(
-          leading: const Icon(Icons.edit_outlined),
-          enabled: !_busy,
-          onTap: _edit,
-          title: Text(l.editBranch),
-        ),
-        ListTile(
-          leading: const Icon(Icons.merge_type),
-          enabled: !_busy,
-          onTap: () => _run(_check),
-          title: Text(l.checkBranches),
-        ),
-        ListTile(
-          leading: Icon(Icons.delete_outline, color: nb.margin),
-          enabled: !_busy,
-          onTap: () => _run(_delete),
-          title: Text(l.deleteBranch, style: TextStyle(color: nb.margin)),
         ),
       ],
     );

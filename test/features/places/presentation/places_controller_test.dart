@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:bukuresipi_flutter/core/network/api_exception.dart';
 import 'package:bukuresipi_flutter/features/places/domain/place.dart';
 import 'package:bukuresipi_flutter/features/places/domain/rating.dart';
+import 'package:bukuresipi_flutter/features/places/domain/saver.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/places_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -46,13 +47,16 @@ void main() {
       final repo = FakePlaces()..places = [place(id: 'a')];
       final c = PlacesController(repo);
       await c.load();
-      final saving = c.setPrivate('a', true);
+      final saving = c.setVisibility('a', SaveVisibility.private);
       expect(c.places.single.private, isTrue); // before the server answered
       await saving;
-      expect(repo.privates, {'a': true});
+      expect(repo.visibilities, {'a': SaveVisibility.private});
 
       repo.error = StateError('offline');
-      await expectLater(c.setPrivate('a', false), throwsStateError);
+      await expectLater(
+        c.setVisibility('a', SaveVisibility.family),
+        throwsStateError,
+      );
       expect(c.places.single.private, isTrue); // put back
     },
   );

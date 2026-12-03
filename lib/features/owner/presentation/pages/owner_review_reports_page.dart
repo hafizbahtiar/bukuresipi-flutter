@@ -1,16 +1,16 @@
 import 'package:flutter/material.dart';
-
-import '../../../../core/widgets/base.dart';
-
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/app_theme_constant.dart';
+import '../../../../core/widgets/base.dart';
+import '../../../../core/widgets/load_view.dart';
 import '../../../../core/widgets/notebook.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../auth/presentation/auth_text.dart';
+import '../../../places/presentation/widgets/owner_panel.dart';
 import '../../domain/owner.dart';
 import '../../domain/owner_repository.dart';
-import '../../../../core/widgets/load_view.dart';
 
 /// Owner moderation queue: reviews reported by the community; hide the text or keep it.
 class OwnerReviewReportsPage extends StatefulWidget {
@@ -22,6 +22,8 @@ class OwnerReviewReportsPage extends StatefulWidget {
 
 class _OwnerReviewReportsPageState extends State<OwnerReviewReportsPage> {
   List<ReviewReportGroup>? _groups;
+  List<NoteReport> _notes = const [];
+  bool _notesFailed = false;
   Object? _error;
   bool _loading = true;
 
@@ -34,10 +36,19 @@ class _OwnerReviewReportsPageState extends State<OwnerReviewReportsPage> {
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
-      final groups = await context.read<OwnerRepository>().reviewReports();
+      final repo = context.read<OwnerRepository>();
+      final groups = await repo.reviewReports();
+      // The review queue still shows when only the notes fail to load.
+      var notesFailed = false;
+      final notes = await repo.noteReports().catchError((_) {
+        notesFailed = true;
+        return <NoteReport>[];
+      });
       if (mounted) {
         setState(() {
           _groups = groups;
+          _notes = notes;
+          _notesFailed = notesFailed;
           _error = null;
         });
       }
@@ -67,6 +78,29 @@ class _OwnerReviewReportsPageState extends State<OwnerReviewReportsPage> {
     }
   }
 
+  Future<void> _resolveNote(NoteReport report, bool hide) async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final repo = context.read<OwnerRepository>();
+    final ok = await showBaseDialog(
+      context,
+      message: hide ? l.ownerNoteHideConfirm : l.ownerNoteKeepConfirm,
+      tone: hide ? DialogTone.danger : DialogTone.confirm,
+      confirmLabel: hide ? l.ownerNoteHide : l.ownerNoteKeep,
+    );
+    if (!ok) return;
+    try {
+      await repo.resolveNoteReport(report.saveId, hide: hide);
+      if (mounted) {
+        setState(
+          () => _notes = [..._notes.where((n) => n.saveId != report.saveId)],
+        );
+      }
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -88,7 +122,21 @@ class _OwnerReviewReportsPageState extends State<OwnerReviewReportsPage> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.only(bottom: 24),
                   children: [
-                    if (groups.isEmpty)
+                    if (_notesFailed)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          notebookGutter + 10,
+                          spaceS,
+                          spaceM,
+                          0,
+                        ),
+                        child: Text(
+                          l.ownerNoteReportsFailed,
+                          style: Theme.of(context).textTheme.bodySmall
+                              ?.copyWith(color: nb.inkSoft),
+                        ),
+                      ),
+                    if (groups.isEmpty && _notes.isEmpty && !_notesFailed)
                       NotebookRow(
                         minHeight: 110,
                         mark: Icon(
@@ -97,7 +145,7 @@ class _OwnerReviewReportsPageState extends State<OwnerReviewReportsPage> {
                         ),
                         child: Text(l.ownerReviewReportsEmpty),
                       )
-                    else
+                    else ...[
                       for (final group in groups)
                         _ReviewReportRow(
                           group: group,
@@ -107,6 +155,15 @@ class _OwnerReviewReportsPageState extends State<OwnerReviewReportsPage> {
                           onHide: () => _resolve(group, true),
                           onKeep: () => _resolve(group, false),
                         ),
+                      if (_notes.isNotEmpty)
+                        NotebookHeading(l.ownerNoteReports),
+                      for (final n in _notes)
+                        _NoteReportRow(
+                          report: n,
+                          onHide: () => _resolveNote(n, true),
+                          onKeep: () => _resolveNote(n, false),
+                        ),
+                    ],
                   ],
                 ),
               ),
@@ -192,6 +249,64 @@ class _ReviewReportRow extends StatelessWidget {
             children: [
               TextButton(onPressed: onKeep, child: Text(l.ownerReviewKeep)),
               FilledButton(onPressed: onHide, child: Text(l.ownerReviewHide)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _NoteReportRow extends StatelessWidget {
+  const _NoteReportRow({
+    required this.report,
+    required this.onHide,
+    required this.onKeep,
+  });
+
+  final NoteReport report;
+  final VoidCallback onHide;
+  final VoidCallback onKeep;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final nb = Notebook.of(context);
+    final text = Theme.of(context).textTheme;
+    return NotebookRow(
+      mark: Icon(Icons.flag_outlined, size: 18, color: nb.margin),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  report.author,
+                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              Text(
+                l.ownerReviewReportCount(report.count),
+                style: text.bodySmall?.copyWith(color: nb.inkSoft),
+              ),
+            ],
+          ),
+          Text(
+            report.place,
+            style: text.bodySmall?.copyWith(color: nb.inkSoft),
+          ),
+          const SizedBox(height: spaceXs),
+          Text(report.note, style: text.bodyMedium),
+          Text(
+            l.ownerReviewReportReasons(report.reasons.join(', ')),
+            style: text.bodySmall?.copyWith(color: nb.inkSoft),
+          ),
+          const SizedBox(height: spaceS),
+          PanelActions(
+            children: [
+              TextButton(onPressed: onKeep, child: Text(l.ownerNoteKeep)),
+              FilledButton(onPressed: onHide, child: Text(l.ownerNoteHide)),
             ],
           ),
         ],

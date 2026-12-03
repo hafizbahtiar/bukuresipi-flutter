@@ -10,6 +10,7 @@ import '../domain/places_repository.dart';
 import '../domain/rating.dart';
 import '../domain/report.dart';
 import '../domain/review.dart';
+import '../domain/saver.dart';
 
 /// The user's places for the Book list, the map and the detail page. Kept after a failed reload (shown with [error]).
 class PlacesController extends ChangeNotifier {
@@ -123,20 +124,26 @@ class PlacesController extends ChangeNotifier {
   }
 
   /// Throws ApiException; the screen shows it.
-  Future<void> setPrivate(String id, bool private) async {
-    void show(bool v) {
+  Future<void> setVisibility(
+    String id,
+    SaveVisibility v, {
+    bool? anonymous,
+  }) async {
+    void show(SaveVisibility v, bool? anonymous) {
       _places = [
-        for (final p in _places) p.id == id ? p.copyWith(private: v) : p,
+        for (final p in _places)
+          p.id == id ? p.copyWith(visibility: v, anonymous: anonymous) : p,
       ];
       notifyListeners();
     }
 
-    // The switch flips at once (no snap back while the server answers); a failure puts it back, then throws.
-    show(private);
+    // The choice shows at once (no snap back while the server answers); a failure puts it back, then throws.
+    final before = _places.where((p) => p.id == id).firstOrNull;
+    show(v, anonymous);
     try {
-      await _repo.setPrivate(id, private);
+      await _repo.setVisibility(id, v, anonymous: anonymous);
     } catch (_) {
-      show(!private);
+      if (before != null) show(before.visibility, before.anonymous);
       rethrow;
     }
   }
@@ -310,9 +317,15 @@ class PlacesController extends ChangeNotifier {
   Future<({RatingSummary rating, Review? review})> saveReview(
     String branchId,
     int stars,
-    String text,
-  ) async {
-    final result = await _repo.saveReview(branchId, stars, text);
+    String text, {
+    bool anonymous = false,
+  }) async {
+    final result = await _repo.saveReview(
+      branchId,
+      stars,
+      text,
+      anonymous: anonymous,
+    );
     _replaceRating(branchId, result.rating);
     return result;
   }
@@ -334,6 +347,13 @@ class PlacesController extends ChangeNotifier {
     ReviewReason reason,
     String? note,
   ) => _repo.reportReview(reviewId, reason, note);
+
+  /// Throws ApiException; the screen shows it.
+  Future<SaversPage> savedBy(String placeId, {String? cursor}) =>
+      _repo.savedBy(placeId, cursor: cursor);
+
+  Future<void> reportNote(String saveId, ReviewReason reason) =>
+      _repo.reportNote(saveId, reason);
 
   /// Throws ApiException; the screen shows it.
   Future<void> remove(String id) async {
@@ -363,8 +383,16 @@ class PlacesController extends ChangeNotifier {
   }
 
   /// Saves a branch's restaurant, then reloads the saved places for the map.
-  Future<Place> saveBranch(String branchId) async {
-    final place = await _repo.saveBranch(branchId);
+  Future<Place> saveBranch(
+    String branchId, {
+    SaveVisibility visibility = SaveVisibility.public,
+    bool anonymous = false,
+  }) async {
+    final place = await _repo.saveBranch(
+      branchId,
+      visibility: visibility,
+      anonymous: anonymous,
+    );
     await _reload();
     return place;
   }
@@ -381,8 +409,16 @@ class PlacesController extends ChangeNotifier {
   Future<List<String>> recentSearches() => _repo.recentSearches();
 
   /// Saves a search result not in the app yet, then reloads the saved places for the map.
-  Future<Place> savePoi(String poiId) async {
-    final place = await _repo.savePoi(poiId);
+  Future<Place> savePoi(
+    String poiId, {
+    SaveVisibility visibility = SaveVisibility.public,
+    bool anonymous = false,
+  }) async {
+    final place = await _repo.savePoi(
+      poiId,
+      visibility: visibility,
+      anonymous: anonymous,
+    );
     await _reload();
     return place;
   }

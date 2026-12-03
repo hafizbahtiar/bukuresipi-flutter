@@ -8,22 +8,22 @@ import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/base.dart';
 import '../../../../core/widgets/cover_app_bar.dart';
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../auth/presentation/auth_controller.dart';
 import '../../../auth/presentation/auth_text.dart';
 import '../../../family/presentation/family_controller.dart';
 import '../../../receipts/domain/receipt.dart' show rm;
 import '../../../shares/presentation/widgets/share_image.dart';
 import '../../domain/place.dart';
 import '../../domain/report.dart';
+import '../../domain/saver.dart';
 import '../places_controller.dart';
 import '../widgets/halal_status.dart';
 import '../widgets/market_days.dart';
 import 'branch_page.dart';
-import 'place_edit_page.dart';
 import '../widgets/notebook_rating.dart';
 import '../widgets/place_category.dart';
 import '../widgets/place_report_sheet.dart';
 import '../widgets/unpinned_actions.dart';
+import '../widgets/visibility_choice.dart';
 
 /// One saved place as a notebook page; its actions (directions, save note, check branches, remove) float in a dock.
 /// The route `extra` from a card whose photo flies into the page's header: the page fades in instead of flipping.
@@ -52,7 +52,6 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
   /// shortcut: GET /places still sends every branch; page them on the server when a chain makes the Book slow.
   static const _branchesShown = 10;
   bool _allBranches = false;
-  bool _checking = false;
 
   /// Menu prices from people's receipts (food places); empty = no section. Asked once, when the place is first shown.
   List<MenuPrice> _prices = const [];
@@ -99,21 +98,6 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
     }
   }
 
-  Future<void> _checkBranches(Place place) async {
-    final l = AppLocalizations.of(context);
-    setState(() => _checking = true);
-    try {
-      final done = await context.read<PlacesController>().tidyBranches(
-        place.restaurant.id,
-      );
-      _snack(l.branchesChecked(done.merged, done.removed));
-    } catch (e) {
-      _snack(errorText(l, e));
-    } finally {
-      if (mounted) setState(() => _checking = false);
-    }
-  }
-
   /// A family member's place: the caller's own save of it (then note, Only me, rating are theirs).
   Future<void> _saveToMine(Place place) async {
     final l = AppLocalizations.of(context);
@@ -121,23 +105,51 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
     if (branch == null) return;
     final router = GoRouter.of(context);
     try {
-      final saved = await context.read<PlacesController>().saveBranch(
-        branch.id,
+      final places = context.read<PlacesController>();
+      final saved = await saveAsMine(
+        context,
+        (a) => places.saveBranch(branch.id, anonymous: a),
+        savedText: l.placeSavedToMine,
       );
-      _snack(l.placeSavedToMine);
       router.replace('/places/${saved.id}');
     } catch (e) {
       _snack(errorText(l, e));
     }
   }
 
-  Future<void> _setPrivate(Place place, bool private) async {
+  Future<void> _setVisibility(Place place, SaveVisibility v, bool? anonymous) =>
+      context.read<PlacesController>().setVisibility(
+        place.id,
+        v,
+        anonymous: anonymous,
+      );
+
+  /// One line on the header: who sees my save now; a tap opens the choice.
+  Widget _visibilityLine(Place place, bool inFamily) {
     final l = AppLocalizations.of(context);
-    try {
-      await context.read<PlacesController>().setPrivate(place.id, private);
-    } catch (e) {
-      _snack(errorText(l, e));
-    }
+    final text = switch (place.visibility) {
+      SaveVisibility.public =>
+        place.anonymous ? l.visibilityLineMasked : l.visibilityLineNamed,
+      SaveVisibility.family => l.visibilityFamily,
+      SaveVisibility.private => l.visibilityOnlyMe,
+    };
+    return ListTile(
+      key: const ValueKey('place-visibility-line'),
+      dense: true,
+      leading: Icon(
+        place.private ? Icons.lock_outline : Icons.visibility_outlined,
+      ),
+      title: Text(text),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => showBaseSheet<void>(
+        context,
+        builder: (_) => SaveChoiceSheet(
+          places: context.read<PlacesController>(),
+          id: place.id,
+          inFamily: inFamily,
+        ),
+      ),
+    );
   }
 
   Future<void> _report(Place place) => showBaseSheet<void>(
@@ -156,15 +168,11 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
     final question = hasRating
         ? '${l.removeConfirm}\n\n${l.removePlaceWithRatings}'
         : l.removeConfirm;
-    final owner = context.read<AuthController>().user?.isOwner ?? false;
     if (!await showBaseDialog(
       context,
       message: question,
       tone: DialogTone.danger,
       confirmLabel: l.remove,
-      content: owner
-          ? DeleteScopeCard(everyone: false, text: l.deleteScopePlaceMine)
-          : null,
     )) {
       return;
     }
@@ -180,9 +188,6 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final place = context.watch<PlacesController>().byId(widget.id);
-    final owner = context.select<AuthController, bool>(
-      (a) => a.user?.isOwner ?? false,
-    );
     if (place == null) {
       return Scaffold(
         appBar: AppBar(),
@@ -265,18 +270,6 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
             label: l.placeSaveToMine,
             onTap: () => _saveToMine(place),
           ),
-        if (owner) ...[
-          MenuAction(
-            icon: Icons.edit_outlined,
-            label: l.placeEdit,
-            onTap: () => PlaceEditPage.open(context, r),
-          ),
-          MenuAction(
-            icon: Icons.merge_type,
-            label: l.checkBranches,
-            onTap: _checking ? null : () => _checkBranches(place),
-          ),
-        ],
         MenuAction(
           icon: Icons.flag_outlined,
           label: l.report,
@@ -402,18 +395,11 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
             ],
           ),
         ),
+        if (place.mine) _visibilityLine(place, inFamily),
         if (savers.length > 1 || !place.mine)
           ListTile(
             leading: const Icon(Icons.people_outline),
             title: Text(l.placeSavedBy(savers.join(', '))),
-          ),
-        if (place.mine && inFamily)
-          SwitchListTile(
-            secondary: const Icon(Icons.lock_outline),
-            title: Text(l.placeOnlyMe),
-            subtitle: Text(l.placeOnlyMeHint),
-            value: place.private,
-            onChanged: (v) => _setPrivate(place, v),
           ),
       ],
     );
@@ -435,7 +421,7 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                       in _allBranches
                           ? branches
                           : branches.take(_branchesShown + 1))
-                    _BranchRow(place: place, branch: b, owner: owner),
+                    _BranchRow(place: place, branch: b),
                   if (!_allBranches && branches.length > _branchesShown + 1)
                     Padding(
                       padding: const EdgeInsets.all(spaceS),
@@ -538,6 +524,21 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                     saving: _savingNote,
                     onSave: dirty ? () => _saveNote(place) : null,
                   ),
+                  SectionHeader(l.visibilityTitle),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      spaceM,
+                      0,
+                      spaceM,
+                      spaceM,
+                    ),
+                    child: VisibilityChoice(
+                      value: place.visibility,
+                      anonymous: place.anonymous,
+                      inFamily: inFamily,
+                      onChanged: (v, a) => _setVisibility(place, v, a),
+                    ),
+                  ),
                 ],
               ),
           ],
@@ -572,15 +573,10 @@ class _NoPhoto extends StatelessWidget {
 
 /// Removing or deleting: the red dialog.
 class _BranchRow extends StatelessWidget {
-  const _BranchRow({
-    required this.place,
-    required this.branch,
-    required this.owner,
-  });
+  const _BranchRow({required this.place, required this.branch});
 
   final Place place;
   final Branch branch;
-  final bool owner;
 
   Future<void> _makeMine(BuildContext context) async {
     final l = AppLocalizations.of(context);
@@ -623,7 +619,7 @@ class _BranchRow extends StatelessWidget {
         MenuAction(
           icon: Icons.edit_outlined,
           label: l.editBranch,
-          onTap: () => editBranch(context, place, branch, owner: owner),
+          onTap: () => editBranch(context, place, branch),
         ),
         MenuAction(
           icon: Icons.reviews_outlined,
@@ -635,13 +631,6 @@ class _BranchRow extends StatelessWidget {
             icon: Icons.where_to_vote_outlined,
             label: l.yourBranchMake,
             onTap: () => _makeMine(context),
-          ),
-        if (owner)
-          MenuAction(
-            icon: Icons.delete_outline,
-            label: l.deleteBranch,
-            danger: true,
-            onTap: () => deleteBranch(context, branch),
           ),
       ],
     );

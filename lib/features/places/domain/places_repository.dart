@@ -6,6 +6,7 @@ import 'place.dart';
 import 'rating.dart';
 import 'report.dart';
 import 'review.dart';
+import 'saver.dart';
 
 /// The user's saved places. Every method throws ApiException (core/network) on failure.
 abstract interface class PlacesRepository {
@@ -15,8 +16,14 @@ abstract interface class PlacesRepository {
   /// Empty or blank [note] clears it.
   Future<void> updateNote(String id, String? note);
 
-  /// "Only me": keeps the caller's own save out of the family book.
-  Future<void> setPrivate(String id, bool private);
+  /// Who sees the caller's own save. [anonymous] null = leave it as it is.
+  Future<void> setVisibility(String id, SaveVisibility v, {bool? anonymous});
+
+  /// The Everyone saves of a place ([placeId] = the restaurant's public id), newest first, 20 a page.
+  Future<SaversPage> savedBy(String placeId, {String? cursor});
+
+  /// Reports a public save's note (not your own). Throws ApiException (403 own, 404 not reportable, 429 limit).
+  Future<void> reportNote(String saveId, ReviewReason reason);
 
   /// "Make this my branch": another branch of the same saved place.
   Future<void> setBranch(String id, String branchId);
@@ -150,8 +157,9 @@ abstract interface class PlacesRepository {
   Future<({RatingSummary rating, Review? review})> saveReview(
     String branchId,
     int stars,
-    String text,
-  );
+    String text, {
+    bool anonymous = false,
+  });
 
   /// Removes only the review text; the rating stays.
   Future<RatingSummary> removeReview(String branchId);
@@ -178,7 +186,11 @@ abstract interface class PlacesRepository {
   Future<void> setSchedule(String branchId, List<MarketDay> days);
 
   /// Saves an existing branch's restaurant to this user's map.
-  Future<Place> saveBranch(String branchId);
+  Future<Place> saveBranch(
+    String branchId, {
+    SaveVisibility visibility = SaveVisibility.public,
+    bool anonymous = false,
+  });
 
   /// Places named like [query], nearest to (lat, lng) first. [submit] = the user pressed Search: logged, and the
   /// server may ask OpenStreetMap; while typing, our data only.
@@ -193,7 +205,11 @@ abstract interface class PlacesRepository {
   Future<List<String>> recentSearches();
 
   /// Saves a search result that is not in the app yet (it becomes a restaurant).
-  Future<Place> savePoi(String poiId);
+  Future<Place> savePoi(
+    String poiId, {
+    SaveVisibility visibility = SaveVisibility.public,
+    bool anonymous = false,
+  });
 
   /// Community suggestion; saved as an open ticket for the owner to verify.
   Future<void> report(ReportDraft draft);

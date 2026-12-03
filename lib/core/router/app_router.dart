@@ -42,6 +42,8 @@ import '../../features/owner/presentation/pages/owner_rating_bursts_page.dart';
 import '../../features/owner/presentation/pages/owner_testers_page.dart';
 import '../../features/owner/presentation/pages/owner_review_reports_page.dart';
 import '../../features/owner/presentation/pages/owner_shares_page.dart';
+import '../../features/owner/presentation/pages/owner_places_page.dart';
+import '../../features/owner/presentation/pages/owner_place_page.dart';
 import '../../features/owner/presentation/pages/owner_users_page.dart';
 import '../../features/recipes/presentation/pages/recipe_detail_page.dart';
 import '../../features/shares/presentation/share_page.dart';
@@ -234,6 +236,17 @@ GoRouter buildRouter(
             builder: (_, _) => const OwnerPage(usageOnly: true),
           ),
           _page(path: 'users', builder: (_, _) => const OwnerUsersPage()),
+          _page(
+            path: 'places',
+            builder: (_, _) => const OwnerPlaceListPage(),
+            routes: [
+              _page(
+                path: ':branchId',
+                builder: (_, state) =>
+                    OwnerPlacePage(branchId: state.pathParameters['branchId']!),
+              ),
+            ],
+          ),
           _page(path: 'shares', builder: (_, _) => const OwnerSharesPage()),
           _page(path: 'reports', builder: (_, _) => const OwnerReportsPage()),
           _page(

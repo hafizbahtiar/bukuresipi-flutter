@@ -75,7 +75,13 @@ abstract interface class OwnerRepository {
   Future<void> hideRecipe(String recipeId);
 
   /// What the owner hid, last hidden first (the newest 100 of each).
-  Future<({List<HiddenRecipe> recipes, List<HiddenReview> reviews})>
+  Future<
+    ({
+      List<HiddenRecipe> recipes,
+      List<HiddenReview> reviews,
+      List<HiddenNote> notes,
+    })
+  >
   hiddenContent();
 
   Future<void> unhideRecipe(String recipeId);
@@ -95,8 +101,24 @@ abstract interface class OwnerRepository {
   /// A draft photo (its URL) as the cover of a catalogue dish or the owner's own recipe: the server downloads and keeps it. The dish as saved.
   Future<RecipeDetail> setDishCover(String recipeId, String url);
 
-  /// Every pinned branch, for the owner's map.
-  Future<List<OwnerPlace>> places();
+  /// The owner's places list: 50 a page (keyset), [q] a name search, [cursor] = the previous page's `next`.
+  Future<OwnerPlacesPage> places({
+    String? q,
+    OwnerPlaceFilter filter = OwnerPlaceFilter.all,
+    String? cursor,
+  });
+
+  /// One branch for the owner: who saved it (real names), open reports, cover, certificate, market days.
+  Future<OwnerPlaceDetail> place(String branchId);
+
+  /// Public notes under report, most reported first.
+  Future<List<NoteReport>> noteReports();
+
+  /// [hide] = take the note off the public list; false = keep it.
+  Future<void> resolveNoteReport(String saveId, {required bool hide});
+
+  /// Shows a hidden note again.
+  Future<void> unhideNote(String saveId);
 
   /// Done: [email] is in the Play closed test; the server emails them the opt-in link (again = sent again).
   Future<void> inviteTester(String email);
@@ -225,7 +247,9 @@ abstract interface class OwnerRepository {
   /// New when [id] is null. Throws 'name_taken' (makers and brands, ignoring case) or 'not_found' (a link that is
   /// gone, or a product's ingredient name the catalogue does not have).
   Future<void> saveMaker({int? id, required String name});
-  Future<void> saveBrand({
+
+  /// Returns its id (a new brand's, for its logo).
+  Future<int> saveBrand({
     int? id,
     required String name,
     int? makerId,
@@ -247,11 +271,21 @@ abstract interface class OwnerRepository {
     String? unit,
   });
 
-  /// Product [id]'s photo: a local JPEG [path] (camera / gallery), or Open Food Facts' [url] from a fill. Replaces
-  /// the one before. Throws 'invalid_image', 'not_found'.
-  Future<void> setProductPhoto(int id, {String? path, String? url});
+  /// A product's photo or a brand's logo ([kind] 'products' | 'brands'): a local JPEG [path] (camera / gallery), or
+  /// a [url] (a product: Open Food Facts' from a fill; a brand: one of [brandPhotoCandidates]). Replaces the one
+  /// before. Throws 'invalid_image', 'not_found'.
+  Future<void> setCataloguePhoto(
+    String kind,
+    int id, {
+    String? path,
+    String? url,
+  });
 
-  Future<void> removeProductPhoto(int id);
+  Future<void> removeCataloguePhoto(String kind, int id);
+
+  /// "Cari dengan AI": photo links for a brand's logo from its own site (metered web search). Nothing saved.
+  /// Throws 'ai_unavailable'.
+  Future<List<String>> brandPhotoCandidates(String name);
 
   /// [kind] is 'makers', 'brands' or 'products'. What used it stays, without it.
   Future<void> deleteCatalogueRow(String kind, int id);

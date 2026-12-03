@@ -7,6 +7,7 @@ import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/utils/lost_photo.dart';
 import '../../../core/theme/app_theme_constant.dart';
 import '../../../core/widgets/base.dart';
 import '../../../l10n/gen/app_localizations.dart';
@@ -228,41 +229,68 @@ class _AddSheetState extends State<_AddSheet> {
 }
 
 Future<void> _addReceipt(BuildContext context, ImageSource source) async {
+  final upload = _uploadReceipt(context);
+  final path = source == ImageSource.camera
+      ? await _scan()
+      : (await _pick(ImageSource.gallery))?.path;
+  if (path != null) await upload(path);
+}
+
+/// Uploads the receipt photo and opens it. Takes what it needs from [context] now: the photo may come later.
+Future<void> Function(String path) _uploadReceipt(BuildContext context) {
   final l = AppLocalizations.of(context);
   final repo = context.read<ReceiptsRepository>();
   final messenger = ScaffoldMessenger.of(context);
   final router = GoRouter.of(context);
-  final path = source == ImageSource.camera
-      ? await _scan()
-      : (await _pick(ImageSource.gallery))?.path;
-  if (path == null) return;
-  try {
-    final id = await repo.upload(path);
-    unawaited(router.push('/receipts/$id'));
-  } catch (e) {
-    messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
-  }
+  return (path) async {
+    try {
+      final id = await repo.upload(path);
+      unawaited(router.push('/receipts/$id'));
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
+    }
+  };
 }
 
 /// The estimate page for the photo; a saved meal lands on the Calories side, reloaded.
 Future<void> _addMeal(BuildContext context, ImageSource source) async {
   // 1600 px is plenty to tell dishes apart and keeps the upload small.
-  final picked = await ImagePicker().pickImage(
-    source: source,
-    maxWidth: 1600,
-    maxHeight: 1600,
-    imageQuality: 85,
-  );
+  final picked = source == ImageSource.camera
+      ? await takePhoto('meal', maxSide: 1600, quality: 85)
+      : await ImagePicker().pickImage(
+          source: source,
+          maxWidth: 1600,
+          maxHeight: 1600,
+          imageQuality: 85,
+        );
   if (picked == null || !context.mounted) return;
-  final saved = await Navigator.of(
-    context,
-  ).push<bool>(MaterialPageRoute(builder: (_) => MealPage(path: picked.path)));
+  await _openMeal(context, picked.path);
+}
+
+Future<void> _openMeal(BuildContext context, String path) async {
+  final saved = await Navigator.of(context)
+      .push<bool>(MaterialPageRoute(builder: (_) => MealPage(path: path)));
   if (saved == true && context.mounted) {
     context.go('/', extra: HomePage.caloriesTab);
   }
 }
 
+/// Home's start: a photo the camera took for a meal or a receipt while Android closed the app (a phone short of
+/// memory) carries on where it was going, instead of being lost.
+Future<void> recoverLostPhoto(BuildContext context) async {
+  final lost = await lostPhoto();
+  if (lost == null || !context.mounted) return;
+  switch (lost.purpose) {
+    case 'meal':
+      await _openMeal(context, lost.path);
+    case 'receipt':
+      await _uploadReceipt(context)(lost.path);
+  }
+}
+
 // 2000 px keeps small print readable and the upload well under the 5 MB cap.
+Future<XFile?> _camera() => takePhoto('receipt', maxSide: 2000, quality: 88);
+
 Future<XFile?> _pick(ImageSource source) => ImagePicker().pickImage(
   source: source,
   maxWidth: 2000,
@@ -280,9 +308,9 @@ Future<String?> _scan() async {
     return pages == null || pages.isEmpty ? null : pages.first;
   } on PlatformException catch (e) {
     if (e.message == 'Operation cancelled') return null;
-    return (await _pick(ImageSource.camera))?.path;
+    return (await _camera())?.path;
   } on MissingPluginException {
-    return (await _pick(ImageSource.camera))?.path;
+    return (await _camera())?.path;
   } finally {
     unawaited(scanner.close().catchError((Object _) {}));
   }

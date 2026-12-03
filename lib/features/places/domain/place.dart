@@ -1,5 +1,6 @@
 import 'market.dart';
 import 'rating.dart';
+import 'saver.dart';
 
 /// Whether a branch edit is private to the caller or changes the shared branch (owner only).
 enum BranchEditScope { personal, shared }
@@ -212,7 +213,8 @@ class Place {
     this.visited = false,
     this.regular = false,
     this.mine = true,
-    this.private = false,
+    this.visibility = SaveVisibility.family,
+    this.anonymous = false,
     this.savedBy = const [],
   });
 
@@ -221,8 +223,14 @@ class Place {
   /// The caller saved it (note, Only me, remove and rating are theirs). false = "Save to my book".
   final bool mine;
 
+  /// Who sees the caller's save. Another user's save is always family.
+  final SaveVisibility visibility;
+
+  /// Everyone sees the save under a masked name.
+  final bool anonymous;
+
   /// "Only me": the caller's save is kept out of the family book.
-  final bool private;
+  bool get private => visibility == SaveVisibility.private;
 
   /// Who saved it, the caller first (name null + isMe: "You"). A family member also has [userId] + [avatar]
   /// (their photo, for the map pin).
@@ -270,12 +278,14 @@ class Place {
   Place copyWith({
     Object? note = _keep,
     List<Branch>? branches,
-    bool? private,
+    SaveVisibility? visibility,
+    bool? anonymous,
     String? branchId,
   }) => Place(
     id: id,
     mine: mine,
-    private: private ?? this.private,
+    visibility: visibility ?? this.visibility,
+    anonymous: anonymous ?? this.anonymous,
     savedBy: savedBy,
     note: identical(note, _keep) ? this.note : note as String?,
     createdAt: createdAt,

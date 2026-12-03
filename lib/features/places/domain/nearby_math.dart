@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'nearby_branch.dart';
+import 'place.dart';
 
 const _earthKm = 6371.0;
 
@@ -32,3 +33,19 @@ List<NearbyBranch> sortByDistanceFrom(
   for (final p in places)
     p.copyWith(distanceM: (distanceKm(lat, lng, p.lat, p.lng) * 1000).round()),
 ]..sort((a, b) => a.distanceM.compareTo(b.distanceM));
+
+/// The nearby rows to draw as "other" pins: those whose branch is not already a pin of the caller's book (the
+/// book's own pin or face wins).
+List<NearbyBranch> othersNearby(
+  List<NearbyBranch> nearby,
+  Iterable<Place> book,
+) {
+  final own = {
+    for (final p in book)
+      for (final b in p.pins) b.id,
+  };
+  return [
+    for (final n in nearby)
+      if (!own.contains(n.branchId)) n,
+  ];
+}

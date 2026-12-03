@@ -13,7 +13,9 @@ import '../domain/place.dart';
 import '../domain/places_repository.dart';
 import '../domain/rating.dart';
 import '../domain/report.dart';
+import '../domain/restaurant_json.dart';
 import '../domain/review.dart';
+import '../domain/saver.dart';
 
 class PlacesRepositoryImpl implements PlacesRepository {
   PlacesRepositoryImpl(this._dio);
@@ -46,8 +48,45 @@ class PlacesRepositoryImpl implements PlacesRepository {
   });
 
   @override
-  Future<void> setPrivate(String id, bool private) => apiCall(
-    () => _dio.patch<void>('/places/$id', data: {'private': private}),
+  Future<void> setVisibility(String id, SaveVisibility v, {bool? anonymous}) =>
+      apiCall(
+        () => _dio.patch<void>(
+          '/places/$id',
+          data: {'visibility': v.wire, 'anonymous': ?anonymous},
+        ),
+      );
+
+  @override
+  Future<SaversPage> savedBy(String placeId, {String? cursor}) =>
+      apiCall(() async {
+        final j = (await _dio.get<Map<String, dynamic>>(
+          '/places/$placeId/saved-by',
+          queryParameters: {'cursor': ?cursor},
+        )).data!;
+        return SaversPage(
+          count: (j['count'] as num).toInt(),
+          next: j['next'] as String?,
+          savers: [
+            for (final s in (j['savers'] as List).cast<Map<String, dynamic>>())
+              Saver(
+                saveId: s['saveId'] as String,
+                userId: s['userId'] as String?,
+                name: s['name'] as String,
+                avatar: s['avatar'] as String?,
+                note: s['note'] as String?,
+                anonymous: s['anonymous'] as bool? ?? false,
+                mine: s['mine'] as bool? ?? false,
+              ),
+          ],
+        );
+      });
+
+  @override
+  Future<void> reportNote(String saveId, ReviewReason reason) => apiCall(
+    () => _dio.post<void>(
+      '/places/saves/$saveId/report',
+      data: {'reason': reason.wire},
+    ),
   );
 
   @override
@@ -369,11 +408,12 @@ class PlacesRepositoryImpl implements PlacesRepository {
   Future<({RatingSummary rating, Review? review})> saveReview(
     String branchId,
     int stars,
-    String text,
-  ) => apiCall(() async {
+    String text, {
+    bool anonymous = false,
+  }) => apiCall(() async {
     final data = (await _dio.put<Map<String, dynamic>>(
       '/places/branches/$branchId/review',
-      data: {'stars': stars, 'text': text},
+      data: {'stars': stars, 'text': text, 'anonymous': anonymous},
     )).data!;
     return (
       rating: ratingFromJson(data['rating']),
@@ -443,10 +483,18 @@ class PlacesRepositoryImpl implements PlacesRepository {
   );
 
   @override
-  Future<Place> saveBranch(String branchId) => apiCall(() async {
+  Future<Place> saveBranch(
+    String branchId, {
+    SaveVisibility visibility = SaveVisibility.public,
+    bool anonymous = false,
+  }) => apiCall(() async {
     final data = (await _dio.post<Map<String, dynamic>>(
       '/places',
-      data: {'branchId': branchId},
+      data: {
+        'branchId': branchId,
+        'visibility': visibility.wire,
+        'anonymous': anonymous,
+      },
     )).data!;
     return placeFromJson(data);
   });
@@ -731,10 +779,18 @@ class PlacesRepositoryImpl implements PlacesRepository {
   });
 
   @override
-  Future<Place> savePoi(String poiId) => apiCall(() async {
+  Future<Place> savePoi(
+    String poiId, {
+    SaveVisibility visibility = SaveVisibility.public,
+    bool anonymous = false,
+  }) => apiCall(() async {
     final data = (await _dio.post<Map<String, dynamic>>(
       '/places',
-      data: {'poiId': poiId},
+      data: {
+        'poiId': poiId,
+        'visibility': visibility.wire,
+        'anonymous': anonymous,
+      },
     )).data!;
     return placeFromJson(data);
   });
@@ -788,6 +844,8 @@ Review reviewFromJson(Map<String, dynamic> j) => Review(
   votes: reviewVotesFromJson(j['votes']),
   reported: j['reported'] as bool? ?? false,
   visited: j['visited'] as bool? ?? false,
+  anonymous: j['anonymous'] as bool? ?? false,
+  avatar: j['avatar'] as String?,
 );
 
 ReviewPage reviewPageFromJson(Map<String, dynamic> j) {
@@ -810,7 +868,13 @@ Place placeFromJson(Map<String, dynamic> j) {
   return Place(
     id: j['id'] as String,
     mine: j['mine'] as bool? ?? true,
-    private: j['private'] as bool? ?? false,
+    // An older API has only `private`.
+    visibility: j['visibility'] == null
+        ? ((j['private'] as bool? ?? false)
+              ? SaveVisibility.private
+              : SaveVisibility.family)
+        : SaveVisibility.fromWire(j['visibility']),
+    anonymous: j['anonymous'] as bool? ?? false,
     savedBy: [
       for (final s
           in (j['savedBy'] as List? ?? const []).cast<Map<String, dynamic>>())
@@ -828,24 +892,7 @@ Place placeFromJson(Map<String, dynamic> j) {
     shareId: j['shareId'] as String?,
     visited: j['visited'] as bool? ?? false, // older API: none visited
     regular: j['regular'] as bool? ?? false,
-    restaurant: PlaceRestaurant(
-      id: r['id'] as String,
-      name: r['name'] as String,
-      category: r['category'] as String,
-      subcategory: r['subcategory'] as String?,
-      cuisine: r['cuisine'] as String?,
-      halalClaim: r['halalClaim'] as String?,
-      halalQuote: r['halalQuote'] as String?,
-      halalSourceUrl: r['halalSourceUrl'] as String?,
-      cover: r['cover'] as String?,
-      halalBrand: switch (r['halalBrand']) {
-        final Map<String, dynamic> b => (
-          outlets: (b['outlets'] as num).toInt(),
-          url: b['url'] as String,
-        ),
-        _ => null,
-      },
-    ),
+    restaurant: restaurantFromJson(r),
     branches: [
       for (final b in (j['branches'] as List).cast<Map<String, dynamic>>())
         Branch(

@@ -56,6 +56,8 @@ class Review {
     this.votes = const ReviewVotes(),
     this.reported = false,
     this.visited = false,
+    this.anonymous = false,
+    this.avatar,
   });
 
   final String id;
@@ -72,6 +74,12 @@ class Review {
   /// The author has a saved receipt from this restaurant.
   final bool visited;
 
+  /// Shown under a masked name ([author] is already masked for others).
+  final bool anonymous;
+
+  /// A profile picture id; null = the default (the API sends none on reviews yet).
+  final String? avatar;
+
   Review copyWith({ReviewVotes? votes, bool? reported, String? text}) => Review(
     id: id,
     stars: stars,
@@ -84,6 +92,8 @@ class Review {
     votes: votes ?? this.votes,
     reported: reported ?? this.reported,
     visited: visited,
+    anonymous: anonymous,
+    avatar: avatar,
   );
 }
 

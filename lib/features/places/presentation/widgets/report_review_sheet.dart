@@ -7,11 +7,20 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../../auth/presentation/auth_text.dart';
 import '../../domain/review.dart';
 
-/// Report a review with a reason and an optional note.
+/// Report a review (or, with [withNote] false, a saver's note) with a reason and an optional note.
 class ReportReviewSheet extends StatefulWidget {
-  const ReportReviewSheet({super.key, required this.onSubmit});
+  const ReportReviewSheet({
+    super.key,
+    required this.onSubmit,
+    this.title,
+    this.submitLabel,
+    this.withNote = true,
+  });
 
   final Future<void> Function(ReviewReason reason, String? note) onSubmit;
+  final String? title;
+  final String? submitLabel;
+  final bool withNote;
 
   @override
   State<ReportReviewSheet> createState() => _ReportReviewSheetState();
@@ -70,7 +79,7 @@ class _ReportReviewSheetState extends State<ReportReviewSheet> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  l.reviewReportTitle,
+                  widget.title ?? l.reviewReportTitle,
                   style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 14),
@@ -89,14 +98,16 @@ class _ReportReviewSheetState extends State<ReportReviewSheet> {
                       NotebookSegment(value: reason, label: _label(l, reason)),
                   ],
                 ),
-                const SizedBox(height: 14),
-                TextField(
-                  controller: _note,
-                  minLines: 2,
-                  maxLines: 4,
-                  maxLength: 500,
-                  decoration: InputDecoration(labelText: l.reviewReportNote),
-                ),
+                if (widget.withNote) ...[
+                  const SizedBox(height: 14),
+                  TextField(
+                    controller: _note,
+                    minLines: 2,
+                    maxLines: 4,
+                    maxLength: 500,
+                    decoration: InputDecoration(labelText: l.reviewReportNote),
+                  ),
+                ],
               ],
             ),
           ),
@@ -122,7 +133,7 @@ class _ReportReviewSheetState extends State<ReportReviewSheet> {
                             strokeWidth: 2,
                           ),
                         )
-                      : Text(l.reviewReport),
+                      : Text(widget.submitLabel ?? l.reviewReport),
                 ),
               ),
             ],

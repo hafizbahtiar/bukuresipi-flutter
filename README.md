@@ -26,6 +26,27 @@ raise it only after this version is live on Play, or that screen has nothing to 
 
 Paste the whole block into "Release notes". Play keeps each language to 500 characters.
 
+#### Next: public places (draft)
+
+```
+<ms-MY>
+• Peta dan senarai kini menunjukkan tempat yang dikongsi semua orang (yang lain lebih kecil dan pucat). Tapis senarai: Semua, Saya, Keluarga.
+• Pilih siapa nampak simpanan anda: Semua orang, Keluarga atau Saya sahaja.
+• "Disimpan oleh": lihat siapa menyimpan tempat itu dan nota mereka; laporkan nota yang tidak sesuai.
+• Hantar ulasan tanpa nama.
+• Nota pertama anda menerangkan pilihan ini.
+</ms-MY>
+<en-US>
+• The map and list now show places everyone shares (others look smaller and lighter). List filter: All, Mine, Family.
+• Choose who sees your save: Everyone, Family or Only me.
+• "Saved by": see who saved a place and their notes; report a note that is not right.
+• Post reviews anonymously.
+• Your first note explains these choices.
+</en-US>
+```
+
+Play Console, Data safety: "shared with other users" now includes name and photo (Everyone saves) and name (named reviews).
+
 #### 1.0.4 (6)
 
 ```

@@ -9,7 +9,6 @@ import '../../../../core/widgets/base.dart';
 import '../../../../core/router/base_page_transitions.dart';
 import '../../../../core/widgets/notebook.dart' show NotebookTitle;
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../auth/presentation/auth_controller.dart';
 import '../../../auth/presentation/auth_text.dart';
 import '../../domain/place.dart';
 import '../places_controller.dart';
@@ -37,21 +36,16 @@ List<TileTag> branchTags(AppLocalizations l, Branch b, {bool mine = false}) => [
   if (mine) TileTag(l.yourBranch, key: ValueKey('branch-mine-${b.id}')),
 ];
 
-/// Edit mode: the branch form, full page.
-Future<void> editBranch(
-  BuildContext context,
-  Place place,
-  Branch branch, {
-  required bool owner,
-}) {
+/// Edit mode: the branch form, full page. A user's edit is their own; the owner's shared edit is on the owner's
+/// place page ([BranchEditPage] with `canEditShared: true`).
+Future<void> editBranch(BuildContext context, Place place, Branch branch) {
   final places = context.read<PlacesController>();
   return showBranchEdit(
     context,
     builder: (_) => BranchEditPage(
       placeId: place.id,
       branch: branch,
-      canEditShared: owner,
-      onSuggest: owner ? () => places.suggestBranch(branch.id) : null,
+      canEditShared: false,
       onSave: (edit, scope) => places.updateBranch(
         branch.id,
         label: edit.label,
@@ -67,13 +61,19 @@ Future<void> editBranch(
 }
 
 /// Owner: deletes the branch after asking. true = deleted.
-Future<bool> deleteBranch(BuildContext context, Branch branch) async {
+Future<bool> deleteBranch(
+  BuildContext context,
+  Branch branch, {
+  String? fallback,
+}) async {
   final l = AppLocalizations.of(context);
   final messenger = ScaffoldMessenger.of(context);
   final places = context.read<PlacesController>();
   final yes = await showBaseDialog(
     context,
-    message: l.deleteBranchConfirm(branch.label ?? branch.where ?? ''),
+    message: l.deleteBranchConfirm(
+      branch.label ?? branch.where ?? fallback ?? '',
+    ),
     tone: DialogTone.danger,
     confirmLabel: l.delete,
     // Only the owner deletes a branch.
@@ -126,9 +126,6 @@ class BranchPage extends StatelessWidget {
         ),
       );
     }
-    final owner = context.select<AuthController, bool>(
-      (a) => a.user?.isOwner ?? false,
-    );
     final tags = branchTags(l, branch, mine: place.isMyBranch(branch));
     final r = place.restaurant;
     final pinned = branch.hasPin;
@@ -159,7 +156,7 @@ class BranchPage extends StatelessWidget {
             key: const ValueKey('branch-edit'),
             tooltip: l.editBranch,
             icon: const Icon(Icons.edit_outlined),
-            onPressed: () => editBranch(context, place, branch, owner: owner),
+            onPressed: () => editBranch(context, place, branch),
           ),
           MoreMenu(
             actions: [
@@ -181,16 +178,6 @@ class BranchPage extends StatelessWidget {
                 label: l.reviewsTitle,
                 onTap: () => context.push('/branches/${branch.id}/reviews'),
               ),
-              if (owner)
-                MenuAction(
-                  icon: Icons.delete_outline,
-                  label: l.deleteBranch,
-                  danger: true,
-                  onTap: () async {
-                    final nav = Navigator.of(context);
-                    if (await deleteBranch(context, branch)) nav.pop();
-                  },
-                ),
             ],
           ),
         ],
@@ -301,13 +288,6 @@ class BranchPage extends StatelessWidget {
               ].where((v) => v.trim().isNotEmpty).join(', '),
             ),
           ),
-          // The pin's numbers: for fixing it (the owner); everyone else has Directions and Map.
-          if (owner && pinned)
-            fact(
-              Icons.my_location,
-              '${l.branchLatitude}, ${l.branchLongitude}',
-              '${branch.lat!.toStringAsFixed(6)}, ${branch.lng!.toStringAsFixed(6)}',
-            ),
           if (r.isMarket || branch.schedule.isNotEmpty) ...[
             SectionHeader(r.isMarket ? l.marketDaysTitle : l.hoursTitle),
             Padding(

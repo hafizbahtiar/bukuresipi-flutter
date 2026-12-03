@@ -1,4 +1,6 @@
+import '../../places/domain/market.dart';
 import '../../places/domain/place.dart';
+import '../../places/domain/saver.dart';
 
 class OwnerStats {
   const OwnerStats({
@@ -299,15 +301,40 @@ class FailedShare {
   final String? caption;
 }
 
-/// A pinned branch on the owner's map (GET /owner/places): every restaurant, not only nearby. Counts, no names.
+/// Why a place row is flagged on the owner's list: its words are off the public page, or its pin is a hand pin.
+enum OwnerPlaceHidden {
+  textOnly('text_only'),
+  handPin('hand_pin');
+
+  const OwnerPlaceHidden(this.wire);
+  final String wire;
+}
+
+/// Owner > Places filters (the wire names are the API's).
+enum OwnerPlaceFilter {
+  all('all'),
+  hidden('hidden'),
+  handPin('hand_pin'),
+  reported('reported'),
+  noPin('no_pin'),
+  closed('closed');
+
+  const OwnerPlaceFilter(this.wire);
+  final String wire;
+}
+
+/// A branch row of the owner's places list (GET /owner/places): counts, no names. [lat]/[lng] null = no pin.
 class OwnerPlace {
   const OwnerPlace({
     required this.branchId,
     required this.placeId,
     required this.name,
-    required this.lat,
-    required this.lng,
-    required this.savers,
+    this.lat,
+    this.lng,
+    this.saves = 0,
+    this.openReports = 0,
+    this.hidden,
+    this.closed = false,
     this.label,
     this.address,
     this.city,
@@ -322,10 +349,13 @@ class OwnerPlace {
   final String? address;
   final String? city;
   final String? state;
-  final double lat;
-  final double lng;
+  final double? lat;
+  final double? lng;
   final String? pinSource;
-  final int savers;
+  final int saves;
+  final int openReports;
+  final OwnerPlaceHidden? hidden;
+  final bool closed;
 
   /// As the place screens' branch, for the shared edit sheet.
   Branch get branch => Branch(
@@ -338,6 +368,143 @@ class OwnerPlace {
     lng: lng,
     pinSource: pinSource,
   );
+}
+
+class OwnerPlacesPage {
+  const OwnerPlacesPage({required this.places, this.next});
+
+  final List<OwnerPlace> places;
+  final String? next;
+}
+
+/// A saver as the owner sees them: the real name, whatever the saver chose to show others.
+class OwnerSaver {
+  const OwnerSaver({
+    required this.userId,
+    required this.name,
+    required this.visibility,
+    required this.anonymous,
+    this.avatar,
+    this.note,
+  });
+
+  final String userId;
+  final String name;
+  final String? avatar;
+  final SaveVisibility visibility;
+  final bool anonymous;
+  final String? note;
+}
+
+/// Open reports on one field of a branch.
+class OwnerPlaceReport {
+  const OwnerPlaceReport({
+    required this.field,
+    required this.count,
+    this.summary,
+  });
+
+  final String field;
+  final int count;
+  final String? summary;
+}
+
+/// GET /owner/places/:branchId.
+class OwnerPlaceDetail {
+  const OwnerPlaceDetail({
+    required this.branchId,
+    required this.placeId,
+    required this.name,
+    required this.restaurant,
+    required this.savers,
+    required this.reports,
+    required this.marketDays,
+    this.label,
+    this.address,
+    this.city,
+    this.state,
+    this.lat,
+    this.lng,
+    this.pinSource,
+    this.closedAt,
+    this.cover,
+    this.halalCert,
+  });
+
+  final String branchId;
+  final String placeId;
+  final String name;
+  final String? label;
+  final String? address;
+  final String? city;
+  final String? state;
+  final double? lat;
+  final double? lng;
+  final String? pinSource;
+  final DateTime? closedAt;
+  final String? cover;
+
+  /// The restaurant as the book has it, for Edit place (any place, saved or not).
+  final PlaceRestaurant restaurant;
+  final HalalCert? halalCert;
+  final List<OwnerSaver> savers;
+  final List<OwnerPlaceReport> reports;
+  final List<MarketDay> marketDays;
+
+  bool get closed => closedAt != null;
+
+  /// As the place screens' branch, for the shared edit page.
+  Branch get branch => Branch(
+    id: branchId,
+    label: label,
+    address: address,
+    city: city,
+    state: state,
+    lat: lat,
+    lng: lng,
+    pinSource: pinSource,
+    closed: closed,
+    halalCert: halalCert,
+    cover: cover,
+  );
+}
+
+/// A public note under report (GET /owner/note-reports); [author] is the real name.
+class NoteReport {
+  const NoteReport({
+    required this.saveId,
+    required this.note,
+    required this.author,
+    required this.place,
+    required this.count,
+    required this.reasons,
+    required this.latestAt,
+  });
+
+  final String saveId;
+  final String note;
+  final String author;
+  final String place;
+  final int count;
+  final List<String> reasons;
+  final DateTime latestAt;
+}
+
+/// A note the owner hid; [unhideNote] shows it again.
+class HiddenNote {
+  const HiddenNote({
+    required this.saveId,
+    required this.note,
+    required this.author,
+    required this.place,
+    required this.hiddenAt,
+  });
+
+  final String saveId;
+  final String note;
+  final String author;
+  final String place;
+  final DateTime hiddenAt;
 }
 
 /// Owner > Ingredient gaps: recipe and shopping lines no catalogue name or alias matched, grouped by what they name
@@ -414,6 +581,7 @@ class CatalogueBrand {
     this.maker,
     this.country,
     this.products = 0,
+    this.photo,
   });
 
   final int id;
@@ -422,6 +590,9 @@ class CatalogueBrand {
   final String? maker;
   final String? country;
   final int products;
+
+  /// Its logo's id ([CataloguePhoto]); null = none.
+  final String? photo;
 }
 
 class CatalogueProduct {

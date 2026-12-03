@@ -10,6 +10,7 @@ import 'package:bukuresipi_flutter/l10n/gen/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:provider/provider.dart';
 
 import '../places_fixtures.dart';
@@ -33,6 +34,7 @@ void main() {
   late FakePlaces repo;
   late PlacesController places;
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     repo = FakePlaces();
     places = PlacesController(repo);
   });

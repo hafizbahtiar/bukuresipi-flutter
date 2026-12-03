@@ -93,7 +93,12 @@ class FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<Uint8List?> avatar(String userId, String avatar) async => avatarBytes;
+  Future<Uint8List?> avatar(String userId, String avatar) async {
+    avatarRequests.add((userId, avatar));
+    return avatarBytes;
+  }
+
+  final avatarRequests = <(String, String)>[];
 
   /// What every avatar download returns (null = none).
   Uint8List? avatarBytes;

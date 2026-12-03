@@ -7,6 +7,9 @@ import 'package:bukuresipi_flutter/features/recipes/domain/recipe_variant.dart';
 import 'package:bukuresipi_flutter/features/owner/data/owner_repository_impl.dart';
 import 'package:bukuresipi_flutter/features/owner/domain/owner.dart';
 import 'package:bukuresipi_flutter/features/owner/domain/owner_repository.dart';
+import 'package:bukuresipi_flutter/features/places/domain/market.dart';
+import 'package:bukuresipi_flutter/features/places/domain/place.dart';
+import 'package:bukuresipi_flutter/features/places/domain/saver.dart';
 
 Meter meter({
   String code = 'geo:nominatim',
@@ -199,7 +202,49 @@ class FakeOwner implements OwnerRepository {
   Future<void> inviteTester(String email) async => invited.add(email);
 
   @override
-  Future<List<OwnerPlace>> places() async => const [];
+  Future<OwnerPlacesPage> places({
+    String? q,
+    OwnerPlaceFilter filter = OwnerPlaceFilter.all,
+    String? cursor,
+  }) async {
+    placeCalls.add((q, filter, cursor));
+    if (placesError != null) throw placesError!;
+    return placePages[cursor] ?? const OwnerPlacesPage(places: []);
+  }
+
+  /// Every places() call: (q, filter, cursor). [placePages] answers by cursor (null = first page).
+  final placeCalls = <(String?, OwnerPlaceFilter, String?)>[];
+  var placePages = <String?, OwnerPlacesPage>{};
+  Object? placesError;
+
+  @override
+  Future<OwnerPlaceDetail> place(String branchId) async {
+    placeReads.add(branchId);
+    if (placeError != null) throw placeError!;
+    return placeDetail;
+  }
+
+  final placeReads = <String>[];
+  Object? placeError;
+  var placeDetail = ownerPlaceDetail();
+
+  var noteReportList = <NoteReport>[];
+  final resolvedNotes = <(String, bool)>[];
+  final unhiddenNotes = <String>[];
+  var hiddenNotes = <HiddenNote>[];
+
+  @override
+  Future<List<NoteReport>> noteReports() async =>
+      noteReportsError == null ? noteReportList : throw noteReportsError!;
+
+  Object? noteReportsError;
+
+  @override
+  Future<void> resolveNoteReport(String saveId, {required bool hide}) async =>
+      resolvedNotes.add((saveId, hide));
+
+  @override
+  Future<void> unhideNote(String saveId) async => unhiddenNotes.add(saveId);
 
   List<RecipeVariant> foundVariants = const [];
   final variantSearches = <String>[];
@@ -245,8 +290,15 @@ class FakeOwner implements OwnerRepository {
   Object? unhideError;
 
   @override
-  Future<({List<HiddenRecipe> recipes, List<HiddenReview> reviews})>
-  hiddenContent() async => (recipes: hiddenList, reviews: hiddenReviews);
+  Future<
+    ({
+      List<HiddenRecipe> recipes,
+      List<HiddenReview> reviews,
+      List<HiddenNote> notes,
+    })
+  >
+  hiddenContent() async =>
+      (recipes: hiddenList, reviews: hiddenReviews, notes: hiddenNotes);
 
   @override
   Future<void> unhideRecipe(String recipeId) async {
@@ -644,24 +696,26 @@ class FakeOwner implements OwnerRepository {
     }
   }
 
+  /// Holds a brand's save until completed (the sheet closed meanwhile).
+  Completer<void>? saveGate;
+
   @override
-  Future<void> saveBrand({
+  Future<int> saveBrand({
     int? id,
     required String name,
     int? makerId,
     String? country,
   }) async {
+    await saveGate?.future;
     savedRows.add((
       'brands',
       id,
       {'name': name, 'makerId': makerId, 'country': country},
     ));
-    if (id == null) {
-      brandList = [
-        ...brandList,
-        CatalogueBrand(id: 900 + brandList.length, name: name),
-      ];
-    }
+    if (id != null) return id;
+    final added = CatalogueBrand(id: 900 + brandList.length, name: name);
+    brandList = [...brandList, added];
+    return added.id;
   }
 
   @override
@@ -687,20 +741,37 @@ class FakeOwner implements OwnerRepository {
     return id ?? 500; // a new product's id
   }
 
-  /// (id, `path:...` | `url:...` | `remove`).
-  final photoCalls = <(int, String)>[];
+  /// (kind, id, `path:...` | `url:...` | `remove`).
+  final photoCalls = <(String, int, String)>[];
 
-  Object? photoError; // thrown by setProductPhoto when set
+  Object? photoError; // thrown by setCataloguePhoto when set
 
   @override
-  Future<void> setProductPhoto(int id, {String? path, String? url}) async {
+  Future<void> setCataloguePhoto(
+    String kind,
+    int id, {
+    String? path,
+    String? url,
+  }) async {
     if (photoError case final e?) throw e;
-    photoCalls.add((id, path != null ? 'path:$path' : 'url:$url'));
+    photoCalls.add((kind, id, path != null ? 'path:$path' : 'url:$url'));
   }
 
   @override
-  Future<void> removeProductPhoto(int id) async =>
-      photoCalls.add((id, 'remove'));
+  Future<void> removeCataloguePhoto(String kind, int id) async =>
+      photoCalls.add((kind, id, 'remove'));
+
+  List<String> candidates = const [
+    'https://kara.test/logo.png',
+    'https://kara.test/og.jpg',
+  ];
+  final candidateSearches = <String>[];
+
+  @override
+  Future<List<String>> brandPhotoCandidates(String name) async {
+    candidateSearches.add(name);
+    return candidates;
+  }
 
   @override
   Future<void> deleteCatalogueRow(String kind, int id) async =>
@@ -711,3 +782,44 @@ class FakeOwner implements OwnerRepository {
   catalogueRows() async =>
       (makers: '| 122 | Kilang Baru |', brands: '', products: '');
 }
+
+/// One branch as GET /owner/places/:branchId sends it: two savers (one anonymous), one report.
+OwnerPlaceDetail ownerPlaceDetail({List<MarketDay> marketDays = const []}) =>
+    OwnerPlaceDetail(
+      branchId: 'b-1',
+      placeId: 'r-1',
+      name: 'Nasi Kandar Pelita',
+      restaurant: const PlaceRestaurant(
+        id: 'r-1',
+        name: 'Nasi Kandar Pelita',
+        cuisine: 'Mamak',
+      ),
+      label: 'Jalan Ampang',
+      address: 'Jalan Ampang 1',
+      city: 'Kuala Lumpur',
+      state: 'Wilayah Persekutuan',
+      lat: 3.1579,
+      lng: 101.7116,
+      pinSource: 'user',
+      cover: 'c-1',
+      savers: const [
+        OwnerSaver(
+          userId: 'u-aishah',
+          avatar: 'av-1',
+          name: 'Aishah Rahman',
+          visibility: SaveVisibility.public,
+          anonymous: true,
+          note: 'Roti canai sedap',
+        ),
+        OwnerSaver(
+          userId: 'u-lim',
+          name: 'Lim Wei',
+          visibility: SaveVisibility.family,
+          anonymous: false,
+        ),
+      ],
+      reports: const [
+        OwnerPlaceReport(field: 'address', count: 3, summary: 'Jalan Ampang 2'),
+      ],
+      marketDays: marketDays,
+    );

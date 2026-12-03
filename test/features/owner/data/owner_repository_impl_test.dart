@@ -1,6 +1,8 @@
 import 'package:bukuresipi_flutter/core/network/api_client.dart';
 import 'package:bukuresipi_flutter/core/storage/token_store.dart';
 import 'package:bukuresipi_flutter/features/owner/data/owner_repository_impl.dart';
+import 'package:bukuresipi_flutter/features/owner/domain/owner.dart';
+import 'package:bukuresipi_flutter/features/places/domain/saver.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -158,5 +160,217 @@ void main() {
     await repo.clearAiSetting('place_draft');
     expect(adapter.requests.last.method, 'DELETE');
     expect(adapter.requests.last.path, '/owner/ai/place_draft');
+  });
+
+  group('public places', () {
+    test('places pages with q, filter and cursor', () async {
+      final repo = make(
+        (_) => (
+          200,
+          {
+            'places': [
+              {
+                'branchId': 'b-1',
+                'placeId': 'r-1',
+                'name': 'Pelita',
+                'label': null,
+                'city': 'KL',
+                'state': null,
+                'pinSource': null,
+                'lat': null,
+                'lng': null,
+                'saves': 3,
+                'openReports': 1,
+                'hidden': 'hand_pin',
+                'closed': true,
+              },
+            ],
+            'next': 'n1',
+          },
+        ),
+      );
+      final page = await repo.places(
+        q: 'pel',
+        filter: OwnerPlaceFilter.handPin,
+        cursor: 'c0',
+      );
+      expect(adapter.requests.single.path, '/owner/places');
+      expect(adapter.requests.single.queryParameters, {
+        'q': 'pel',
+        'filter': 'hand_pin',
+        'cursor': 'c0',
+      });
+      expect(page.next, 'n1');
+      final p = page.places.single;
+      expect([p.saves, p.openReports, p.closed], [3, 1, true]);
+      expect(p.hidden, OwnerPlaceHidden.handPin);
+      expect(p.lat, isNull);
+    });
+
+    test('place reads the detail', () async {
+      final repo = make(
+        (_) => (
+          200,
+          {
+            'branch': {
+              'branchId': 'b-1',
+              'placeId': 'r-1',
+              'name': 'Pelita',
+              'label': 'Ampang',
+              'address': 'Jalan Ampang',
+              'city': 'KL',
+              'state': 'WP',
+              'lat': 3.1,
+              'lng': 101.7,
+              'pinSource': 'owner',
+              'closedAt': '2026-11-02 12:00:00',
+            },
+            'halalCert': null,
+            'cover': 'c1',
+            'restaurant': {
+              'id': 'r-1',
+              'name': 'Pelita',
+              'category': 'food',
+              'subcategory': 'mamak',
+              'cuisine': 'Mamak',
+              'halalClaim': null,
+              'halalQuote': null,
+              'halalSourceUrl': null,
+              'cover': 'c1',
+              'halalBrand': null,
+            },
+            'savers': [
+              {
+                'userId': 'u-9',
+                'name': 'Aminah',
+                'avatar': null,
+                'visibility': 'public',
+                'anonymous': true,
+                'note': 'ok',
+              },
+            ],
+            'reports': [
+              {'field': 'hours', 'count': 2, 'summary': null},
+            ],
+            'schedule': [],
+            'marketDays': [
+              {'day': 1, 'opens': '17:00', 'closes': '23:00'},
+            ],
+          },
+        ),
+      );
+      final d = await repo.place('b-1');
+      expect(adapter.requests.single.path, '/owner/places/b-1');
+      expect(d.name, 'Pelita');
+      expect(d.closed, isTrue);
+      expect(d.cover, 'c1');
+      expect(d.restaurant.cuisine, 'Mamak');
+      expect(d.restaurant.subcategory, 'mamak');
+      expect(d.savers.single.userId, 'u-9');
+      expect(d.savers.single.visibility, SaveVisibility.public);
+      expect(d.savers.single.anonymous, isTrue);
+      expect(d.reports.single.count, 2);
+      expect(d.marketDays.single.day, 1);
+    });
+
+    test(
+      'a note the author cleared (note: null) does not break the lists',
+      () async {
+        final repo = make(
+          (o) => switch (o.path) {
+            '/owner/note-reports' => (
+              200,
+              {
+                'reports': [
+                  {
+                    'saveId': 's-1',
+                    'note': null,
+                    'author': 'Ali',
+                    'place': 'Pelita',
+                    'count': 1,
+                    'reasons': ['spam'],
+                    'latestAt': '2026-11-02 12:00:00',
+                  },
+                ],
+              },
+            ),
+            _ => (
+              200,
+              {
+                'recipes': [],
+                'reviews': [],
+                'notes': [
+                  {
+                    'saveId': 's-2',
+                    'note': null,
+                    'author': 'Ali',
+                    'place': 'Pelita',
+                    'hiddenAt': '2026-11-02 12:00:00',
+                  },
+                ],
+              },
+            ),
+          },
+        );
+        expect((await repo.noteReports()).single.note, '');
+        expect((await repo.hiddenContent()).notes.single.note, '');
+      },
+    );
+
+    test('note reports: read, resolve, hidden notes, unhide', () async {
+      final repo = make(
+        (o) => switch (o.path) {
+          '/owner/note-reports' => (
+            200,
+            {
+              'reports': [
+                {
+                  'saveId': 's-1',
+                  'note': 'spam',
+                  'author': 'Ali',
+                  'place': 'Pelita',
+                  'count': 2,
+                  'reasons': ['spam'],
+                  'latestAt': '2026-11-02 12:00:00',
+                },
+              ],
+            },
+          ),
+          '/owner/hidden' => (
+            200,
+            {
+              'recipes': [],
+              'reviews': [],
+              'notes': [
+                {
+                  'saveId': 's-2',
+                  'note': 'bad',
+                  'author': 'Ali',
+                  'place': 'Pelita',
+                  'hiddenAt': '2026-11-02 12:00:00',
+                },
+              ],
+            },
+          ),
+          _ => (204, null),
+        },
+      );
+      final r = (await repo.noteReports()).single;
+      expect(
+        [r.saveId, r.count, r.reasons],
+        [
+          's-1',
+          2,
+          ['spam'],
+        ],
+      );
+      await repo.resolveNoteReport('s-1', hide: true);
+      expect(adapter.requests.last.path, '/owner/note-reports/resolve');
+      expect(adapter.requests.last.data, {'saveId': 's-1', 'action': 'hide'});
+      expect((await repo.hiddenContent()).notes.single.saveId, 's-2');
+      await repo.unhideNote('s-2');
+      expect(adapter.requests.last.method, 'DELETE');
+      expect(adapter.requests.last.path, '/owner/saves/s-2/hidden');
+    });
   });
 }

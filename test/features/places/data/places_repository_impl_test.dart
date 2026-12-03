@@ -3,6 +3,7 @@ import 'package:bukuresipi_flutter/core/storage/token_store.dart';
 import 'package:bukuresipi_flutter/features/places/data/places_repository_impl.dart';
 import 'package:bukuresipi_flutter/features/places/domain/place.dart';
 import 'package:bukuresipi_flutter/features/places/domain/review.dart';
+import 'package:bukuresipi_flutter/features/places/domain/saver.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -86,7 +87,7 @@ void main() {
       [
         'POST',
         '/places',
-        {'branchId': 'b-2'},
+        {'branchId': 'b-2', 'visibility': 'public', 'anonymous': false},
       ],
     );
     expect(saved.restaurant.name, 'Nasi Kandar Pelita');
@@ -264,7 +265,11 @@ void main() {
     final saved = await repo.saveReview('b-1', 4, 'Sedap!');
     expect(adapter.requests.first.method, 'PUT');
     expect(adapter.requests.first.path, '/places/branches/b-1/review');
-    expect(adapter.requests.first.data, {'stars': 4, 'text': 'Sedap!'});
+    expect(adapter.requests.first.data, {
+      'stars': 4,
+      'text': 'Sedap!',
+      'anonymous': false,
+    });
     expect(saved.review?.text, 'Sedap!');
     expect(saved.rating.reviewCount, 1);
 
@@ -360,5 +365,120 @@ void main() {
     ]) {
       expect(await make((o) => (200, body)).locate('b-1'), want);
     }
+  });
+
+  group('public places', () {
+    test('visibility parses; unknown -> family; private getter', () {
+      expect(placeFromJson(placeJson).visibility, SaveVisibility.family);
+      final p = placeFromJson({
+        ...placeJson,
+        'visibility': 'private',
+        'anonymous': true,
+      });
+      expect(p.visibility, SaveVisibility.private);
+      expect(p.private, isTrue);
+      expect(p.anonymous, isTrue);
+      expect(
+        placeFromJson({...placeJson, 'visibility': 'wat'}).visibility,
+        SaveVisibility.family,
+      );
+      expect(
+        placeFromJson({...placeJson, 'visibility': 'public'}).visibility,
+        SaveVisibility.public,
+      );
+    });
+
+    test(
+      'setVisibility PATCHes visibility, anonymous only when given',
+      () async {
+        final repo = make((_) => (200, {}));
+        await repo.setVisibility('p-1', SaveVisibility.public, anonymous: true);
+        await repo.setVisibility('p-1', SaveVisibility.private);
+        expect(adapter.requests[0].method, 'PATCH');
+        expect(adapter.requests[0].path, '/places/p-1');
+        expect(adapter.requests[0].data, {
+          'visibility': 'public',
+          'anonymous': true,
+        });
+        expect(adapter.requests[1].data, {'visibility': 'private'});
+      },
+    );
+
+    test('savePoi sends visibility and anonymous too', () async {
+      final repo = make((_) => (200, placeJson));
+      await repo.savePoi('o-1', visibility: SaveVisibility.private);
+      expect(adapter.requests.single.data, {
+        'poiId': 'o-1',
+        'visibility': 'private',
+        'anonymous': false,
+      });
+    });
+
+    test('savedBy reads the page and passes the cursor', () async {
+      final repo = make(
+        (_) => (
+          200,
+          {
+            'count': 5,
+            'savers': [
+              {
+                'saveId': 's-1',
+                'userId': 'u-9',
+                'name': 'sa***h',
+                'avatar': null,
+                'note': 'Sedap',
+                'anonymous': true,
+                'mine': false,
+              },
+            ],
+            'next': 'c2',
+          },
+        ),
+      );
+      final page = await repo.savedBy('r-1', cursor: 'c1');
+      expect(adapter.requests.single.path, '/places/r-1/saved-by');
+      expect(adapter.requests.single.queryParameters, {'cursor': 'c1'});
+      expect(page.count, 5);
+      expect(page.next, 'c2');
+      expect(page.savers.single.saveId, 's-1');
+      expect(page.savers.single.userId, 'u-9');
+      expect(page.savers.single.anonymous, isTrue);
+      expect(page.savers.single.note, 'Sedap');
+    });
+
+    test('reportNote POSTs the reason', () async {
+      final repo = make((_) => (200, {'ok': true}));
+      await repo.reportNote('s-1', ReviewReason.wrongInfo);
+      expect(adapter.requests.single.path, '/places/saves/s-1/report');
+      expect(adapter.requests.single.data, {'reason': 'wrong_info'});
+    });
+
+    test('saveReview always sends anonymous; the review reads it', () async {
+      final repo = make(
+        (_) => (
+          200,
+          {
+            'rating': {'average': 4.0, 'count': 1},
+            'review': {
+              'id': 'rv-1',
+              'stars': 4,
+              'text': 'Sedap!',
+              'author': 'me',
+              'anonymous': true,
+              'createdAt': '2026-11-02 12:00:00',
+              'updatedAt': '2026-11-02 12:00:00',
+            },
+          },
+        ),
+      );
+      final r = await repo.saveReview('b-1', 4, 'Sedap!', anonymous: true);
+      expect(adapter.requests.single.data, {
+        'stars': 4,
+        'text': 'Sedap!',
+        'anonymous': true,
+      });
+      expect(r.review!.anonymous, isTrue);
+      expect(r.review!.avatar, isNull);
+    });
   });
 }

@@ -9,17 +9,18 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/base.dart';
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../auth/presentation/auth_controller.dart';
 import '../../../auth/presentation/auth_text.dart';
 import '../../domain/nearby_branch.dart';
 import '../../domain/place.dart';
 import '../../domain/report.dart';
+import '../../domain/saver.dart';
 import '../places_controller.dart';
 import '../pages/branch_edit_page.dart';
 import 'halal_status.dart';
 import 'map_sheet.dart';
 import 'notebook_rating.dart';
 import 'place_report_sheet.dart';
+import 'saved_by.dart';
 
 /// A nearby branch on a sheet: where it is, how far, the post's halal claim, and Save.
 class NearbySheet extends StatefulWidget {
@@ -42,6 +43,19 @@ class NearbySheet extends StatefulWidget {
 
 class _NearbySheetState extends State<NearbySheet> {
   bool _saving = false;
+  late final Future<SaversPage?> _saved = SavedBy.load(
+    context,
+    widget.place.placeId,
+  );
+
+  /// The 'See all' step (the first page already read), or null = the sheet's main step.
+  SaversPage? _all;
+  bool _forward = true;
+
+  void _step(SaversPage? page) => setState(() {
+    _all = page;
+    _forward = page != null;
+  });
 
   Future<void> _report() => showBaseSheet<void>(
     context,
@@ -52,7 +66,6 @@ class _NearbySheetState extends State<NearbySheet> {
   );
 
   Future<void> _edit() async {
-    final owner = context.read<AuthController>().user?.isOwner ?? false;
     final places = context.read<PlacesController>();
     final close = sheetCloser(context);
     final p = widget.place;
@@ -67,8 +80,7 @@ class _NearbySheetState extends State<NearbySheet> {
           lat: p.lat,
           lng: p.lng,
         ),
-        canEditShared: owner,
-        onSuggest: owner ? () => places.suggestBranch(p.branchId) : null,
+        canEditShared: false,
         onSave: (edit, scope) => places.updateBranch(
           p.branchId,
           label: edit.label,
@@ -109,8 +121,6 @@ class _NearbySheetState extends State<NearbySheet> {
     final nb = Notebook.of(context);
     final text = Theme.of(context).textTheme;
     final p = widget.place;
-    // Owner: a shared edit (an owner tool, at the bottom), and no Report (it would only reach them).
-    final owner = context.watch<AuthController?>()?.user?.isOwner ?? false;
     final where = [
       p.label,
       p.address,
@@ -197,34 +207,34 @@ class _NearbySheetState extends State<NearbySheet> {
                   sourceUrl: p.halalSourceUrl,
                 ),
               ],
+              SavedBy(page: _saved, onSeeAll: _step),
             ],
           ),
         ),
-        if (!owner)
-          Align(
-            alignment: Alignment.centerRight,
-            child: Padding(
-              padding: const EdgeInsets.only(right: spaceS),
-              // Wraps on a narrow phone or with large text instead of running off the edge.
-              child: Wrap(
-                alignment: WrapAlignment.end,
-                children: [
-                  TextButton.icon(
-                    onPressed: _edit,
-                    icon: const Icon(Icons.edit_outlined, size: 18),
-                    label: Text(l.editBranch),
-                  ),
-                  TextButton.icon(
-                    onPressed: _report,
-                    icon: const Icon(Icons.flag_outlined, size: 18),
-                    label: Text(l.report),
-                  ),
-                ],
-              ),
+        Align(
+          alignment: Alignment.centerRight,
+          child: Padding(
+            padding: const EdgeInsets.only(right: spaceS),
+            // Wraps on a narrow phone or with large text instead of running off the edge.
+            child: Wrap(
+              alignment: WrapAlignment.end,
+              children: [
+                TextButton.icon(
+                  onPressed: _edit,
+                  icon: const Icon(Icons.edit_outlined, size: 18),
+                  label: Text(l.editBranch),
+                ),
+                TextButton.icon(
+                  onPressed: _report,
+                  icon: const Icon(Icons.flag_outlined, size: 18),
+                  label: Text(l.report),
+                ),
+              ],
             ),
           ),
+        ),
         Padding(
-          padding: EdgeInsets.fromLTRB(spaceM, owner ? spaceS : 0, spaceM, 0),
+          padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, 0),
           child: Row(
             children: [
               Expanded(
@@ -261,19 +271,26 @@ class _NearbySheetState extends State<NearbySheet> {
             ],
           ),
         ),
-        if (owner) ...[
-          SectionHeader(l.ownerTools),
-          ListTile(
-            key: const ValueKey('nearby-owner-edit'),
-            leading: const Icon(Icons.edit_outlined),
-            title: Text(l.editBranch),
-            onTap: _edit,
-          ),
-        ],
       ],
     );
-    return visible == null
-        ? card
-        : SizedBox(height: math.max(visible, 220), child: card);
+    Widget sized(Widget w) => visible == null
+        ? w
+        : SizedBox(height: math.max(visible, 220), child: w);
+    final all = _all;
+    return SheetSwitcher(
+      forward: _forward,
+      child: all == null
+          ? KeyedSubtree(key: const ValueKey('nearby-main'), child: sized(card))
+          : KeyedSubtree(
+              key: const ValueKey('nearby-saved-all'),
+              child: sized(
+                SavedByAll(
+                  placeId: p.placeId,
+                  first: all,
+                  onBack: () => _step(null),
+                ),
+              ),
+            ),
+    );
   }
 }

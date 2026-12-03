@@ -7,6 +7,7 @@ import 'package:bukuresipi_flutter/features/places/domain/nearby_branch.dart';
 import 'package:bukuresipi_flutter/features/places/domain/place.dart';
 import 'package:bukuresipi_flutter/features/places/domain/places_repository.dart';
 import 'package:bukuresipi_flutter/features/places/domain/rating.dart';
+import 'package:bukuresipi_flutter/features/places/domain/saver.dart';
 import 'package:bukuresipi_flutter/features/places/domain/report.dart';
 import 'package:bukuresipi_flutter/features/places/domain/review.dart';
 
@@ -66,8 +67,17 @@ Place place({
   ({int outlets, String url})? brand,
   bool visited = false,
   bool regular = false,
+  bool mine = true,
+  SaveVisibility visibility = SaveVisibility.family,
+  bool anonymous = false,
+  List<({String? name, bool isMe, String? userId, String? avatar})> savedBy =
+      const [],
 }) => Place(
   id: id,
+  visibility: visibility,
+  anonymous: anonymous,
+  mine: mine,
+  savedBy: savedBy,
   visited: visited,
   regular: regular,
   sourceUrl: sourceUrl,
@@ -215,6 +225,12 @@ class FakePlaces implements PlacesRepository {
   final searches = <(String, bool)>[];
   final savedPois = <String>[];
 
+  /// What each save sent: (branch or poi id, visibility, anonymous).
+  final saves = <(String, SaveVisibility, bool)>[];
+
+  /// What each [setVisibility] sent as `anonymous` (null = not sent), by place id.
+  final anonymousSent = <String, bool?>{};
+
   @override
   Future<List<PlaceHit>> search(
     String query,
@@ -350,16 +366,28 @@ class FakePlaces implements PlacesRepository {
       coverUrls.add((placeId, url));
 
   @override
-  Future<Place> savePoi(String poiId) async {
+  Future<Place> savePoi(
+    String poiId, {
+    SaveVisibility visibility = SaveVisibility.public,
+    bool anonymous = false,
+  }) async {
     savedPois.add(poiId);
-    return saveBranchResult ?? place();
+    saves.add((poiId, visibility, anonymous));
+    return saveBranchResult ??
+        place(visibility: visibility, anonymous: anonymous);
   }
 
   @override
-  Future<Place> saveBranch(String branchId) async {
+  Future<Place> saveBranch(
+    String branchId, {
+    SaveVisibility visibility = SaveVisibility.public,
+    bool anonymous = false,
+  }) async {
     if (saveBranchError != null) throw saveBranchError!;
     savedBranches.add(branchId);
-    return saveBranchResult ?? place();
+    saves.add((branchId, visibility, anonymous));
+    return saveBranchResult ??
+        place(visibility: visibility, anonymous: anonymous);
   }
 
   @override
@@ -374,12 +402,41 @@ class FakePlaces implements PlacesRepository {
     notes[id] = note;
   }
 
-  final privates = <String, bool>{};
+  final visibilities = <String, SaveVisibility>{};
 
   @override
-  Future<void> setPrivate(String id, bool private) async {
+  Future<void> setVisibility(
+    String id,
+    SaveVisibility v, {
+    bool? anonymous,
+  }) async {
     if (error != null) throw error!;
-    privates[id] = private;
+    visibilities[id] = v;
+    anonymousSent[id] = anonymous;
+  }
+
+  SaversPage saversPage = const SaversPage(count: 0, savers: []);
+
+  /// A page by the cursor that asks for it (null = the first); a cursor with no entry answers [saversPage].
+  final saversByCursor = <String, SaversPage>{};
+  final savedByCalls = <(String, String?)>[];
+  Object? savedByError;
+  Completer<void>? savedByHold;
+  Object? reportNoteError;
+  final noteReports = <(String, ReviewReason)>[];
+
+  @override
+  Future<SaversPage> savedBy(String placeId, {String? cursor}) async {
+    savedByCalls.add((placeId, cursor));
+    if (savedByHold case final h?) await h.future;
+    if (savedByError != null) throw savedByError!;
+    return saversByCursor[cursor] ?? saversPage;
+  }
+
+  @override
+  Future<void> reportNote(String saveId, ReviewReason reason) async {
+    if (reportNoteError != null) throw reportNoteError!;
+    noteReports.add((saveId, reason));
   }
 
   final myBranches = <String, String>{};
@@ -411,7 +468,7 @@ class FakePlaces implements PlacesRepository {
   final ratingCalls = <(String, int?)>[];
   RatingSummary ratingResult = const RatingSummary();
   Object? ratingError;
-  final reviewSaves = <(String, int, String)>[];
+  final reviewSaves = <(String, int, String, bool)>[];
   final reviewRemoves = <String>[];
   final reviewVotes = <(String, ReviewVote?)>[];
   final reviewReports = <(String, ReviewReason, String?)>[];
@@ -580,10 +637,11 @@ class FakePlaces implements PlacesRepository {
   Future<({RatingSummary rating, Review? review})> saveReview(
     String branchId,
     int stars,
-    String text,
-  ) async {
+    String text, {
+    bool anonymous = false,
+  }) async {
     if (reviewError != null) throw reviewError!;
-    reviewSaves.add((branchId, stars, text));
+    reviewSaves.add((branchId, stars, text, anonymous));
     return (rating: ratingResult, review: savedReview);
   }
 

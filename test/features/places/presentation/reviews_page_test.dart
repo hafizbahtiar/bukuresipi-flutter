@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../fakes.dart';
 import '../places_fixtures.dart';
@@ -18,6 +19,7 @@ void main() {
   late PlacesController controller;
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     repo = FakePlaces()
       ..reviewPage = ReviewPage(
         branchId: 'b-1',
@@ -92,7 +94,114 @@ void main() {
     await t.tap(find.widgetWithText(FilledButton, 'Save'));
     await t.pumpAndSettle();
 
-    expect(repo.reviewSaves, [('b-1', 4, 'Sedap, datang lagi.')]);
+    expect(repo.reviewSaves, [('b-1', 4, 'Sedap, datang lagi.', false)]);
+  });
+
+  group('anonymous review', () {
+    setUp(() => SharedPreferences.setMockInitialValues({}));
+
+    testWidgets('the switch sends anonymous and is remembered', (t) async {
+      await pump(t);
+      await t.tap(find.text('Write a review'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), 'Sedap.');
+      await t.tap(find.byKey(const ValueKey('review-anonymous')));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(FilledButton, 'Save'));
+      await t.pumpAndSettle();
+
+      expect(repo.reviewSaves, [('b-1', 4, 'Sedap.', true)]);
+      expect(
+        (await SharedPreferences.getInstance()).getBool('review.anonymous'),
+        isTrue,
+      );
+    });
+
+    testWidgets('the switch starts at the last choice', (t) async {
+      SharedPreferences.setMockInitialValues({'review.anonymous': true});
+      await pump(t);
+      await t.tap(find.text('Write a review'));
+      await t.pumpAndSettle();
+
+      final toggle = t.widget<SwitchListTile>(
+        find.byKey(const ValueKey('review-anonymous')),
+      );
+      expect(toggle.value, isTrue);
+    });
+
+    testWidgets('a failed save remembers nothing', (t) async {
+      await pump(t);
+      repo.reviewError = Exception('no');
+      await t.tap(find.text('Write a review'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), 'Sedap.');
+      await t.tap(find.byKey(const ValueKey('review-anonymous')));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(FilledButton, 'Save'));
+      await t.pumpAndSettle();
+
+      expect(
+        (await SharedPreferences.getInstance()).getBool('review.anonymous'),
+        isNull,
+      );
+    });
+  });
+
+  testWidgets('my anonymous review shows my name with a mark', (t) async {
+    final page = repo.reviewPage!;
+    repo.reviewPage = ReviewPage(
+      branchId: page.branchId,
+      branchName: page.branchName,
+      branchLabel: page.branchLabel,
+      rating: page.rating,
+      reviews: [
+        Review(
+          id: 'r-2',
+          stars: 5,
+          text: 'Sedap.',
+          author: 'Hafiz',
+          mine: true,
+          hidden: false,
+          anonymous: true,
+          createdAt: DateTime.utc(2026, 11, 28),
+          updatedAt: DateTime.utc(2026, 11, 28),
+        ),
+      ],
+    );
+    await pump(t);
+
+    expect(find.text('Hafiz'), findsOneWidget);
+    expect(find.text('anonymous'), findsOneWidget);
+  });
+
+  testWidgets('another\'s anonymous review shows the masked name, no mark', (
+    t,
+  ) async {
+    final page = repo.reviewPage!;
+    repo.reviewPage = ReviewPage(
+      branchId: page.branchId,
+      branchName: page.branchName,
+      branchLabel: page.branchLabel,
+      rating: page.rating,
+      reviews: [
+        Review(
+          id: 'r-3',
+          stars: 4,
+          text: 'Ok.',
+          author: 'ha***z',
+          mine: false,
+          hidden: false,
+          anonymous: true,
+          createdAt: DateTime.utc(2026, 11, 28),
+          updatedAt: DateTime.utc(2026, 11, 28),
+        ),
+      ],
+    );
+    await pump(t);
+
+    expect(find.text('ha***z'), findsOneWidget);
+    expect(find.text('anonymous'), findsNothing);
+    expect(find.byType(Image), findsNothing); // the phone draws no picture
   });
 
   testWidgets('reports a review with a reason', (t) async {

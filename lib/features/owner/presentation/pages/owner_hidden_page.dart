@@ -23,6 +23,7 @@ class OwnerHiddenPage extends StatefulWidget {
 class _OwnerHiddenPageState extends State<OwnerHiddenPage> {
   List<HiddenRecipe>? _recipes;
   List<HiddenReview> _reviews = const [];
+  List<HiddenNote> _notes = const [];
   final _busy = <String>{};
   Object? _error;
   bool _loading = true;
@@ -41,6 +42,7 @@ class _OwnerHiddenPageState extends State<OwnerHiddenPage> {
         setState(() {
           _recipes = hidden.recipes;
           _reviews = hidden.reviews;
+          _notes = hidden.notes;
           _error = null;
         });
       }
@@ -51,23 +53,36 @@ class _OwnerHiddenPageState extends State<OwnerHiddenPage> {
     }
   }
 
-  Future<void> _show(String id, {required bool recipe}) async {
+  Future<void> _show(
+    String id, {
+    bool recipe = false,
+    bool note = false,
+  }) async {
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final repo = context.read<OwnerRepository>();
     final ok = await showBaseDialog(
       context,
-      message: recipe ? l.ownerUnhideRecipeConfirm : l.ownerUnhideReviewConfirm,
+      message: note
+          ? l.ownerUnhideNoteConfirm
+          : recipe
+          ? l.ownerUnhideRecipeConfirm
+          : l.ownerUnhideReviewConfirm,
       confirmLabel: l.ownerUnhide,
     );
     if (!ok || !mounted) return;
     setState(() => _busy.add(id));
     try {
-      await (recipe ? repo.unhideRecipe(id) : repo.unhideReview(id));
+      await (note
+          ? repo.unhideNote(id)
+          : recipe
+          ? repo.unhideRecipe(id)
+          : repo.unhideReview(id));
       if (mounted) {
         setState(() {
           _recipes = [...?_recipes?.where((r) => r.id != id)];
           _reviews = [..._reviews.where((r) => r.id != id)];
+          _notes = [..._notes.where((n) => n.saveId != id)];
         });
       }
     } catch (e) {
@@ -96,7 +111,7 @@ class _OwnerHiddenPageState extends State<OwnerHiddenPage> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.only(bottom: 24),
                   children: [
-                    if (recipes.isEmpty && _reviews.isEmpty)
+                    if (recipes.isEmpty && _reviews.isEmpty && _notes.isEmpty)
                       NotebookRow(
                         minHeight: 110,
                         mark: Icon(
@@ -131,7 +146,19 @@ class _OwnerHiddenPageState extends State<OwnerHiddenPage> {
                         body: r.text,
                         note: r.text == null ? l.ownerHiddenTextRemoved : null,
                         busy: _busy.contains(r.id),
-                        onShow: () => _show(r.id, recipe: false),
+                        onShow: () => _show(r.id),
+                      ),
+                    if (_notes.isNotEmpty) NotebookHeading(l.ownerHiddenNotes),
+                    for (final n in _notes)
+                      _HiddenRow(
+                        title: n.author,
+                        meta: [
+                          n.place,
+                          l.ownerHiddenOn(date(n.hiddenAt.toLocal())),
+                        ].join(' · '),
+                        body: n.note,
+                        busy: _busy.contains(n.saveId),
+                        onShow: () => _show(n.saveId, note: true),
                       ),
                   ],
                 ),

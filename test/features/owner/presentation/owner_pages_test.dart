@@ -11,6 +11,7 @@ import 'package:bukuresipi_flutter/features/owner/presentation/pages/owner_hidde
 import 'package:bukuresipi_flutter/features/owner/presentation/pages/owner_messages_page.dart';
 import 'package:bukuresipi_flutter/features/owner/presentation/pages/owner_ingredients_page.dart';
 import 'package:bukuresipi_flutter/features/owner/presentation/pages/owner_page.dart';
+import 'package:bukuresipi_flutter/features/owner/presentation/pages/owner_places_page.dart';
 import 'package:bukuresipi_flutter/features/owner/presentation/pages/owner_rating_bursts_page.dart';
 import 'package:bukuresipi_flutter/features/owner/presentation/pages/owner_reports_page.dart';
 import 'package:bukuresipi_flutter/features/owner/presentation/pages/owner_testers_page.dart';
@@ -21,7 +22,8 @@ import 'package:bukuresipi_flutter/core/widgets/ai_button.dart';
 import 'package:bukuresipi_flutter/features/owner/presentation/widgets/message_sheet.dart';
 import 'package:bukuresipi_flutter/features/owner/presentation/widgets/catalogue_edit_sheet.dart';
 import 'package:bukuresipi_flutter/core/widgets/catalogue_photo.dart';
-import 'package:bukuresipi_flutter/core/widgets/base.dart' show showBaseSheet;
+import 'package:bukuresipi_flutter/core/widgets/base.dart'
+    show TagChip, showBaseSheet;
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -228,6 +230,177 @@ void main() {
     await t.tap(find.widgetWithText(FilledButton, 'Hide review').last);
     await t.pumpAndSettle();
     expect(repo.reviewResolved, [('r-1', true)]);
+  });
+
+  group('places list', () {
+    OwnerPlace place(
+      String id,
+      String name, {
+      int saves = 0,
+      int reports = 0,
+      OwnerPlaceHidden? hidden,
+      bool closed = false,
+      String? label,
+    }) => OwnerPlace(
+      branchId: id,
+      placeId: 'p$id',
+      name: name,
+      label: label,
+      city: 'Ipoh',
+      state: 'Perak',
+      saves: saves,
+      openReports: reports,
+      hidden: hidden,
+      closed: closed,
+    );
+
+    testWidgets('search sends q, from the first page', (t) async {
+      await pump(t, const OwnerPlaceListPage());
+      await t.enterText(find.byType(TextField), 'kopi');
+      await t.pump(const Duration(seconds: 1));
+      await t.pumpAndSettle();
+      expect(repo.placeCalls.last, ('kopi', OwnerPlaceFilter.all, null));
+    });
+
+    testWidgets('each filter chip sends its filter', (t) async {
+      await pump(t, const OwnerPlaceListPage());
+      for (final (label, f) in [
+        ('Hidden', OwnerPlaceFilter.hidden),
+        ('Hand pins', OwnerPlaceFilter.handPin),
+        ('Reported', OwnerPlaceFilter.reported),
+        ('No pin', OwnerPlaceFilter.noPin),
+        ('Closed', OwnerPlaceFilter.closed),
+        ('All', OwnerPlaceFilter.all),
+      ]) {
+        final chip = find.widgetWithText(ChoiceChip, label);
+        await t.ensureVisible(chip);
+        await t.tap(chip);
+        await t.pumpAndSettle();
+        expect(repo.placeCalls.last, (null, f, null));
+      }
+    });
+
+    testWidgets('scrolling to the end loads the next cursor once', (t) async {
+      repo.placePages = {
+        null: OwnerPlacesPage(
+          places: [for (var i = 0; i < 12; i++) place('a$i', 'Alpha $i')],
+          next: 'c2',
+        ),
+        'c2': OwnerPlacesPage(places: [place('b1', 'Zeta')]),
+      };
+      await pump(t, const OwnerPlaceListPage());
+      await t.drag(find.text('Alpha 0'), const Offset(0, -3000));
+      await t.pumpAndSettle();
+      expect(repo.placeCalls.where((c) => c.$3 == 'c2'), hasLength(1));
+      expect(find.text('Zeta'), findsOneWidget);
+    });
+
+    testWidgets('a row shows its tags and saves, and opens the branch', (
+      t,
+    ) async {
+      repo.placePages = {
+        null: OwnerPlacesPage(
+          places: [
+            place(
+              'b1',
+              'Kopitiam',
+              label: 'Ipoh',
+              saves: 3,
+              reports: 2,
+              hidden: OwnerPlaceHidden.handPin,
+              closed: true,
+            ),
+            place('b2', 'Warung', hidden: OwnerPlaceHidden.textOnly),
+          ],
+        ),
+      };
+      await pump(t, const OwnerPlaceListPage());
+      expect(find.text('Kopitiam · Ipoh'), findsOneWidget);
+      expect(find.text('Ipoh, Perak'), findsWidgets);
+      expect(find.text('Hidden: hand pin'), findsOneWidget);
+      expect(find.text('Hidden: text only'), findsOneWidget);
+      expect(find.widgetWithText(TagChip, 'Closed'), findsOneWidget);
+      expect(find.text('2 reports'), findsOneWidget);
+      expect(find.text('3 saves'), findsOneWidget);
+    });
+
+    testWidgets('empty and error states', (t) async {
+      await pump(t, const OwnerPlaceListPage());
+      expect(find.text('No places found.'), findsOneWidget);
+      repo.placesError = Exception('offline');
+      await t.tap(find.widgetWithText(ChoiceChip, 'Hidden'));
+      await t.pumpAndSettle();
+      expect(find.text('Try again'), findsOneWidget);
+    });
+  });
+
+  group('note reports and hidden notes', () {
+    final at = DateTime.utc(2026, 11, 20);
+
+    testWidgets('Hide sends hide: true and the row leaves', (t) async {
+      repo.noteReportList = [
+        NoteReport(
+          saveId: 's1',
+          note: 'Bad note',
+          author: 'Aina Real',
+          place: 'Warung Uji',
+          count: 3,
+          reasons: const ['spam'],
+          latestAt: at,
+        ),
+      ];
+      await pump(t, const OwnerReviewReportsPage());
+      expect(find.text('Bad note'), findsOneWidget);
+      expect(find.text('Aina Real'), findsOneWidget);
+      expect(find.text('3 reports'), findsOneWidget);
+      await t.tap(find.text('Hide note'));
+      await t.pumpAndSettle();
+      await t.tap(find.widgetWithText(FilledButton, 'Hide note').last);
+      await t.pumpAndSettle();
+      expect(repo.resolvedNotes, [('s1', true)]);
+      repo.noteReportList = [];
+      expect(find.text('Bad note'), findsNothing);
+    });
+
+    testWidgets('a failed note read keeps the review rows', (t) async {
+      repo.reviewReportGroups = [
+        ReviewReportGroup(
+          reviewId: 'r-1',
+          stars: 1,
+          text: 'Review yang salah.',
+          author: 'Aina',
+          hidden: false,
+          createdAt: at,
+          count: 2,
+          reasons: const ['spam'],
+          updatedAt: at,
+        ),
+      ];
+      repo.noteReportsError = Exception('offline');
+      await pump(t, const OwnerReviewReportsPage());
+      expect(find.text('Review yang salah.'), findsOneWidget);
+      expect(find.text("Couldn't load note reports."), findsOneWidget);
+    });
+
+    testWidgets('a hidden note is shown again', (t) async {
+      repo.hiddenNotes = [
+        HiddenNote(
+          saveId: 's9',
+          note: 'Old note',
+          author: 'Ben',
+          place: 'Warung Uji',
+          hiddenAt: at,
+        ),
+      ];
+      await pump(t, const OwnerHiddenPage());
+      expect(find.text('Old note'), findsOneWidget);
+      await t.tap(find.text('Show again'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Show again').last);
+      await t.pumpAndSettle();
+      expect(repo.unhiddenNotes, ['s9']);
+      expect(find.text('Old note'), findsNothing);
+    });
   });
 
   testWidgets('a meter is edited in a notebook sheet, cap and period', (
@@ -1157,6 +1330,7 @@ void main() {
         // Open Food Facts' photo, shown before Save, kept with the new product.
         expect(repo.photoCalls, [
           (
+            'products',
             500,
             'url:https://images.openfoodfacts.org/images/products/kara/front_en.400.jpg',
           ),
@@ -1274,7 +1448,7 @@ void main() {
         ); // the new one, from the phone
         await t.tap(find.byKey(const ValueKey('catalogue-save')));
         await t.pumpAndSettle();
-        expect(repo.photoCalls, [(7, 'path:/tmp/gallery.jpg')]);
+        expect(repo.photoCalls, [('products', 7, 'path:/tmp/gallery.jpg')]);
 
         repo.photoCalls.clear();
         await open(
@@ -1285,7 +1459,7 @@ void main() {
         expect(find.byType(CataloguePhoto), findsNothing);
         await t.tap(find.byKey(const ValueKey('catalogue-save')));
         await t.pumpAndSettle();
-        expect(repo.photoCalls, [(7, 'remove')]);
+        expect(repo.photoCalls, [('products', 7, 'remove')]);
 
         // The product saves, its photo does not: the sheet still closes (a second Save would add it twice).
         repo
@@ -1309,6 +1483,86 @@ void main() {
         expect(find.text('Saved. The photo was not saved.'), findsOneWidget);
       },
     );
+
+    testWidgets(
+      "a brand's logo: Cari dengan AI lists its site's pictures; the one picked is kept on Save",
+      (t) async {
+        Future<void> open(Widget sheet) async {
+          await pump(
+            t,
+            Builder(
+              builder: (c) => Scaffold(
+                body: TextButton(
+                  onPressed: () =>
+                      showBaseSheet<String>(c, builder: (_) => sheet),
+                  child: const Text('open'),
+                ),
+              ),
+            ),
+          );
+          await t.tap(find.text('open'));
+          await t.pumpAndSettle();
+        }
+
+        await open(
+          const CatalogueEditSheet(
+            kind: CatalogueKind.brands,
+            row: CatalogueBrand(id: 3, name: 'Kara'),
+          ),
+        );
+        await t.tap(find.byKey(const ValueKey('catalogue-photo-search')));
+        await t.pumpAndSettle();
+        expect(repo.candidateSearches, ['Kara']);
+        expect(find.byKey(const ValueKey('photo-candidate-1')), findsOneWidget);
+        await t.tap(find.byKey(const ValueKey('photo-candidate-0')));
+        await t.pumpAndSettle();
+        expect(find.byKey(const ValueKey('photo-candidate-1')), findsNothing);
+        expect(find.byKey(const ValueKey('catalogue-photo')), findsOneWidget);
+        await t.tap(find.byKey(const ValueKey('catalogue-save')));
+        await t.pumpAndSettle();
+        expect(repo.photoCalls, [
+          ('brands', 3, 'url:https://kara.test/logo.png'),
+        ]);
+      },
+    );
+
+    testWidgets('a sheet closed while it saves still sends the picked logo', (
+      t,
+    ) async {
+      await pump(
+        t,
+        Builder(
+          builder: (c) => Scaffold(
+            body: TextButton(
+              onPressed: () => showBaseSheet<String>(
+                c,
+                builder: (_) => const CatalogueEditSheet(
+                  kind: CatalogueKind.brands,
+                  row: CatalogueBrand(id: 3, name: 'Kara'),
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('open'));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('catalogue-photo-search')));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('photo-candidate-0')));
+      await t.pumpAndSettle();
+      repo.saveGate = Completer<void>();
+      await t.tap(find.byKey(const ValueKey('catalogue-save')));
+      await t.pump();
+      t.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await t.pumpAndSettle();
+      repo.saveGate!.complete();
+      await t.pumpAndSettle();
+      expect(repo.photoCalls, [
+        ('brands', 3, 'url:https://kara.test/logo.png'),
+      ]);
+    });
 
     testWidgets(
       'a fill that finds the product already: edit it instead of adding it again',

@@ -88,18 +88,6 @@ class _OwnerReportsPageState extends State<OwnerReportsPage> {
     }
   }
 
-  String _fieldLabel(AppLocalizations l, String field) => switch (field) {
-    'location' => l.reportFieldLocation,
-    'label' => l.reportFieldLabel,
-    'address' => l.reportFieldAddress,
-    'city' => l.reportFieldCity,
-    'state' => l.reportFieldState,
-    'name' => l.reportFieldName,
-    'cuisine' => l.reportFieldCuisine,
-    'status' => l.reportFieldStatus,
-    _ => field,
-  };
-
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -154,7 +142,7 @@ class _OwnerReportsPageState extends State<OwnerReportsPage> {
                       for (final ticket in tickets)
                         _TicketRow(
                           ticket: ticket,
-                          fieldLabel: _fieldLabel(l, ticket.field),
+                          fieldLabel: reportFieldLabel(l, ticket.field),
                           onApply: _status == 'open'
                               ? () => _resolve(ticket, true)
                               : null,
@@ -401,3 +389,16 @@ class _Value extends StatelessWidget {
     );
   }
 }
+
+/// A report's field, in words.
+String reportFieldLabel(AppLocalizations l, String field) => switch (field) {
+  'location' => l.reportFieldLocation,
+  'label' => l.reportFieldLabel,
+  'address' => l.reportFieldAddress,
+  'city' => l.reportFieldCity,
+  'state' => l.reportFieldState,
+  'name' => l.reportFieldName,
+  'cuisine' => l.reportFieldCuisine,
+  'status' => l.reportFieldStatus,
+  _ => field,
+};

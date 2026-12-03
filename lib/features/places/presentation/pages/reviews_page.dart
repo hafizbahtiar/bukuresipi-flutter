@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/widgets/base.dart';
 
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/load_view.dart';
@@ -13,6 +14,7 @@ import '../../../auth/presentation/auth_text.dart';
 import '../../domain/rating.dart';
 import '../../domain/review.dart';
 import '../places_controller.dart';
+import '../save_prefs.dart';
 import '../widgets/notebook_rating.dart';
 import '../widgets/report_review_sheet.dart';
 import '../widgets/review_sheet.dart';
@@ -101,14 +103,24 @@ class _ReviewsPageState extends State<ReviewsPage> {
     if (page == null) return;
     final own = _mine;
     final places = context.read<PlacesController>();
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     await showBaseSheet<bool>(
       context,
       builder: (_) => ReviewSheet(
         initialStars: page.rating.mine ?? 5,
         initialText: own?.text,
-        onSave: (stars, text) async {
-          final result = await places.saveReview(widget.branchId, stars, text);
+        initialAnonymous: own?.anonymous ?? lastAnonymous(prefs, 'review'),
+        onSave: (stars, text, anonymous) async {
+          final result = await places.saveReview(
+            widget.branchId,
+            stars,
+            text,
+            anonymous: anonymous,
+          );
           _replaceRating(result.rating);
+          // Only a save that went through is remembered; a failed one throws first.
+          await rememberAnonymous(prefs, 'review', anonymous);
         },
         onRemove: own == null
             ? null
@@ -318,6 +330,17 @@ class _ReviewCard extends StatelessWidget {
               Text(date, style: text.bodySmall?.copyWith(color: nb.inkSoft)),
             ],
           ),
+          if (review.anonymous && review.mine)
+            Padding(
+              padding: const EdgeInsets.only(top: 2),
+              child: Text(
+                l.savedByAnon,
+                style: text.labelSmall?.copyWith(
+                  color: nb.inkSoft,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
           Row(
             children: [
               for (var n = 1; n <= 5; n++)
