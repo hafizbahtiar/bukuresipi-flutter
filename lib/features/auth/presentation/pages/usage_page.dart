@@ -48,7 +48,7 @@ class _UsagePageState extends State<UsagePage> {
       _ => code,
     };
     return Scaffold(
-      appBar: AppBar(title: Text(l.usageTitle)),
+      appBar: AppBar(toolbarHeight: 76, title: NotebookTitle(l.usageTitle)),
       body: NotebookPage(
         child: FutureBuilder(
           future: _usage,

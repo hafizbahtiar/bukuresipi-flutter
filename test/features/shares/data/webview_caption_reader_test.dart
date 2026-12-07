@@ -2,6 +2,28 @@ import 'package:bukuresipi_flutter/features/shares/data/webview_caption_reader.d
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('the hidden page loads only https pages of the sites read here', () {
+    for (final u in [
+      'https://vm.tiktok.com/abc/',
+      'https://www.tiktok.com/@a/video/1',
+      'https://fb.watch/x/',
+      'https://m.facebook.com/share/r/abc/',
+      'https://www.threads.com/@a/post/1',
+    ]) {
+      expect(WebViewCaptionReader.mayLoad(Uri.parse(u)), isTrue, reason: u);
+    }
+    for (final u in [
+      'http://www.tiktok.com/@a/video/1',
+      'snssdk1180://aweme/detail/1',
+      'https://evil.example/',
+      'https://tiktok.com.evil.example/',
+      'https://notfacebook.com/',
+    ]) {
+      expect(WebViewCaptionReader.mayLoad(Uri.parse(u)), isFalse, reason: u);
+    }
+    expect(WebViewCaptionReader.mayLoad(null), isFalse);
+  });
+
   test('login, checkpoint and consent pages are not the post', () {
     for (final p in [
       '/login/',

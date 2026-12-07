@@ -38,6 +38,20 @@ void main() {
     },
   );
 
+  test('a load asked for during a load brings the newer list', () async {
+    repo.listGate = Completer();
+    final first = shopping.load(); // answers with the list as it was
+    repo.items = [
+      ...repo.items,
+      const ShoppingItem(id: 'c', text: 'Telur', done: false),
+    ];
+    // E.g. a family push: joins the running load, then reads again.
+    final second = shopping.load();
+    repo.listGate!.complete();
+    await Future.wait([first, second]);
+    expect(shown().map((i) => i.$1), contains('Telur'));
+  });
+
   test('a failed save puts that change back and throws', () async {
     repo
       ..gate = Completer()
