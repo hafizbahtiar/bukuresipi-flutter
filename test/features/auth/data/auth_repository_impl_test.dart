@@ -65,6 +65,16 @@ void main() {
     });
   });
 
+  test('a saved user that no longer parses is dropped, not thrown', () async {
+    final (repo, _) = await make((_, _) => (200, {}));
+    for (final bad in ['{}', 'not json', '[]']) {
+      await prefs.setString('user', bad);
+      expect(repo.cachedUser, isNull);
+      await pumpEventQueue();
+      expect(prefs.getString('user'), isNull);
+    }
+  });
+
   test('API errors come out as ApiException with the code', () async {
     final (repo, _) = await make((_, _) => (409, {'error': 'email_taken'}));
     await expectLater(

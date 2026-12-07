@@ -58,6 +58,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
     try {
       await apiCall(() => _api.hide(n.id));
       messenger.showSnackBar(SnackBar(content: Text(l.inboxRemoved)));
+      if (!mounted) return; // left the inbox while the server answered
       await _reload();
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));

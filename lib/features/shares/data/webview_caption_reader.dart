@@ -58,6 +58,11 @@ class WebViewCaptionReader implements CaptionReader {
     '/cookie/consent',
   ].any(at.path.startsWith);
 
+  /// Where the hidden page may go: https on a site read here (a share link's redirect stays on these). Anything else
+  /// is cancelled, so a redirect elsewhere never loads in a page the user cannot see.
+  static bool mayLoad(Uri? at) =>
+      at != null && at.scheme == 'https' && phoneReadSite(at.host) != null;
+
   @override
   Future<String?> read(String url) async {
     final site = phoneReadSite(Uri.tryParse(url)?.host ?? '');
@@ -73,9 +78,11 @@ class WebViewCaptionReader implements CaptionReader {
       ),
       onWebViewCreated: (c) => web = c,
       // TikTok's page jumps to snssdk1180:// ("open in the TikTok app"); a WebView cannot open that and shows an
-      // error page instead of the post. Stay on https pages only.
+      // error page instead of the post. The page itself stays on [mayLoad]; its frames (players, embeds) only on https.
       shouldOverrideUrlLoading: (_, action) async =>
-          action.request.url?.scheme == 'https'
+          (action.isForMainFrame
+              ? mayLoad(action.request.url)
+              : action.request.url?.scheme == 'https')
           ? NavigationActionPolicy.ALLOW
           : NavigationActionPolicy.CANCEL,
     );

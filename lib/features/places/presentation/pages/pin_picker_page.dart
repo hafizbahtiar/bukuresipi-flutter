@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/widgets/notebook.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../auth/presentation/auth_text.dart';
@@ -164,7 +165,7 @@ class _PinPickerPageState extends State<PinPickerPage> {
     final nb = Notebook.of(context);
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: Text(l.pinPickTitle)),
+      appBar: AppBar(toolbarHeight: 76, title: NotebookTitle(l.pinPickTitle)),
       body: Column(
         children: [
           Expanded(

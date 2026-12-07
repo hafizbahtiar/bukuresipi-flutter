@@ -110,6 +110,7 @@ class _ReviewSheetState extends State<ReviewSheet> {
                     for (var n = 1; n <= 5; n++)
                       IconButton(
                         key: ValueKey('review-star-$n'),
+                        tooltip: l.ratingStarLabel(n),
                         onPressed: _saving || _removing
                             ? null
                             : () => setState(() => _stars = n),

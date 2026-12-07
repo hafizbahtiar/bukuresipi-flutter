@@ -26,9 +26,14 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   User? get cachedUser {
     final raw = _prefs.getString(_userKey);
-    return raw == null
-        ? null
-        : userFromJson(jsonDecode(raw) as Map<String, dynamic>);
+    if (raw == null) return null;
+    try {
+      return userFromJson(jsonDecode(raw) as Map<String, dynamic>);
+    } catch (_) {
+      // Saved by an older app or damaged: drop it, launch confirms the user with the API instead of hanging on splash.
+      unawaited(_prefs.remove(_userKey));
+      return null;
+    }
   }
 
   Future<User> _signedIn(Map<String, dynamic> body) async {

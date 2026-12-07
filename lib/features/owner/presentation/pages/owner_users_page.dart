@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/widgets/notebook.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../auth/presentation/auth_text.dart';
 import '../../domain/owner.dart';
@@ -271,6 +272,7 @@ class _OwnerUsersPageState extends State<OwnerUsersPage> {
         children: [
           Scaffold(
             appBar: AppBar(
+              toolbarHeight: 76,
               leading: picking
                   ? IconButton(
                       key: const ValueKey('pick-cancel'),
@@ -280,7 +282,7 @@ class _OwnerUsersPageState extends State<OwnerUsersPage> {
                       onPressed: _stopPicking,
                     )
                   : null,
-              title: Text(
+              title: NotebookTitle(
                 picking ? l.ownerPicked(_picked.length) : l.ownerUsers,
               ),
               actions: [

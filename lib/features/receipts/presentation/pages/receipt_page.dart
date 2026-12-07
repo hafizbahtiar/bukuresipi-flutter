@@ -197,7 +197,10 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
         _error = null;
         if (r.inReview && _at == null) {
           _at = r.visitedAt ?? DateTime.now();
-          if (r.totalSen case final sen?) _total.text = rm(sen).substring(3);
+          // A minus stays: senOf refuses it, so a negative total is never saved as positive.
+          if (r.totalSen case final sen?) {
+            _total.text = rm(sen).replaceFirst('RM ', '');
+          }
         }
         // Fetched once: the scan while reading, then the preview while checking.
         if (r.hasImage && (r.reading || r.inReview)) {
@@ -1678,7 +1681,7 @@ class _Eaten extends StatelessWidget {
         IconButton(
           visualDensity: VisualDensity.compact,
           iconSize: 18,
-          tooltip: '−',
+          tooltip: AppLocalizations.of(context).stepLess,
           onPressed: n > 0 ? () => onChanged((n - 1).toDouble()) : null,
           icon: const Icon(Icons.remove),
         ),
@@ -1691,7 +1694,7 @@ class _Eaten extends StatelessWidget {
         IconButton(
           visualDensity: VisualDensity.compact,
           iconSize: 18,
-          tooltip: '+',
+          tooltip: AppLocalizations.of(context).stepMore,
           onPressed: n + 1 <= cap ? () => onChanged((n + 1).toDouble()) : null,
           icon: const Icon(Icons.add),
         ),

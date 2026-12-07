@@ -378,6 +378,7 @@ class _DishRow extends StatelessWidget {
           Row(
             children: [
               IconButton(
+                tooltip: l.stepLess,
                 onPressed: onLess,
                 icon: const Icon(Icons.remove_circle_outline),
               ),
@@ -388,6 +389,7 @@ class _DishRow extends StatelessWidget {
                 ),
               ),
               IconButton(
+                tooltip: l.stepMore,
                 onPressed: onMore,
                 icon: const Icon(Icons.add_circle_outline),
               ),

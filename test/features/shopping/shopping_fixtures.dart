@@ -18,6 +18,9 @@ class FakeShopping implements ShoppingRepository {
 
   /// When set, saves wait for it (the server is slow) and then throw [saveError] if that is set.
   Completer<void>? gate;
+
+  /// When set, list answers wait for it.
+  Completer<void>? listGate;
   Object? saveError;
 
   Future<void> _slow() async {
@@ -30,7 +33,9 @@ class FakeShopping implements ShoppingRepository {
   @override
   Future<List<ShoppingItem>> list({bool family = false}) async {
     lists.add(family);
-    return _sorted;
+    final answer = _sorted; // what the server had when asked
+    await listGate?.future;
+    return answer;
   }
 
   @override

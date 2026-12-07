@@ -1,6 +1,7 @@
 import 'package:dio/dio.dart';
 
 import '../../../core/network/api_exception.dart';
+import '../../../core/network/db_time.dart';
 import '../domain/family.dart';
 import '../domain/family_repository.dart';
 
@@ -98,10 +99,7 @@ Family familyFromJson(Map<String, dynamic> j) {
     createdBy: creator?['name'] as String?,
     creatorIsMe: creator?['isMe'] == true,
     maxMembers: (j['maxMembers'] as num?)?.toInt() ?? familyMaxFallback,
-    // D1 datetime ("2026-11-05 10:00:00") is UTC with no zone mark.
-    createdAt: created == null
-        ? null
-        : DateTime.tryParse('${created.replaceFirst(' ', 'T')}Z')?.toLocal(),
+    createdAt: created == null ? null : dbTime(created).toLocal(),
     members: [
       for (final m in (j['members'] as List).cast<Map<String, dynamic>>())
         FamilyMember(
