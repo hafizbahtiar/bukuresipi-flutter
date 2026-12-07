@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/widgets/notebook.dart';
 import '../../../../core/utils/time_format.dart';
 import '../../../../core/utils/open_link.dart';
 import '../../../../l10n/gen/app_localizations.dart';
@@ -50,7 +51,10 @@ class _OwnerSharesPageState extends State<OwnerSharesPage> {
     final shares = _shares;
     final m = MaterialLocalizations.of(context);
     return Scaffold(
-      appBar: AppBar(title: Text(l.ownerFailedShares)),
+      appBar: AppBar(
+        toolbarHeight: 76,
+        title: NotebookTitle(l.ownerFailedShares),
+      ),
       body: LoadView(
         loading: _loading,
         error: _error,
