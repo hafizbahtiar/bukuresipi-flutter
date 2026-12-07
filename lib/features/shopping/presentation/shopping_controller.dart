@@ -27,6 +27,8 @@ class ShoppingController extends ChangeNotifier {
     _family = family;
     _generation++; // the other list's answer must not land here
     _pending = 0;
+    _running = null; // the other list's run must not hold this one's load
+    _again = false;
     _loading = false;
     _items = const [];
     _loaded = false;
@@ -50,6 +52,8 @@ class ShoppingController extends ChangeNotifier {
   void clear() {
     _generation++; // a load still in flight belongs to the previous user: drop its answer
     _pending = 0;
+    _running = null;
+    _again = false;
     _loading = false;
     _loaded = false;
     _items = const [];
@@ -59,8 +63,31 @@ class ShoppingController extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> load() async {
-    if (_loading) return;
+  Future<void>? _running;
+  bool _again = false;
+
+  /// A load asked for while one runs (a family push, a resume) joins it and runs once more after it: that answer
+  /// may be from before the change.
+  Future<void> load() {
+    if (_running case final running?) {
+      _again = true;
+      return running;
+    }
+    late final Future<void> run;
+    run = _running = () async {
+      try {
+        do {
+          _again = false;
+          await _loadOnce();
+        } while (_again && identical(_running, run));
+      } finally {
+        if (identical(_running, run)) _running = null;
+      }
+    }();
+    return run;
+  }
+
+  Future<void> _loadOnce() async {
     final generation = _generation;
     _loading = true;
     notifyListeners();

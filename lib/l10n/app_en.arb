@@ -192,8 +192,6 @@
   "@placesLoadFailed": {},
   "noPin": "Location not found yet",
   "@noPin": {},
-  "unpinnedTitle": "Not on the map yet",
-  "@unpinnedTitle": {},
   "unpinnedHelp": "We could not find where these are, so they have no pin. They stay in your book.",
   "@unpinnedHelp": {},
   "mapEmpty": "Places you save will show here as pins.",
@@ -250,10 +248,6 @@
   "@jakimQueryHelp": {},
   "jakimAiPick": "AI pick",
   "@jakimAiPick": {},
-  "jakimSaveRow": "Save",
-  "@jakimSaveRow": {},
-  "jakimSaved": "Saved",
-  "@jakimSaved": {},
   "jakimOutletsTag": "{count, plural, =1{JAKIM halal · 1 outlet} other{JAKIM halal · {count} outlets}}",
   "@jakimOutletsTag": {
     "placeholders": {
@@ -324,14 +318,6 @@
   },
   "jakimBranchAdded": "Branch added with its certificate. It has no pin yet: pin it in Edit branch.",
   "@jakimBranchAdded": {},
-  "jakimBranchNone": "No JAKIM outlet matched {branch}. Pair it from Edit place > Halal, where the brand's outlets are listed.",
-  "@jakimBranchNone": {
-    "placeholders": {
-      "branch": {
-        "type": "String"
-      }
-    }
-  },
   "halalEditTitle": "Halal",
   "@halalEditTitle": {},
   "halalEditNoCert": "No JAKIM certificate saved for this outlet.",
@@ -386,14 +372,6 @@
   "@halalBrandNote": {},
   "halalBrandOpen": "See JAKIM's list",
   "@halalBrandOpen": {},
-  "jakimCheckBranch": "Check JAKIM: {branch}",
-  "@jakimCheckBranch": {
-    "placeholders": {
-      "branch": {
-        "type": "String"
-      }
-    }
-  },
   "jakimCheckFound": "{branch}: found on JAKIM, certificate saved.",
   "@jakimCheckFound": {
     "placeholders": {
@@ -420,8 +398,6 @@
       }
     }
   },
-  "jakimChooseNone": "None of these",
-  "@jakimChooseNone": {},
   "jakimCertSaved": "JAKIM certificate saved.",
   "@jakimCertSaved": {},
   "noteTitle": "Your note",
@@ -446,8 +422,6 @@
   "@placeGone": {},
   "openFailed": "Could not open the link.",
   "@openFailed": {},
-  "recipesHeading": "Recipes",
-  "@recipesHeading": {},
   "recipesLoadFailed": "Could not load your recipes.",
   "@recipesLoadFailed": {},
   "recipeIngredients": "Ingredients",
@@ -467,19 +441,11 @@
   "pickerNone": "Nothing matches.",
   "@pickerNone": {},
   "pickerUseTyped": "Use “{text}”",
-  "pinResultsShow": "{count, plural, =1{Show 1 result} other{Show {count} results}}",
   "pinResultsTitle": "{count, plural, =1{1 result} other{{count} results}} from {map}",
   "@pickerUseTyped": {
     "placeholders": {
       "text": {
         "type": "String"
-      }
-    }
-  },
-  "@pinResultsShow": {
-    "placeholders": {
-      "count": {
-        "type": "int"
       }
     }
   },
@@ -609,8 +575,6 @@
   },
   "ownerUsers": "Users",
   "@ownerUsers": {},
-  "ownerNewThisWeek": "New this week",
-  "@ownerNewThisWeek": {},
   "ownerSharesToday": "Shares today",
   "@ownerSharesToday": {},
   "ownerFailedToday": "Failed today",
@@ -705,8 +669,6 @@
   "@ownerReportCurrent": {},
   "ownerReportProposed": "Proposed",
   "@ownerReportProposed": {},
-  "ownerReportLatestNote": "Latest note",
-  "@ownerReportLatestNote": {},
   "ownerReportEmpty": "No reports.",
   "@ownerReportEmpty": {},
   "ownerReportEmptyHint": "Community reports will show up here.",
@@ -907,10 +869,6 @@
   },
   "errEmailUnverified": "Confirm your email first: tap the link we sent you, or send it again in Account.",
   "@errEmailUnverified": {},
-  "ratingRemoved": "Rating removed.",
-  "@ratingRemoved": {},
-  "ratingUndo": "Undo",
-  "@ratingUndo": {},
   "ratingStarLabel": "Give {stars} stars",
   "@ratingStarLabel": {
     "placeholders": {
@@ -921,8 +879,6 @@
   },
   "ratingNotSaved": "Save this place before rating it.",
   "@ratingNotSaved": {},
-  "ratingGone": "This branch was updated.",
-  "@ratingGone": {},
   "removePlaceWithRatings": "Your ratings for this place will also be removed.",
   "@removePlaceWithRatings": {},
   "reviewsTitle": "Reviews",
@@ -957,10 +913,6 @@
   "@reviewRemoved": {},
   "reviewHidden": "Hidden by moderation",
   "@reviewHidden": {},
-  "reviewLike": "Helpful",
-  "@reviewLike": {},
-  "reviewDislike": "Not helpful",
-  "@reviewDislike": {},
   "reviewReport": "Report review",
   "@reviewReport": {},
   "reviewReported": "Reported",
@@ -1463,28 +1415,6 @@
   "@creditsDedication2": {},
   "navRecipes": "Recipes",
   "@navRecipes": {},
-  "recipesTitle": "Recipes",
-  "@recipesTitle": {},
-  "recipesMine": "Mine",
-  "@recipesMine": {},
-  "recipesFamily": "Family",
-  "@recipesFamily": {},
-  "recipesCommunity": "Community",
-  "@recipesCommunity": {},
-  "recipesCatalogue": "Catalogue",
-  "@recipesCatalogue": {},
-  "recipesSearchHint": "Search recipes",
-  "@recipesSearchHint": {},
-  "recipesEmptyMine": "No recipes yet. Share a recipe post to Bukuresipi.",
-  "@recipesEmptyMine": {},
-  "recipesEmptyFamily": "No family recipes yet.",
-  "@recipesEmptyFamily": {},
-  "recipesEmptyCommunity": "No community recipes found.",
-  "@recipesEmptyCommunity": {},
-  "recipesEmptyCatalogue": "No dishes found.",
-  "@recipesEmptyCatalogue": {},
-  "recipesLoadMore": "Load more",
-  "@recipesLoadMore": {},
   "recipesLoadFailed2": "Could not load. Tap to try again.",
   "@recipesLoadFailed2": {},
   "recipeBy": "by {name}",
@@ -1555,8 +1485,6 @@
   "@shoppingFamily": {},
   "shoppingWhichList": "Add to which list?",
   "@shoppingWhichList": {},
-  "shoppingSuggestions": "Suggestions",
-  "@shoppingSuggestions": {},
   "visTitle": "Who sees this",
   "@visTitle": {},
   "visPrivate": "Only me",
@@ -1713,14 +1641,6 @@
   "@errNotInFamily": {},
   "errNotOwner": "Only the family owner can do that.",
   "@errNotOwner": {},
-  "familyPeople": "{count, plural, =1{1 person} other{{count} people}}",
-  "@familyPeople": {
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "pushRow": "Notify me when a share is ready",
   "pushRowHint": "Recipes and places from your shares, as soon as they are saved",
   "@pushRow": {},
@@ -1960,8 +1880,6 @@
   "@halalSaysNotHalal": {},
   "halalNoClaim": "No halal claim found",
   "@halalNoClaim": {},
-  "ownerTools": "Owner tools",
-  "@ownerTools": {},
   "recipeHide": "Hide",
   "@recipeHide": {},
   "recipeHideConfirm": "Take this recipe off Community? Its author still sees it; open reports close as hidden.",
@@ -2123,8 +2041,6 @@
   "@recipeCoverRemove": {},
   "placeCoverFailed": "Branch saved, but the cover photo didn't save. Pick it again from the draft.",
   "@placeCoverFailed": {},
-  "jakimDraftTitle": "JAKIM halal directory: tick this outlet's row",
-  "@jakimDraftTitle": {},
   "jakimDraftRow": "{address} · valid until {date}",
   "@jakimDraftRow": {
     "placeholders": {
@@ -2138,8 +2054,6 @@
   },
   "jakimDraftNote": "Ticked = saved as this branch's JAKIM certificate when you save. Pre-ticked only when the AI and Clef both say it is this outlet.",
   "@jakimDraftNote": {},
-  "halalCertSaveFailed": "Branch saved, but the JAKIM certificate didn't save. Tick it again from the draft.",
-  "@halalCertSaveFailed": {},
   "dishRemoveConfirm": "Delete this dish from the catalogue? Everyone loses it; copies people made stay theirs.",
   "@dishRemoveConfirm": {},
   "recipeCoverFailed": "Recipe saved, but the photo didn't upload. Try again from Edit.",
@@ -2184,10 +2098,6 @@
   "@photoEditFailed": {},
   "avatarAdd": "Add profile picture",
   "@avatarAdd": {},
-  "avatarChange": "Change profile picture",
-  "@avatarChange": {},
-  "avatarRemove": "Remove profile picture",
-  "@avatarRemove": {},
   "avatarActionChange": "Change",
   "@avatarActionChange": {},
   "avatarActionRemove": "Remove",
@@ -2407,8 +2317,6 @@
   },
   "pinSearchTitle": "Search a map",
   "@pinSearchTitle": {},
-  "pinSearchHelp": "Pick the map to ask (JAKIM: its halal-listed outlets, no pin: pin them with another map). Use a result, check it, then save for Everyone.",
-  "@pinSearchHelp": {},
   "pinSearchOsm": "OpenStreetMap",
   "@pinSearchOsm": {},
   "pinSearchHere": "HERE",
@@ -2577,14 +2485,6 @@
   "@avatarView": {},
   "mergeAction": "Merge",
   "@mergeAction": {},
-  "mergePicked": "{n, plural, =0{Pick places to merge} =1{1 picked} other{{n} picked}}",
-  "@mergePicked": {
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
   "mergeTitle": "Merge into one restaurant",
   "@mergeTitle": {},
   "mergeKeep": "Keep this one (the others become its branches)",
@@ -2675,8 +2575,6 @@
   "@badgeNew": {},
   "badgeNice": "Nice!",
   "@badgeNice": {},
-  "mergeNeedTwo": "Tap 2 or more places that are the same company.",
-  "@mergeNeedTwo": {},
   "ownerReasonInactive": "Not active",
   "@ownerReasonInactive": {},
   "ownerReasonTester": "Test account (Google Play)",
@@ -3096,8 +2994,6 @@
   "@ownerEditsEveryone": {},
   "saveForEveryone": "Save for everyone",
   "@saveForEveryone": {},
-  "deleteScopePlaceMine": "Only you: it leaves your book (with your ratings and reviews). The place, its branches and photos stay for every other user.",
-  "@deleteScopePlaceMine": {},
   "deleteScopeBranch": "Every user: the branch, its pin, photo, ratings and reviews are gone for everyone. The place stays in their books.",
   "@deleteScopeBranch": {},
   "deleteScopeDish": "Every user: the dish leaves the catalogue. Copies people made and their shopping lines stay.",
@@ -3387,6 +3283,8 @@
       }
     }
   },
+  "stepLess": "Less",
+  "stepMore": "More",
   "recipeServesLess": "Fewer people",
   "@recipeServesLess": {},
   "recipeServesMore": "More people",
