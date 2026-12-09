@@ -38,6 +38,8 @@ class MapSearchBar extends StatefulWidget {
     required this.onPicked,
     this.recent,
     this.reserveBottom = 0,
+    this.action,
+    this.onBack,
   });
 
   final List<Place> places;
@@ -49,6 +51,12 @@ class MapSearchBar extends StatefulWidget {
 
   /// Space the results leave free above the keyboard (the page's nearby cards).
   final double reserveBottom;
+
+  /// A page action beside the search field, such as the Saved shortcut.
+  final Widget? action;
+
+  /// Leave the map when the search field is closed. Defaults to route back/home.
+  final VoidCallback? onBack;
 
   /// The bar's own height: the page lays its buttons out below it.
   static const height = 44.0;
@@ -165,6 +173,8 @@ class _MapSearchBarState extends State<MapSearchBar> {
                     icon: const BackButtonIcon(),
                     onPressed: () => _focus.hasFocus || _open
                         ? _close()
+                        : widget.onBack != null
+                        ? widget.onBack!()
                         : context.canPop()
                         ? context.pop()
                         : context.go('/'),
@@ -265,6 +275,10 @@ class _MapSearchBarState extends State<MapSearchBar> {
                   ),
                 ),
               ),
+              if (widget.action case final action?) ...[
+                const SizedBox(width: 8),
+                action,
+              ],
             ],
           ),
           AnimatedSwitcher(

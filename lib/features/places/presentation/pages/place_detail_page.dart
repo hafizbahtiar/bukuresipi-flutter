@@ -7,6 +7,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/base.dart';
 import '../../../../core/widgets/cover_app_bar.dart';
+import '../../../../core/widgets/saved_button.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../auth/presentation/auth_text.dart';
 import '../../../family/presentation/family_controller.dart';
@@ -313,7 +314,7 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
       height: photo == null ? 140 : null,
       title: r.name,
       heroTag: photo == null ? null : placePhotoTag(widget.id),
-      actions: [more],
+      actions: [const SavedButton(), more],
     );
     final header = SliverList.list(
       children: [

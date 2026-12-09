@@ -10,6 +10,7 @@ import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/base.dart';
 import '../../../../core/widgets/cover_app_bar.dart';
 import '../../../../core/widgets/skeleton.dart';
+import '../../../../core/widgets/saved_button.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../auth/presentation/auth_controller.dart';
 import '../../../auth/presentation/auth_text.dart';
@@ -556,7 +557,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
             photo: photo,
             title: recipe.name,
             heroTag: recipePhotoTag(recipe.id),
-            actions: [more],
+            actions: [const SavedButton(), more],
           );
     final header = SliverList.list(
       children: [
@@ -786,7 +787,9 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
         ),
     ];
     return Scaffold(
-      appBar: coverBar == null ? AppBar(actions: [more]) : null,
+      appBar: coverBar == null
+          ? AppBar(actions: [const SavedButton(), more])
+          : null,
       body: _pullToClose(
         coverBar != null,
         DetailTabs(

@@ -131,8 +131,7 @@ class _FloatingSheetState extends State<_FloatingSheet>
             onVerticalDragEnd: _dragEnd,
             child: AnimatedBuilder(
               animation: Listenable.merge([_open, _drag]),
-              // The card is as tall as the part let out of the line; the content stays put, aligned to the
-              // bottom, so the top edge (with the handle) is what moves.
+              // The bottom-center anchor stays put as the card grows up and out; its sides spread from center.
               builder: (context, content) => Material(
                 color: nb.paper,
                 elevation: 8,
@@ -141,6 +140,7 @@ class _FloatingSheetState extends State<_FloatingSheet>
                 clipBehavior: Clip.antiAlias,
                 child: Align(
                   alignment: Alignment.bottomCenter,
+                  widthFactor: (_open.value * _drag.value).clamp(0.0, 1.0),
                   heightFactor: (_open.value * _drag.value).clamp(0.0, 1.0),
                   child: content,
                 ),

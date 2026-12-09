@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="ms"><head><meta charset="utf-8"><title>Map concept</title>
+<style>
+@font-face{font-family:Familjen;src:url('../screens/assets/fonts/FamiljenGrotesk.ttf')}
+*{box-sizing:border-box}html,body{margin:0;overflow:hidden;background:#e6ecdf;font-family:Familjen,sans-serif;color:#17231b}
+.screen{position:absolute;top:0;left:0;width:390px;height:844px;overflow:hidden;transform:scale(3);transform-origin:top left;background:#e9eee5}
+body.tablet .screen{width:1280px;height:800px;transform:scale(1.5)}
+.map{width:100%;height:100%;position:absolute;inset:0}
+.top{position:absolute;top:10px;left:12px;right:12px;display:flex;gap:8px;height:44px;align-items:stretch}
+.back,.search,.control,.bookmark{background:#fff;border:1px solid #dfe7dd;box-shadow:0 3px 12px #16321b28}
+.back{height:44px;width:44px;border-radius:50%;display:grid;place-items:center;font-size:25px;line-height:1}
+.bookmark{height:44px;width:44px;flex:none;border-radius:50%;display:grid;place-items:center;color:#275c32}
+.bookmark svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:2}
+.search{flex:1;border-radius:14px;display:flex;align-items:center;padding:0 14px;gap:12px;font-size:14px;color:#4a5a4f}
+.search svg{width:19px;stroke:#4a5a4f;fill:none;stroke-width:2}
+.controls{position:absolute;top:70px;right:12px;display:grid;gap:8px}
+.control{width:42px;height:42px;border-radius:50%;display:grid;place-items:center;font-weight:700;font-size:14px;color:#275c32}
+.sheet{position:absolute;left:0;bottom:0;width:100%;height:280px;background:#fff;border-radius:20px 20px 0 0;box-shadow:0 -5px 24px #17231b28;padding:0 16px 14px}
+.handle{width:40px;height:4px;background:#b8c4b9;border-radius:9px;margin:10px auto 17px}
+h2{font-size:20px;margin:0 0 12px;font-weight:700}
+.card{display:flex;border:1px solid #dfe7dd;border-radius:12px;overflow:hidden;height:95px;box-shadow:0 2px 6px #17231b12;margin-bottom:8px}
+.thumb{width:72px;flex:none;background:#edf4ec;display:grid;place-items:center;color:#2f6b3b;font-size:24px}
+.cardmain{padding:10px;flex:1;min-width:0;font-size:13px}.cardmain b{font-size:14px}.muted{color:#647469;margin-top:5px;font-size:12px}.badge{float:right;background:#edf4ec;border-radius:20px;padding:3px 7px;color:#2f6b3b;font-size:11px}
+.pin{position:absolute;width:22px;height:22px;border-radius:50%;background:#2f6b3b;border:3px solid #fff;box-shadow:0 1px 6px #16321b70}.p1{left:34%;top:30%}.p2{left:55%;top:45%}.p3{left:25%;top:53%}.p4{left:71%;top:26%;background:#80bd8d}.here{left:49%;top:37%;background:#268fe8}
+.nav{position:absolute;left:24px;right:24px;bottom:12px;height:64px;border:1px solid #dfe7dd;border-radius:25px;background:#ffffffed;box-shadow:0 5px 20px #17351e30;display:flex;align-items:center;justify-content:space-around;padding:5px 8px}
+.nav span{width:20%;height:48px;display:grid;place-items:center;border-radius:16px;color:#536b59;font-size:21px;font-weight:700}
+.nav .active{background:#e7f1e5;color:#28653a}.nav .add{width:44px;height:44px;border-radius:50%;background:#f4d567;color:#3f421f;font-size:28px}
+.rail{display:none}
+body.tablet .top{left:98px;right:auto;width:352px}
+body.tablet .sheet{left:98px;top:66px;bottom:12px;width:352px;height:auto;border-radius:16px;padding-top:16px}
+body.tablet .handle{display:none}body.tablet .controls{top:12px}
+body.tablet .nav{display:none}
+body.tablet .rail{position:absolute;left:12px;top:50%;transform:translateY(-50%);width:64px;padding:8px 6px;border:1px solid #dfe7dd;border-radius:25px;background:#ffffffed;box-shadow:0 5px 20px #17351e30;display:grid;gap:4px}
+body.tablet .rail span{height:52px;display:grid;place-items:center;border-radius:16px;color:#536b59;font-size:20px;font-weight:700}
+body.tablet .rail .active{background:#e7f1e5;color:#28653a}body.tablet .rail .add{background:#f4d567;color:#3f421f;font-size:25px}
+</style></head><body><div class="screen">
+<svg class="map" viewBox="0 0 1000 1600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+<rect width="1000" height="1600" fill="#e9eee5"/><path fill="#d9ead5" d="M-10 0H350L395 170 290 300 0 250zM630 40l380-10v275l-260 12-120-115zM-20 700l280-44 115 151-150 170L0 930zM700 750l300-75v405L830 995zM270 1120l260-150 280 250-60 370H360z"/>
+<g fill="none" stroke="#d2dbd0" stroke-width="5"><path d="M-100 180Q320 300 1100 50M-60 390Q490 310 1100 420M-50 590Q400 500 1080 610M-30 820Q410 690 1050 810M-70 1030Q380 950 1060 1060M-40 1300Q470 1160 1080 1280M100-50Q250 620 170 1650M340-80Q430 630 340 1660M590-60Q510 650 650 1650M830-60Q720 640 850 1650"/></g>
+<g fill="none" stroke-linecap="round"><path d="M-20 1160C200 1030 275 840 510 730S790 400 1040 380" stroke="#efcc8b" stroke-width="37"/><path d="M-20 1160C200 1030 275 840 510 730S790 400 1040 380" stroke="#fffdf6" stroke-width="25"/><path d="M170-20C260 300 400 470 550 710S700 1200 1000 1450" stroke="#edcf98" stroke-width="31"/><path d="M170-20C260 300 400 470 550 710S700 1200 1000 1450" stroke="#fffdf6" stroke-width="20"/><path d="M-20 490C300 540 720 500 1020 600M10 900C350 850 660 850 1020 950M370-20C370 350 290 750 260 1000" stroke="#fff" stroke-width="17"/></g>
+<g font-family="Familjen,sans-serif" fill="#879588" font-size="26" font-weight="600"><text x="300" y="430">Taman Seri</text><text x="620" y="650">Bandar Jaya</text><text x="300" y="930">Kampung Baru</text></g>
+</svg>
+<div class="pin p1"></div><div class="pin p2"></div><div class="pin p3"></div><div class="pin p4"></div><div class="pin here"></div>
+<div class="top"><div class="back">‹</div><div class="search"><svg viewBox="0 0 24 24"><circle cx="10" cy="10" r="6.5"/><path d="M15 15l5 5"/></svg><span id="search"></span></div><div class="bookmark" aria-label="Saved"><svg viewBox="0 0 24 24"><path d="M6 4.75A1.75 1.75 0 0 1 7.75 3h8.5A1.75 1.75 0 0 1 18 4.75V21l-6-4-6 4z"/></svg></div></div>
+<div class="controls"><div class="control">N</div><div class="control">◎</div><div class="control">3D</div><div class="control">ⓘ</div></div>
+<div class="sheet"><div class="handle"></div><h2 id="near"></h2><div class="card"><div class="thumb">⌂</div><div class="cardmain"><span class="badge">800 m</span><b>Kedai Kopi Kita</b><div class="muted">Ampang · Kuala Lumpur</div><div class="muted" id="saved"></div></div></div><div class="card"><div class="thumb">⌂</div><div class="cardmain"><span class="badge">1.2 km</span><b>Warung Seri Pagi</b><div class="muted">Kuala Lumpur</div></div></div></div>
+<div class="nav" aria-label="Home navigation"><span>⌂</span><span class="active">⌖</span><span class="add">+</span><span>▤</span><span>●</span></div>
+<div class="rail" aria-label="Home navigation"><span>⌂</span><span class="active">⌖</span><span class="add">+</span><span>▤</span><span>●</span></div>
+</div><script>const q=new URLSearchParams(location.search);if(q.get('device')==='tablet')document.body.classList.add('tablet');const en=q.get('lang')==='en';document.getElementById('search').textContent=en?'Search the map':'Cari dalam peta';document.getElementById('near').textContent=en?'Near me':'Dekat saya';document.getElementById('saved').textContent=en?'Saved':'Disimpan';</script></body></html>

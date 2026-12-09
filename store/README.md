@@ -10,7 +10,7 @@ Everything Play Console > Grow users > Store presence > **Main store listing** a
 | Full description (max 4000) | below |
 | App icon (512 x 512) | `icon-512.png` (from `assets/brand/icon.png`: full square, Play rounds it) |
 | Feature graphic (1024 x 500) | `feature-ms.png` (Malay listing), `feature-en.png` (English) |
-| Phone screenshots (2-8, 9:16) | `screens/ms/1-6.png` (Malay listing), `screens/en/1-6.png` (English), made by `./screens.sh` (below) |
+| Phone / tablet screenshots | Existing six images are legacy; see the [new concept gallery](screens/preview.html) and [`screens/CAPTURE_PLAN.md`](screens/CAPTURE_PLAN.md) |
 
 No other app's name or logo (TikTok, Instagram...) in the icon, feature graphic or screenshots: Play's metadata
 policy. The description may say which links work, as plain words.
@@ -98,14 +98,12 @@ Privacy: https://bukuresipi.com/en/privacy
 
 ## Screenshots
 
-Banners (1080 x 1920): a caption on the brand green, then the screenshot in a phone frame with the status and
-navigation bars cropped off. Captions are in `screen.html`.
+The existing six phone banners are from the old app navigation. A new [concept gallery](screens/preview.html)
+contains eight phone and eight tablet banner concepts in each language, plus feature graphics. Most concept screens
+are rendered from Flutter widgets with sample data; the map is an HTML reconstruction. The photos are generated
+examples. They are for design review; use actual app captures for the final Play listing.
 
-1. Put the six phone screenshots in `screens/raw/` named `1-book`, `2-recipe`, `3-steps`, `4-map`, `5-place`,
-   `6-shopping` (`.jpeg`). Copy them off the phone by cable or Google Drive, **not WhatsApp** (it shrinks them to
-   485 px wide, which looks soft in the banner).
-2. `./store/screens.sh` -> `screens/ms/1.png ... 6.png` and `screens/en/1.png ... 6.png`.
-3. Upload in order: the first 2-3 show in search results.
-
-For the English listing, take the shots with the app in English (Account > Language > EN) and render again.
-Hide anything private first: other people's names or emails, message notifications.
+Use [`screens/CAPTURE_PLAN.md`](screens/CAPTURE_PLAN.md) for the capture matrix and regeneration instructions.
+Capture real app screens separately in Malay and English, copy originals directly from a device or emulator (not
+WhatsApp), and remove private names, email addresses and notifications. `./store/capture/render.sh` regenerates the
+concepts; the original `screens.sh` still produces only the legacy six banners.

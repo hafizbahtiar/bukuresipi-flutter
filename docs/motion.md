@@ -27,9 +27,11 @@ An anchored mask reveal does not move the card. It **changes how much of the car
 
 - **The anchor**: an invisible line 12 dp above the screen's bottom (above the home bar). The card's bottom edge is
   on that line from the first frame to the last. It never moves.
-- **The mask**: the rounded card shape. Only its top edge (with the handle) moves, up on open and down on close.
-- **The content** is pinned to the bottom of the mask, so as the mask grows, rows appear from the bottom up, like
-  unrolling a blind upward. The last row is visible first; the title arrives last.
+- **The mask**: the rounded card shape. Its top edge moves up and its sides spread out from the center as it opens;
+  both fold back in on close. The bottom edge stays on its anchor line.
+- **The width** grows with the reveal, up to the same dynamic limit as the open sheet: the available screen width,
+  capped at 640 dp. The content is pinned to the bottom center, so rows appear from the bottom up as the card grows.
+  The last row is visible first; the title arrives last.
 
 Other names you'll find for the same family: *clip reveal*, *wipe reveal*, *mask transition*, *grow from anchor*.
 iOS's Dynamic Island, context menus and the App Store's card expansion all grow from a fixed point or edge instead
@@ -38,23 +40,26 @@ of flying in from the screen's edge.
 ### Why it feels good
 
 1. **Nothing important moves.** Your eye was on the button you tapped near the bottom; the place it looks stays still.
-2. **Less motion = calmer.** Only one edge travels, not the whole card, so the animation reads as "opening",
-   not "arriving".
-3. **It's reversible in the same shape.** Close = the same edge folding back down to the line. Drag the handle down
-   and the edge follows your finger, so the gesture and the animation are the same thing.
+2. **Less motion = calmer.** The card unfolds from a fixed anchor instead of travelling in from the screen edge, so
+   the animation reads as "opening", not "arriving".
+3. **It's reversible in the same shape.** Close = the top and sides fold back to the anchor. Drag down and the card
+   follows your finger, so the gesture and the animation are the same thing.
 
 ### How it's built (Flutter)
 
-The whole trick is `Align(heightFactor:)`:
+The whole trick is `Align(widthFactor:, heightFactor:)`:
 
 ```dart
 Align(
   alignment: Alignment.bottomCenter, // content pinned to the bottom
-  heightFactor: open * drag,         // 0..1: how much of its height the box takes
+  widthFactor: open * drag,          // 0..1: grows from the anchor to the existing width limit
+  heightFactor: open * drag,         // 0..1: grows upward from the anchor line
   child: content,
 )
 ```
 
+- `Align` with `widthFactor: 0.4` makes itself 40% as wide as its child. `bottomCenter` spreads that width from the
+  center while keeping the bottom edge on its anchor.
 - `Align` with `heightFactor: 0.4` makes itself 40% as tall as its child. `bottomCenter` keeps the child's bottom on
   the box's bottom, so the child's top overflows out of the box.
 - The parent `Material` (`clipBehavior: Clip.antiAlias`, radius 28) is the **mask**: it clips what overflows, and its
@@ -65,7 +70,8 @@ Align(
 - `drag` = a second controller for the finger: `drag.value -= dy / height`. Release past 30% or with a fling
   (> 700 px/s) → close; otherwise it springs back to 1.
 
-The two are multiplied, so a drag and the route's own animation never fight each other.
+The same progress drives both dimensions, so the card widens as it opens, narrows as it closes, and follows the drag
+without the route's animation fighting it.
 
 ### Things to study next
 

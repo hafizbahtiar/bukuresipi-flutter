@@ -1,0 +1,44 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><title>Bukuresipi screenshot concept</title>
+<style>
+@font-face{font-family:Familjen;src:url('../screens/assets/fonts/FamiljenGrotesk.ttf')}
+@font-face{font-family:Caveat;src:url('../screens/assets/fonts/Caveat.ttf')}
+*{box-sizing:border-box}html,body{margin:0;overflow:hidden}body{font-family:Familjen,system-ui,sans-serif;color:#183b24;background:#eef4ea}
+.canvas{position:relative;width:1080px;height:1920px;overflow:hidden;background:radial-gradient(circle at 10% 10%,#fffdf4 0,transparent 35%),linear-gradient(145deg,#eef5e9 0%,#e1eddd 100%)}
+.canvas:before{content:"";position:absolute;width:1030px;height:1030px;left:-500px;top:570px;border:2px solid #c8dbc5;border-radius:50%;box-shadow:0 0 0 48px #e6f0e180,0 0 0 96px #cddfc760}
+.canvas:after{content:"";position:absolute;width:350px;height:350px;right:-170px;top:120px;border-radius:50%;background:#f7d66a;opacity:.38}
+.brand{position:absolute;z-index:2;left:76px;top:58px;display:flex;align-items:center;gap:17px;font-weight:800;font-size:26px;letter-spacing:.02em}.brand img{width:49px;height:49px;object-fit:contain}.brand small{font-size:18px;font-weight:600;letter-spacing:.14em;text-transform:uppercase;color:#52755a;margin-left:8px}
+.index{position:absolute;right:78px;top:68px;z-index:2;font-size:23px;letter-spacing:.15em;color:#6a896d;font-weight:700}
+.title{position:absolute;z-index:2;top:145px;left:78px;right:78px;margin:0;font-size:76px;line-height:1.04;letter-spacing:-.045em;font-weight:750;white-space:pre-line}
+.subtitle{position:absolute;z-index:2;top:324px;left:81px;right:80px;font-size:30px;color:#4e6c55;font-weight:550;line-height:1.2}
+.subtitle:before{content:"";display:inline-block;width:42px;height:5px;vertical-align:middle;background:#ebbf39;margin-right:15px;border-radius:5px}
+.device{position:absolute;z-index:2;top:420px;left:215px;width:650px;padding:14px;background:#193523;border-radius:62px;box-shadow:0 26px 55px #183b243b,0 6px 10px #183b2424}
+.screen{width:100%;aspect-ratio:1170/2532;overflow:hidden;border-radius:48px;background:white}.screen img{display:block;width:100%;height:100%;object-fit:cover}
+.sticker{position:absolute;z-index:3;top:455px;right:88px;transform:rotate(8deg);border:2px solid #d7b640;color:#755d12;background:#fff3c1;border-radius:50%;width:102px;height:102px;display:grid;place-items:center;text-align:center;font-size:19px;line-height:1.05;font-weight:750;box-shadow:0 5px 14px #997b2640}
+.footer{position:absolute;z-index:4;left:78px;bottom:35px;color:#5e7b61;font-size:18px;letter-spacing:.12em;text-transform:uppercase;font-weight:700}
+body.tablet .canvas{width:1920px;height:1080px;background:linear-gradient(135deg,#edf5e9,#dcebdc)}
+body.tablet .canvas:before{width:950px;height:950px;left:-480px;top:250px}
+body.tablet .brand{left:70px;top:58px;font-size:25px}body.tablet .index{right:70px;top:65px}
+body.tablet .title{top:195px;left:75px;right:auto;width:530px;font-size:77px;line-height:1.06}
+body.tablet .subtitle{left:78px;top:435px;width:495px;font-size:29px;line-height:1.3}
+body.tablet .device{top:205px;left:620px;width:1224px;padding:13px;border-radius:32px;box-shadow:0 25px 55px #183b243b}
+body.tablet .screen{aspect-ratio:1920/1200;border-radius:21px}body.tablet .sticker{top:700px;right:auto;left:90px;transform:rotate(-8deg);width:120px;height:120px;font-size:21px}
+body.tablet .footer{bottom:45px;left:78px}
+</style></head><body><main class="canvas">
+<div class="brand"><img src="../../assets/brand/icon.png" style="border-radius:11px" alt=""><span>Bukuresipi</span><small id="tagline"></small></div><div class="index" id="index"></div>
+<h1 class="title" id="title"></h1><div class="subtitle" id="subtitle"></div><div class="device"><div class="screen"><img id="screen" alt=""></div></div><div class="sticker" id="sticker"></div><div class="footer" id="footer"></div>
+</main><script>
+const q=new URLSearchParams(location.search),lang=q.get('lang')==='en'?'en':'ms',device=q.get('device')==='tablet'?'tablet':'phone',n=Math.max(1,Math.min(8,Number(q.get('n'))||1));
+if(device==='tablet')document.body.classList.add('tablet');
+const data=[
+ {file:'01-home',ms:['Idea makan,\nsemua di sini','Cari resipi dan tempat yang menarik'],en:['Find your next\nfavourite','Recipes and places worth exploring']},
+ {file:'02-saved',ms:['Simpan hari ini,\nsenang cari semula','Resipi dan tempat dalam Simpanan'],en:['Save it now,\nfind it later','Recipes and places in Saved']},
+ {file:'08-map',ms:['Tempat menarik,\ndalam peta','Cari tempat dan buka Simpanan bila perlu'],en:['Good places,\non your map','Explore places and open Saved anytime']},
+ {file:'03-recipe',ms:['Resipi tersusun,\nsenang dimasak','Semak bahan dan langkah sendiri'],en:['Your recipes,\nready to cook','Review ingredients and steps']},
+ {file:'04-pantry',ms:['Buka dapur,\ncari idea','Cari resipi ikut bahan yang ada'],en:['What can I\ncook today?','Find recipes from your ingredients']},
+ {file:'05-shopping',ms:['Bahan resipi,\nterus ke senarai','Rancang belanja dengan lebih mudah'],en:['From recipe to\nshopping list','Keep track of what you need']},
+ {file:'06-place',ms:['Tempat menarik,\nsimpan dulu','Tambah nota dan lihat cawangan'],en:['Places to try,\nkept together','Add notes and explore branches']},
+ {file:'09-visit',ms:['Makan di luar?\nSimpan rekod','Lihat semula resit dan perbelanjaan'],en:['Keep track of\nmeals out','Review receipts and spending']}
+][n-1];
+document.documentElement.lang=lang;document.getElementById('tagline').textContent=lang==='ms'?'buku makanan anda':'your food notebook';document.getElementById('title').textContent=data[lang][0];document.getElementById('subtitle').textContent=data[lang][1];document.getElementById('screen').src=`../screens/raw-generated/${device}/${lang}/${data.file}.png`;document.getElementById('index').textContent=String(n).padStart(2,'0')+' / 08';document.getElementById('sticker').innerHTML=lang==='ms'?'IDEA<br>CONTOH':'SAMPLE<br>IDEA';document.getElementById('footer').textContent=lang==='ms'?'Rekaan konsep · data contoh':'Concept artwork · sample data';
+</script></body></html>

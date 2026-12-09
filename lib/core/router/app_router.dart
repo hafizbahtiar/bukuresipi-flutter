@@ -8,8 +8,8 @@ import '../../features/owner/presentation/pages/owner_ingredient_list_page.dart'
 import '../../features/owner/presentation/pages/owner_ingredient_page.dart';
 import '../../features/owner/presentation/pages/owner_messages_page.dart';
 import '../../features/places/presentation/pages/pin_picker_page.dart';
+import '../../features/places/presentation/pages/places_list_page.dart';
 import '../widgets/wide_page.dart';
-import '../../features/places/presentation/pages/places_map_page.dart';
 import '../../features/places/presentation/pages/place_detail_page.dart';
 import '../../features/places/presentation/pages/reviews_page.dart';
 import '../../features/auth/presentation/auth_controller.dart';
@@ -134,18 +134,26 @@ GoRouter buildRouter(
         path: '/',
         builder: (_, state) => HomePage(open: state.extra),
       ),
-      // Opened from Home's map button (no longer a tab).
+      // A deep link to the Map tab, optionally focused on a place or market.
       _page(
         path: '/map',
+        wide: false,
         // ?lat=&lng= (a place's pin): the map opens there; &market= (a branch) also opens that market's sheet.
         builder: (_, state) {
           final lat = double.tryParse(state.uri.queryParameters['lat'] ?? '');
           final lng = double.tryParse(state.uri.queryParameters['lng'] ?? '');
-          return PlacesMapPage(
-            focus: lat == null || lng == null ? null : LatLng(lat, lng),
-            focusMarket: state.uri.queryParameters['market'],
+          return HomePage(
+            open: HomeOpen(
+              1,
+              mapFocus: lat == null || lng == null ? null : LatLng(lat, lng),
+              mapMarket: state.uri.queryParameters['market'],
+            ),
           );
         },
+      ),
+      _page(
+        path: '/saved',
+        builder: (_, _) => const PlacesListPage(savedOnly: true),
       ),
       // The shopping list: its own page, opened from Home's shopping-list button.
       _page(path: '/shopping', builder: (_, _) => const ShoppingPage()),

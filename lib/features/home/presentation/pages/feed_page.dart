@@ -16,6 +16,7 @@ import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/cover_app_bar.dart';
 import '../../../../core/widgets/base.dart';
 import '../../../../core/widgets/notebook.dart';
+import '../../../../core/widgets/saved_button.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../places/domain/market.dart';
 import '../../../places/domain/nearby_branch.dart';
@@ -54,10 +55,13 @@ Future<({double lat, double lng})?> _phone() async {
 /// "Near me" tag and its distance. One search box with suggestions; filters for kind, "says halal" and cuisine.
 /// Restaurants are filtered on the phone (the nearby list is at most 100), recipes on the server.
 class FeedPage extends StatefulWidget {
-  const FeedPage({super.key, this.locate = _phone, this.toTop});
+  const FeedPage({super.key, this.locate = _phone, this.toTop, this.openMap});
 
   /// Changes when Home's tab is tapped again: back to the top.
   final ValueListenable<int>? toTop;
+
+  /// The Home shell's Map tab. Standalone previews can still use the /map route.
+  final VoidCallback? openMap;
 
   final Locate locate;
 
@@ -431,7 +435,7 @@ class _FeedPageState extends State<FeedPage> {
       secondary: (
         Icons.map_outlined,
         l.feedEmptyMap,
-        () => context.push('/map'),
+        widget.openMap ?? () => context.push('/map'),
       ),
     );
   }
@@ -660,12 +664,7 @@ class _FeedPageState extends State<FeedPage> {
             icon: const Icon(Icons.shopping_basket_outlined),
             onPressed: () => context.push('/shopping'),
           ),
-          IconButton(
-            key: const ValueKey('feed-map'),
-            tooltip: l.navMap,
-            icon: const Icon(Icons.map_outlined),
-            onPressed: () => context.push('/map'),
-          ),
+          const SavedButton(key: ValueKey('feed-saved')),
         ],
       ),
       body: RefreshIndicator(

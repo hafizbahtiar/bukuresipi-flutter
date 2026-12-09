@@ -13,6 +13,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/notebook.dart';
 import '../../../auth/presentation/auth_controller.dart';
+import '../../../../core/widgets/saved_button.dart';
 import '../../domain/market.dart';
 import '../../domain/nearby_branch.dart';
 import '../../domain/nearby_math.dart';
@@ -64,6 +65,7 @@ class PlacesMapPage extends StatefulWidget {
     this.active = true,
     this.focus,
     this.focusMarket,
+    this.onLeave,
   });
 
   /// Open centred on this point (a place's pin, from its page) instead of the user's location or all pins.
@@ -74,6 +76,9 @@ class PlacesMapPage extends StatefulWidget {
 
   /// The Map tab is visible. Location tracking runs only while this and the app are active.
   final bool active;
+
+  /// Return to Home or the route beneath the Map tab.
+  final VoidCallback? onLeave;
 
   @override
   State<PlacesMapPage> createState() => _PlacesMapPageState();
@@ -116,6 +121,7 @@ class _PlacesMapPageState extends State<PlacesMapPage>
   double _tilt = 0;
   bool _locating = false;
   bool _askingLocation = false;
+  bool _askedLocation = false;
   bool _nearbyLoading = false;
   bool _nearbyAgain = false;
   bool _resumed = true;
@@ -131,7 +137,7 @@ class _PlacesMapPageState extends State<PlacesMapPage>
     _places.addListener(_draw);
     _places.changes.addListener(_loadNearby);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _askLocationOnce();
+      if (widget.active) _activateMap();
     });
   }
 
@@ -153,7 +159,14 @@ class _PlacesMapPageState extends State<PlacesMapPage>
   void didUpdateWidget(PlacesMapPage old) {
     super.didUpdateWidget(old);
     if (!old.active && widget.active && _resumed) {
-      unawaited(_refreshLocation());
+      _activateMap();
+    }
+    if (old.focusMarket != widget.focusMarket || old.focus != widget.focus) {
+      _focusMarket = widget.focusMarket;
+    }
+    if (widget.focus case final focus?
+        when focus != old.focus && _map != null && _styled) {
+      unawaited(_focus(focus));
     }
     _syncLocationUpdates();
   }
@@ -164,7 +177,21 @@ class _PlacesMapPageState extends State<PlacesMapPage>
     if (resumed == _resumed) return;
     _resumed = resumed;
     _syncLocationUpdates();
-    if (resumed && widget.active) unawaited(_refreshLocation());
+    if (resumed && widget.active) _activateMap();
+  }
+
+  void _activateMap() {
+    if (!_askedLocation) {
+      _askedLocation = true;
+      unawaited(_askLocationOnce());
+    } else {
+      unawaited(_refreshLocation());
+    }
+  }
+
+  Future<void> _focus(LatLng at) async {
+    await quietMap(_map?.animateCamera(CameraUpdate.newLatLngZoom(at, 16)));
+    _cameraIdle();
   }
 
   void _created(MapLibreMapController c) {
@@ -944,6 +971,22 @@ class _PlacesMapPageState extends State<PlacesMapPage>
   void _closed(Object? result) =>
       result is Place ? _show((result, result.savedBranch)) : _show(null);
 
+  void _backFromMap() {
+    if (_selected != null) {
+      _show(null);
+      return;
+    }
+    if (widget.onLeave case final leave?) {
+      leave();
+      return;
+    }
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go('/');
+    }
+  }
+
   /// Others' places near the map's centre, for the search bar.
   Future<List<PlaceHit>> _searchNear(String q, {required bool submit}) {
     final centre =
@@ -1295,6 +1338,17 @@ class _PlacesMapPageState extends State<PlacesMapPage>
                       recent: _places.recentSearches,
                       onPicked: _picked,
                       reserveBottom: peek,
+                      action: Material(
+                        color: nb.paper,
+                        elevation: 3,
+                        shadowColor: nb.ink.withValues(alpha: 0.3),
+                        shape: CircleBorder(side: BorderSide(color: nb.line)),
+                        child: const SizedBox.square(
+                          dimension: MapSearchBar.height,
+                          child: SavedButton(key: ValueKey('map-saved')),
+                        ),
+                      ),
+                      onBack: _backFromMap,
                     ),
                   ),
                 ),

@@ -35,10 +35,14 @@ class SharePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final intake = context.watch<ShareIntake>();
-    // Home, not the tab left open before the share; Done goes to the Book, where the place or recipe lands.
-    void close({bool book = false}) {
+    // A completed share can be opened in Simpanan; otherwise return to Home.
+    void close({bool saved = false}) {
       intake.dismiss();
-      context.go('/', extra: book ? HomePage.bookTab : HomePage.homeTab);
+      if (saved) {
+        context.go('/saved');
+      } else {
+        context.go('/', extra: HomePage.homeTab);
+      }
     }
 
     Future<void> leaveApp() async {
@@ -120,8 +124,12 @@ class SharePage extends StatelessWidget {
                   ),
                 ),
                 FilledButton(
-                  onPressed: () => close(book: true),
-                  child: Text(l.doneButton),
+                  onPressed: () => close(
+                    saved: state is ShareAccepted || state is ShareFailed,
+                  ),
+                  child: Text(
+                    state is ShareAccepted ? l.savedOpen : l.doneButton,
+                  ),
                 ),
               ],
             ),

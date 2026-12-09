@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:maplibre_gl/maplibre_gl.dart' show LatLng;
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_theme.dart';
@@ -13,7 +15,7 @@ import '../../../auth/presentation/auth_controller.dart';
 import '../../../auth/presentation/pages/account_page.dart';
 import '../../../auth/presentation/widgets/avatar.dart';
 import '../../../family/presentation/family_controller.dart';
-import '../../../places/presentation/pages/places_list_page.dart';
+import '../../../places/presentation/pages/places_map_page.dart';
 import '../../../places/presentation/places_controller.dart';
 import '../../../recipes/presentation/recipes_controller.dart';
 import '../../../shopping/presentation/shopping_controller.dart';
@@ -23,9 +25,8 @@ import 'feed_page.dart';
 import '../receipts_tab.dart';
 import '../widgets/floating_nav.dart';
 
-/// Signed-in home: Home (feed, with the map and shopping-list buttons), Book, Receipts and Account tabs, and "+" in
-/// the middle (add anything: [showAddSheet]; it is a button, not a tab). Rebuilt after every share (the share page goes
-/// back to '/'), so it reloads the places.
+/// Signed-in home: Home, Map, Receipts and Account tabs, and "+" in the middle (add anything: [showAddSheet]; it is a
+/// button, not a tab). Rebuilt after every share (the share page goes back to '/'), so it reloads the places.
 class HomePage extends StatefulWidget {
   const HomePage({super.key, this.open});
 
@@ -33,8 +34,8 @@ class HomePage extends StatefulWidget {
   /// still switches (the page keeps its state across navigations).
   static Object get homeTab => HomeOpen(0);
 
-  /// The same for the Book tab (Done after a share: the place or recipe lands there).
-  static Object get bookTab => HomeOpen(1);
+  /// The Map tab.
+  static Object get mapTab => HomeOpen(1);
 
   /// The Receipts tab on its Calories side, reloaded (a meal saved from "+").
   static Object get caloriesTab => HomeOpen(2, calories: true);
@@ -48,6 +49,7 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   late int _tab = _tabOf(widget.open);
+  late bool _mapReady = _tab == 1;
 
   /// A tab's list is moving: the nav sits smaller ([FloatingNav.compact]); full size again [_rest] after it stops.
   bool _compact = false;
@@ -96,6 +98,7 @@ class _HomePageState extends State<HomePage> {
     _run = 0;
     setState(() {
       _tab = tab;
+      if (tab == 1) _mapReady = true;
       _compact = false; // another tab: show the bar in full
     });
   }
@@ -151,6 +154,7 @@ class _HomePageState extends State<HomePage> {
     super.didUpdateWidget(old);
     if (widget.open != null && !identical(widget.open, old.open)) {
       _tab = _tabOf(widget.open);
+      if (_tab == 1) _mapReady = true;
     }
   }
 
@@ -165,6 +169,7 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final open = widget.open is HomeOpen ? widget.open! as HomeOpen : null;
     final user = context.select<AuthController, User?>((a) => a.user);
     // Material's adaptive layout: a bottom bar on a phone held upright, a rail on the left edge when wide.
     final rail = isWide(context);
@@ -178,7 +183,7 @@ class _HomePageState extends State<HomePage> {
       items: [
         // Outlined when idle, filled and rounded when active: one family, so the switch reads as a fill.
         NavItem(Icons.home_outlined, Icons.home_rounded, l.navHome),
-        NavItem(Icons.menu_book_outlined, Icons.menu_book_rounded, l.navBook),
+        NavItem(Icons.map_outlined, Icons.map_rounded, l.navMap),
         NavItem(Icons.receipt_long_outlined, Icons.receipt_long, l.navReceipts),
         NavItem(
           Icons.account_circle_outlined,
@@ -207,9 +212,23 @@ class _HomePageState extends State<HomePage> {
       child: IndexedStack(
         index: _tab,
         children: [
-          // The feed's grid uses the whole screen; the lists are a readable column on a tablet.
-          FeedPage(toTop: _feedTop),
-          const WidePage(child: PlacesListPage()),
+          // The feed's grid and map use the available space; the map is created only when first opened.
+          FeedPage(toTop: _feedTop, openMap: () => _select(1)),
+          if (_mapReady)
+            PlacesMapPage(
+              active: _tab == 1,
+              focus: open?.mapFocus,
+              focusMarket: open?.mapMarket,
+              onLeave: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  _select(0);
+                }
+              },
+            )
+          else
+            const SizedBox.shrink(),
           WidePage(child: ReceiptsTab(open: widget.open)),
           const WidePage(child: AccountPage()),
         ],
@@ -251,10 +270,16 @@ class _HomePageState extends State<HomePage> {
 
 /// A route `extra` naming the tab to show; compared by identity, so each one switches once.
 class HomeOpen {
-  HomeOpen(this.tab, {this.calories = false});
+  HomeOpen(this.tab, {this.calories = false, this.mapFocus, this.mapMarket});
 
   final int tab;
 
   /// The Receipts tab shows its Calories side, reloaded.
   final bool calories;
+
+  /// An optional coordinate to focus when this opens the Map tab.
+  final LatLng? mapFocus;
+
+  /// An optional market branch to open after focusing the map.
+  final String? mapMarket;
 }

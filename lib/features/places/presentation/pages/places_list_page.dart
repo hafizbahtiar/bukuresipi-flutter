@@ -30,16 +30,24 @@ import '../widgets/visibility_choice.dart';
 
 enum PlacesFilter { all, mine, family }
 
+enum SavedKind { all, recipes, places }
+
 /// Been there (a confirmed receipt) / Want to try (none yet). Places only: recipes are hidden while it is set.
 enum VisitFilter { all, been, toTry }
 
-/// The Book tab: a notebook page, one saved place per line, newest first. In a family it also holds the members'
-/// places (All · Mine · Family); the search box filters places and recipes by name on the phone (the book is small).
+/// A notebook of saved places and recipes, newest first. In a family it can also show members' places and recipes.
 class PlacesListPage extends StatefulWidget {
-  const PlacesListPage({super.key, this.locate = lastKnownPosition});
+  const PlacesListPage({
+    super.key,
+    this.locate = lastKnownPosition,
+    this.savedOnly = false,
+  });
 
   /// Where the phone last was, for the nearby rows under All. Never asks for permission.
   final Future<({double lat, double lng})?> Function() locate;
+
+  /// Simpanan omits nearby suggestions and its redundant map shortcut.
+  final bool savedOnly;
 
   @override
   State<PlacesListPage> createState() => _PlacesListPageState();
@@ -49,6 +57,7 @@ class _PlacesListPageState extends State<PlacesListPage> {
   final _search = TextEditingController();
   PlacesFilter _filter = PlacesFilter.all;
   VisitFilter _visit = VisitFilter.all;
+  SavedKind _kind = SavedKind.all;
 
   /// Other people's places near the phone's last position (All only); empty with no position.
   List<NearbyBranch> _nearby = const [];
@@ -57,7 +66,7 @@ class _PlacesListPageState extends State<PlacesListPage> {
   @override
   void initState() {
     super.initState();
-    unawaited(_loadNearby());
+    if (!widget.savedOnly) unawaited(_loadNearby());
   }
 
   // Loaded once per page open (and after a save or edit), not on every return to the tab.
@@ -115,10 +124,14 @@ class _PlacesListPageState extends State<PlacesListPage> {
     final anyVisited = beenCount > 0;
     final visit = anyVisited ? _visit : VisitFilter.all;
     final searching =
-        q.isNotEmpty || filter != PlacesFilter.all || visit != VisitFilter.all;
+        q.isNotEmpty ||
+        filter != PlacesFilter.all ||
+        visit != VisitFilter.all ||
+        _kind != SavedKind.all;
     final list = [
       for (final p in places.places)
-        if ((hit(p.restaurant.name) ||
+        if (_kind != SavedKind.recipes &&
+            (hit(p.restaurant.name) ||
                 hit(p.savedBranch?.where) ||
                 hit(p.note)) &&
             switch (filter) {
@@ -135,13 +148,21 @@ class _PlacesListPageState extends State<PlacesListPage> {
     ];
     final bookRecipes = [
       for (final r
-          in filter == PlacesFilter.family
+          in _kind == SavedKind.places
+              ? const <Recipe>[]
+              : filter == PlacesFilter.family
               ? recipes.familyRecipes
               : recipes.recipes)
-        if (visit == VisitFilter.all && hit(r.name)) r,
+        if ((_kind == SavedKind.recipes || visit == VisitFilter.all) &&
+            hit(r.name))
+          r,
     ];
     // Under All, after the book: places nobody in it saved (the book's own row wins), nearest first.
-    final nearby = filter != PlacesFilter.all || visit != VisitFilter.all
+    final nearby =
+        widget.savedOnly ||
+            _kind == SavedKind.recipes ||
+            filter != PlacesFilter.all ||
+            visit != VisitFilter.all
         ? const <NearbyBranch>[]
         : [
             for (final n in othersNearby(_nearby, places.places))
@@ -167,28 +188,60 @@ class _PlacesListPageState extends State<PlacesListPage> {
           ),
         ),
       ),
-      // One row of filters, as Home's: whose (in a family), then Been there / Want to try (tap again = off).
       SingleChildScrollView(
-        key: const ValueKey('book-filters'),
+        key: const ValueKey('saved-kind-filters'),
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.fromLTRB(notebookGutter + 4, 4, 12, 8),
         child: Row(
           spacing: 8,
           children: [
-            for (final (f, label) in [
-              (PlacesFilter.all, l.bookAll),
-              (PlacesFilter.mine, l.bookMine),
-              if (inFamily) (PlacesFilter.family, l.bookFamily),
+            for (final (kind, label) in [
+              (SavedKind.all, l.savedFilterAll),
+              (SavedKind.recipes, l.savedFilterRecipes),
+              (SavedKind.places, l.savedFilterPlaces),
             ])
               ChoiceChip(
-                key: ValueKey('book-filter-${f.name}'),
+                key: ValueKey('saved-filter-${kind.name}'),
                 label: Text(label),
-                selected: filter == f,
-                onSelected: (_) => setState(() => _filter = f),
+                selected: _kind == kind,
+                onSelected: (_) => setState(() {
+                  _kind = kind;
+                  if (kind == SavedKind.recipes) _visit = VisitFilter.all;
+                }),
               ),
-            if (anyVisited)
-              SizedBox(height: 24, child: VerticalDivider(color: nb.line)),
-            if (anyVisited)
+          ],
+        ),
+      ),
+      if (inFamily)
+        SingleChildScrollView(
+          key: const ValueKey('book-filters'),
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(notebookGutter + 4, 0, 12, 8),
+          child: Row(
+            spacing: 8,
+            children: [
+              for (final (f, label) in [
+                (PlacesFilter.all, l.bookAll),
+                (PlacesFilter.mine, l.bookMine),
+                (PlacesFilter.family, l.bookFamily),
+              ])
+                ChoiceChip(
+                  key: ValueKey('book-filter-${f.name}'),
+                  label: Text(label),
+                  selected: filter == f,
+                  onSelected: (_) => setState(() => _filter = f),
+                ),
+            ],
+          ),
+        ),
+      if (anyVisited && _kind != SavedKind.recipes)
+        SingleChildScrollView(
+          key: const ValueKey('saved-visit-filters'),
+          scrollDirection: Axis.horizontal,
+          padding: const EdgeInsets.fromLTRB(notebookGutter + 4, 0, 12, 8),
+          child: Row(
+            spacing: 8,
+            children: [
               for (final (v, label, n) in [
                 (VisitFilter.been, l.bookBeen, beenCount),
                 (
@@ -204,9 +257,9 @@ class _PlacesListPageState extends State<PlacesListPage> {
                   onSelected: (on) =>
                       setState(() => _visit = on ? v : VisitFilter.all),
                 ),
-          ],
+            ],
+          ),
         ),
-      ),
     ];
     final shared = context.watch<RecentShares>();
     // Shares the server is still reading, or could not read (last 24 h), above the saved places.
@@ -230,7 +283,9 @@ class _PlacesListPageState extends State<PlacesListPage> {
         bookRecipes.isEmpty &&
         nearby.isEmpty) {
       lines = [_Note(text: l.bookNoMatch)];
-    } else if (list.isEmpty && places.error != null) {
+    } else if (_kind != SavedKind.recipes &&
+        list.isEmpty &&
+        places.error != null) {
       lines = [
         _Note(text: l.placesLoadFailed),
         Align(
@@ -240,16 +295,20 @@ class _PlacesListPageState extends State<PlacesListPage> {
             child: TextButton(onPressed: places.load, child: Text(l.tryAgain)),
           ),
         ),
-        if (recipes.error != null) _RecipesError(onRetry: recipes.load),
+        if (_kind != SavedKind.places && recipes.error != null)
+          _RecipesError(onRetry: recipes.load),
         for (final r in bookRecipes) RecipeTile(recipe: r),
       ];
-    } else if (list.isEmpty && bookRecipes.isEmpty && recipes.error != null) {
+    } else if (_kind != SavedKind.places &&
+        list.isEmpty &&
+        bookRecipes.isEmpty &&
+        recipes.error != null) {
       lines = [_RecipesError(onRetry: recipes.load)];
     } else if (list.isEmpty &&
         bookRecipes.isEmpty &&
         nearby.isEmpty &&
         inbox.isEmpty) {
-      lines = [_Note(text: l.homeEmpty)];
+      lines = [_Note(text: widget.savedOnly ? l.savedEmpty : l.homeEmpty)];
     } else {
       // One list, newest first: a shop icon = a place, a book icon = a recipe.
       final items = <(DateTime, Widget)>[
@@ -273,7 +332,8 @@ class _PlacesListPageState extends State<PlacesListPage> {
           ),
       ]..sort((a, b) => b.$1.compareTo(a.$1));
       lines = [
-        if (recipes.error != null) _RecipesError(onRetry: recipes.load),
+        if (_kind != SavedKind.places && recipes.error != null)
+          _RecipesError(onRetry: recipes.load),
         for (final i in items) i.$2,
         for (final n in nearby)
           Padding(
@@ -290,14 +350,15 @@ class _PlacesListPageState extends State<PlacesListPage> {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 76,
-        title: NotebookTitle(l.homeTitle),
+        title: NotebookTitle(l.savedTitle),
         actions: [
-          IconButton(
-            key: const ValueKey('book-map'),
-            tooltip: l.navMap,
-            icon: const Icon(Icons.map_outlined),
-            onPressed: () => context.push('/map'),
-          ),
+          if (!widget.savedOnly)
+            IconButton(
+              key: const ValueKey('book-map'),
+              tooltip: l.navMap,
+              icon: const Icon(Icons.map_outlined),
+              onPressed: () => context.push('/map'),
+            ),
         ],
       ),
       body: NotebookPage(

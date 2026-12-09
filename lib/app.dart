@@ -11,7 +11,6 @@ import 'core/settings/locale_controller.dart';
 import 'core/settings/theme_controller.dart';
 import 'core/theme/app_theme.dart';
 import 'features/family/presentation/family_controller.dart';
-import 'features/home/presentation/pages/home_page.dart';
 import 'features/auth/presentation/auth_controller.dart';
 import 'features/places/presentation/places_controller.dart';
 import 'features/push/push_controller.dart';
@@ -125,7 +124,7 @@ class _BukuresipiAppState extends State<BukuresipiApp> {
     context.read<RecipesController>().load();
   }
 
-  /// A tapped "share ready" push: the recipe or place it saved, else the book (it shows failed shares).
+  /// A tapped "share ready" push: the recipe or place it saved, else Simpanan (it shows failed shares).
   Future<void> _openShare(String shareId) async {
     final places = context.read<PlacesController>();
     final shares = context.read<ShareRepository>();
@@ -144,8 +143,8 @@ class _BukuresipiAppState extends State<BukuresipiApp> {
     } catch (_) {
       // Signed out, offline or gone: the book is the right place anyway.
     }
-    // Couldn't read (or nothing found): the Book's row has Try again and Send a screenshot.
-    _router.go('/', extra: HomePage.bookTab);
+    // Couldn't read (or nothing found): Simpanan's inbox has Try again and Send a screenshot.
+    _router.go('/saved');
   }
 
   @override
