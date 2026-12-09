@@ -7,6 +7,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/utils/open_link.dart';
 import '../../../../core/widgets/base.dart';
+import '../../../../core/widgets/cover_app_bar.dart';
 import '../../../../core/widgets/load_view.dart';
 import '../../../../core/widgets/notebook.dart' show NotebookTitle;
 import '../../../../l10n/gen/app_localizations.dart';
@@ -22,6 +23,8 @@ import '../../../places/presentation/widgets/cover_picker_sheet.dart';
 import '../../../places/presentation/widgets/halal_status.dart';
 import '../../../places/presentation/widgets/market_days.dart';
 import '../../../places/presentation/widgets/merge_sheet.dart';
+import '../../../places/presentation/widgets/place_category.dart';
+import '../../../shares/presentation/widgets/share_image.dart';
 import '../../domain/owner.dart';
 import '../../domain/owner_repository.dart';
 import 'owner_reports_page.dart' show reportFieldLabel;
@@ -231,12 +234,41 @@ class _OwnerPlacePageState extends State<OwnerPlacePage> {
       SaveVisibility.family => l.visibilityFamily,
       SaveVisibility.private => l.visibilityOnlyMe,
     };
+    if (d == null) {
+      return Scaffold(
+        appBar: AppBar(toolbarHeight: 76, title: const NotebookTitle('')),
+        body: LoadView(
+          loading: _loading,
+          error: _error,
+          onReload: _load,
+          child: null,
+        ),
+      );
+    }
+    final text = Theme.of(context).textTheme;
+    final r = d.restaurant;
+    // The place's cover, as the user's place page shows it; none = a short banner (⋮ > Change cover adds one).
+    final photo = switch (r.cover) {
+      final c? => ShareFill(
+        key: ValueKey('owner-place-cover-$c'),
+        id: c,
+        placeId: d.placeId,
+        fallback: ColoredBox(color: nb.mist),
+        cacheWidth:
+            (MediaQuery.sizeOf(context).width *
+                    MediaQuery.devicePixelRatioOf(context))
+                .round()
+                .clamp(600, 1600),
+      ),
+      null => null,
+    };
     return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 76,
-        title: NotebookTitle(d?.name ?? ''),
-        actions: [
-          if (d != null) ...[
+      body: DetailTabs(
+        coverBar: CoverAppBar(
+          photo: photo ?? const _NoCover(),
+          height: photo == null ? 140 : null,
+          title: d.name,
+          actions: [
             IconButton(
               key: const ValueKey('owner-place-edit'),
               tooltip: l.editBranch,
@@ -274,138 +306,176 @@ class _OwnerPlacePageState extends State<OwnerPlacePage> {
               ],
             ),
           ],
-        ],
-      ),
-      body: LoadView(
-        loading: _loading && d == null,
-        error: _error,
-        onReload: _load,
-        child: d == null
-            ? null
-            : DetailTabs(
-                header: SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      spaceM,
-                      0,
-                      spaceM,
-                      spaceS,
-                    ),
-                    child: Wrap(
-                      spacing: spaceXs,
-                      runSpacing: spaceXs,
-                      children: [
-                        TagChip(TileTag(l.ownerPlaceSavers(d.savers.length))),
-                        if (d.closed)
-                          TagChip(
-                            TileTag(l.branchClosed, tone: TagTone.danger),
-                          ),
-                      ],
+        ),
+        header: SliverToBoxAdapter(
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(spaceM, spaceM, spaceM, spaceS),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  d.name,
+                  style: nb.hand.copyWith(fontSize: 34, height: 1.05),
+                ),
+                // "Mamak · Thai", then which outlet: as the user's place page.
+                Padding(
+                  padding: const EdgeInsets.only(top: spaceXs),
+                  child: Row(
+                    children: [
+                      Icon(
+                        placeCategoryIcon(r.category, r.subcategory),
+                        size: 18,
+                        color: nb.inkSoft,
+                      ),
+                      const SizedBox(width: spaceS),
+                      Expanded(
+                        child: Text(
+                          <String>{
+                            if (r.subcategory case final s?)
+                              placeSubcategoryLabel(l, s)
+                            else
+                              placeCategoryLabel(l, r.category),
+                            if (r.isFood) ?r.cuisine,
+                            ?d.label,
+                            ?d.city,
+                          }.join(' · '),
+                          style: text.bodyMedium?.copyWith(color: nb.inkSoft),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: spaceS),
+                Wrap(
+                  spacing: spaceXs,
+                  runSpacing: spaceXs,
+                  children: [
+                    TagChip(TileTag(l.ownerPlaceSavers(d.savers.length))),
+                    if (d.closed)
+                      TagChip(TileTag(l.branchClosed, tone: TagTone.danger)),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ),
+        sections: [
+          DetailSection(
+            id: 'owner-place-tab-details',
+            label: l.branchDetails,
+            rows: [
+              if (d.label != null)
+                fact(Icons.store_outlined, l.branchLabel, d.label!),
+              if (d.address != null)
+                fact(Icons.place_outlined, l.branchAddress, d.address!),
+              if (d.city != null)
+                fact(Icons.location_city, l.branchCity, d.city!),
+              if (d.state != null)
+                fact(Icons.map_outlined, l.branchState, d.state!),
+              if (d.branch.hasPin) ...[
+                fact(
+                  Icons.my_location,
+                  '${l.branchLatitude}, ${l.branchLongitude}'
+                      '${d.pinSource == null ? '' : ' · ${l.ownerPlacePinSource(d.pinSource!)}'}',
+                  '${d.lat!.toStringAsFixed(6)}, ${d.lng!.toStringAsFixed(6)}',
+                ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: spaceM),
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: TextButton.icon(
+                      key: const ValueKey('owner-place-maps'),
+                      icon: const Icon(Icons.directions_outlined),
+                      onPressed: () => openLink(
+                        context,
+                        d.branch.mapsUrl!,
+                        failed: l.openFailed,
+                      ),
+                      label: Text(l.directions),
                     ),
                   ),
                 ),
-                sections: [
-                  DetailSection(
-                    id: 'owner-place-tab-details',
-                    label: l.branchDetails,
-                    rows: [
-                      if (d.label != null)
-                        fact(Icons.store_outlined, l.branchLabel, d.label!),
-                      if (d.address != null)
-                        fact(Icons.place_outlined, l.branchAddress, d.address!),
-                      if (d.city != null)
-                        fact(Icons.location_city, l.branchCity, d.city!),
-                      if (d.state != null)
-                        fact(Icons.map_outlined, l.branchState, d.state!),
-                      if (d.branch.hasPin) ...[
-                        fact(
-                          Icons.my_location,
-                          '${l.branchLatitude}, ${l.branchLongitude}'
-                              '${d.pinSource == null ? '' : ' · ${l.ownerPlacePinSource(d.pinSource!)}'}',
-                          '${d.lat!.toStringAsFixed(6)}, ${d.lng!.toStringAsFixed(6)}',
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: spaceM,
-                          ),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: TextButton.icon(
-                              key: const ValueKey('owner-place-maps'),
-                              icon: const Icon(Icons.directions_outlined),
-                              onPressed: () => openLink(
-                                context,
-                                d.branch.mapsUrl!,
-                                failed: l.openFailed,
-                              ),
-                              label: Text(l.directions),
-                            ),
-                          ),
-                        ),
-                      ] else
-                        fact(Icons.location_off_outlined, l.noPin, '-'),
-                      if (d.halalCert case final cert?)
-                        HalalCertRow(
-                          title: d.label ?? cert.premise,
-                          cert: cert,
-                        ),
-                      fact(
-                        Icons.image_outlined,
-                        l.coverTitle,
-                        d.cover == null ? l.coverNone : l.ownerPlaceCoverSet,
-                      ),
-                      if (d.marketDays.isNotEmpty)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: spaceM,
-                          ),
-                          child: MarketDaysList(schedule: d.marketDays),
-                        ),
-                      if (d.closed) fact(Icons.block, l.branchClosed, '-'),
-                    ],
-                  ),
-                  DetailSection(
-                    id: 'owner-place-tab-saved',
-                    label: l.ownerPlaceTabSaved,
-                    rows: [
-                      if (d.savers.isEmpty) note(l.ownerPlaceNoSavers),
-                      for (final s in d.savers)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: spaceXs),
-                          child: BaseTile(
-                            title: s.name,
-                            subtitle: s.note,
-                            leading: Avatar(
-                              userId: s.userId,
-                              avatar: s.avatar,
-                              name: s.name,
-                            ),
-                            tags: [
-                              TileTag(level(s.visibility)),
-                              if (s.anonymous) TileTag(l.savedByAnon),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                  DetailSection(
-                    id: 'owner-place-tab-reports',
-                    label: l.ownerReports,
-                    rows: [
-                      if (d.reports.isEmpty) note(l.ownerPlaceNoReports),
-                      for (final r in d.reports)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: spaceXs),
-                          child: BaseTile(
-                            title: reportFieldLabel(l, r.field),
-                            subtitle: r.summary,
-                            trailing: Text('${r.count}'),
-                          ),
-                        ),
-                    ],
-                  ),
-                ],
+              ] else
+                fact(Icons.location_off_outlined, l.noPin, '-'),
+              if (d.halalCert case final cert?)
+                HalalCertRow(title: d.label ?? cert.premise, cert: cert),
+              fact(
+                Icons.image_outlined,
+                l.coverTitle,
+                d.cover == null ? l.coverNone : l.ownerPlaceCoverSet,
               ),
+              if (d.marketDays.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: spaceM),
+                  child: MarketDaysList(schedule: d.marketDays),
+                ),
+              if (d.closed) fact(Icons.block, l.branchClosed, '-'),
+            ],
+          ),
+          DetailSection(
+            id: 'owner-place-tab-saved',
+            label: l.ownerPlaceTabSaved,
+            rows: [
+              if (d.savers.isEmpty) note(l.ownerPlaceNoSavers),
+              for (final s in d.savers)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: spaceXs),
+                  child: BaseTile(
+                    title: s.name,
+                    subtitle: s.note,
+                    leading: Avatar(
+                      userId: s.userId,
+                      avatar: s.avatar,
+                      name: s.name,
+                    ),
+                    tags: [
+                      TileTag(level(s.visibility)),
+                      if (s.anonymous) TileTag(l.savedByAnon),
+                    ],
+                  ),
+                ),
+            ],
+          ),
+          DetailSection(
+            id: 'owner-place-tab-reports',
+            label: l.ownerReports,
+            rows: [
+              if (d.reports.isEmpty) note(l.ownerPlaceNoReports),
+              for (final r in d.reports)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: spaceXs),
+                  child: BaseTile(
+                    title: reportFieldLabel(l, r.field),
+                    subtitle: r.summary,
+                    trailing: Text('${r.count}'),
+                  ),
+                ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// No cover yet: a short paper banner with a shop sign, as the user's place page.
+class _NoCover extends StatelessWidget {
+  const _NoCover();
+
+  @override
+  Widget build(BuildContext context) {
+    final nb = Notebook.of(context);
+    return ColoredBox(
+      color: nb.mist,
+      child: SafeArea(
+        bottom: false,
+        child: Center(
+          child: Icon(
+            Icons.storefront_outlined,
+            size: 48,
+            color: nb.pandan.withValues(alpha: 0.5),
+          ),
+        ),
       ),
     );
   }
@@ -511,7 +581,8 @@ class _PartnerSheetState extends State<_PartnerSheet> {
             ),
             (final h?, _) => ListView(
               shrinkWrap: true,
-              padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, spaceM),
+              // Bottom only: each BaseTile keeps its own spaceM from the sheet's edges, in line with the search field.
+              padding: const EdgeInsets.only(bottom: spaceM),
               children: [
                 for (final p in h)
                   Padding(

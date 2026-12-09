@@ -322,6 +322,8 @@ void main() {
       expect(find.widgetWithText(TagChip, 'Closed'), findsOneWidget);
       expect(find.text('2 reports'), findsOneWidget);
       expect(find.text('3 saves'), findsOneWidget);
+      // Every row has a photo square; one with a cover draws it, one without a shop sign.
+      expect(find.byType(PlaceThumb), findsNWidgets(2));
     });
 
     testWidgets('empty and error states', (t) async {

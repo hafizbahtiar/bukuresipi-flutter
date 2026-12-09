@@ -183,6 +183,7 @@ void main() {
                 'openReports': 1,
                 'hidden': 'hand_pin',
                 'closed': true,
+                'cover': 'cv-1',
               },
             ],
             'next': 'n1',
@@ -205,6 +206,7 @@ void main() {
       expect([p.saves, p.openReports, p.closed], [3, 1, true]);
       expect(p.hidden, OwnerPlaceHidden.handPin);
       expect(p.lat, isNull);
+      expect(p.cover, 'cv-1');
     });
 
     test('place reads the detail', () async {

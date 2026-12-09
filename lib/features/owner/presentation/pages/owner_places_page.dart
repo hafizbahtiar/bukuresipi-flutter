@@ -7,9 +7,11 @@ import 'package:provider/provider.dart';
 import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/base.dart';
 import '../../../../core/widgets/load_view.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/notebook.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../auth/presentation/auth_text.dart';
+import '../../../shares/presentation/widgets/share_image.dart';
 import '../../domain/owner.dart';
 import '../../domain/owner_repository.dart';
 
@@ -214,7 +216,8 @@ class _OwnerPlaceListPageState extends State<OwnerPlaceListPage> {
               )
             : ListView.builder(
                 controller: _scroll,
-                padding: const EdgeInsets.all(spaceM),
+                // Vertical only: each BaseTile keeps its own spaceM from the edges, in line with the search field.
+                padding: const EdgeInsets.symmetric(vertical: spaceS),
                 itemCount: places.length + (_loadingMore ? 1 : 0),
                 itemBuilder: (_, i) => i == places.length
                     ? const Padding(
@@ -239,29 +242,62 @@ class _PlaceTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final p = place;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: spaceS),
-      child: BaseTile(
-        title: [p.name, if (p.label?.isNotEmpty ?? false) p.label].join(' · '),
-        subtitle: [?p.city, ?p.state].join(', '),
-        muted: p.closed,
-        tags: [
-          if (p.hidden case final h?)
-            TileTag(
-              h == OwnerPlaceHidden.handPin
-                  ? l.ownerPlaceHiddenHandPin
-                  : l.ownerPlaceHiddenTextOnly,
-              tone: TagTone.warn,
-            ),
-          if (p.closed) TileTag(l.ownerPlaceClosed),
-          if (p.openReports > 0)
-            TileTag(
-              l.ownerReviewReportCount(p.openReports),
-              tone: TagTone.danger,
-            ),
-          if (p.saves > 0) TileTag(l.ownerPlaceSaves(p.saves)),
-        ],
-        onTap: () => context.push('/owner/places/${p.branchId}'),
+    return BaseTile(
+      title: [p.name, if (p.label?.isNotEmpty ?? false) p.label].join(' · '),
+      subtitle: [?p.city, ?p.state].join(', '),
+      leading: PlaceThumb(placeId: p.placeId, cover: p.cover),
+      muted: p.closed,
+      tags: [
+        if (p.hidden case final h?)
+          TileTag(
+            h == OwnerPlaceHidden.handPin
+                ? l.ownerPlaceHiddenHandPin
+                : l.ownerPlaceHiddenTextOnly,
+            tone: TagTone.warn,
+          ),
+        if (p.closed) TileTag(l.ownerPlaceClosed),
+        if (p.openReports > 0)
+          TileTag(
+            l.ownerReviewReportCount(p.openReports),
+            tone: TagTone.danger,
+          ),
+        if (p.saves > 0) TileTag(l.ownerPlaceSaves(p.saves)),
+      ],
+      onTap: () => context.push('/owner/places/${p.branchId}'),
+    );
+  }
+}
+
+/// A place's cover as a small square at a row's start; no cover = a shop sign, so every row lines up.
+class PlaceThumb extends StatelessWidget {
+  const PlaceThumb({super.key, required this.placeId, required this.cover});
+
+  final String placeId;
+  final String? cover;
+
+  static const size = 56.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final nb = Notebook.of(context);
+    final none = ColoredBox(
+      color: nb.mist,
+      child: Icon(Icons.storefront_outlined, color: nb.inkSoft),
+    );
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(spaceS),
+      child: SizedBox.square(
+        dimension: size,
+        child: switch (cover) {
+          final c? => ShareFill(
+            key: ValueKey('owner-place-thumb-$c'),
+            id: c,
+            placeId: placeId,
+            fallback: none,
+            cacheWidth: 200, // 56 dp at up to ~3.5x
+          ),
+          null => none,
+        },
       ),
     );
   }

@@ -340,12 +340,16 @@ class OwnerPlace {
     this.city,
     this.state,
     this.pinSource,
+    this.cover,
   });
 
   final String branchId;
   final String placeId;
   final String name;
   final String? label;
+
+  /// The place's cover id (PlacesController.restaurantCover); null = none, or an API from before it was sent.
+  final String? cover;
   final String? address;
   final String? city;
   final String? state;

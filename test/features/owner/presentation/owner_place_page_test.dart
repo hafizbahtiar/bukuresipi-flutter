@@ -6,6 +6,7 @@ import 'package:bukuresipi_flutter/features/owner/presentation/pages/owner_place
 import 'package:bukuresipi_flutter/features/places/domain/market.dart';
 import 'package:bukuresipi_flutter/features/places/domain/place.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/places_controller.dart';
+import 'package:bukuresipi_flutter/features/shares/presentation/widgets/share_image.dart';
 import 'package:bukuresipi_flutter/l10n/gen/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -94,7 +95,9 @@ void main() {
     t,
   ) async {
     await pump(t);
-    expect(find.text('Nasi Kandar Pelita'), findsOneWidget); // the title
+    // The photo bar's title and the header's handwritten name; no cover = the short banner, no photo.
+    expect(find.text('Nasi Kandar Pelita'), findsNWidgets(2));
+    expect(find.byType(ShareFill), findsNothing);
     expect(find.text('Jalan Ampang 1'), findsOneWidget);
     expect(find.textContaining('3.157900, 101.711600'), findsOneWidget);
 

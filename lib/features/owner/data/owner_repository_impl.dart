@@ -353,6 +353,7 @@ class OwnerRepositoryImpl implements OwnerRepository {
                 .where((h) => h.wire == p['hidden'])
                 .firstOrNull,
             closed: p['closed'] as bool? ?? false,
+            cover: p['cover'] as String?,
           ),
       ],
     );
