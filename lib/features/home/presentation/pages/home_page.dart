@@ -25,10 +25,12 @@ import 'feed_page.dart';
 import '../receipts_tab.dart';
 import '../widgets/floating_nav.dart';
 
+typedef HomeMapBuilder = Widget Function(bool active);
+
 /// Signed-in home: Home, Map, Receipts and Account tabs, and "+" in the middle (add anything: [showAddSheet]; it is a
 /// button, not a tab). Rebuilt after every share (the share page goes back to '/'), so it reloads the places.
 class HomePage extends StatefulWidget {
-  const HomePage({super.key, this.open});
+  const HomePage({super.key, this.open, this.mapBuilder});
 
   /// Pass as the route's `extra` to show the Home tab (after a share). A new object each time, so going there twice
   /// still switches (the page keeps its state across navigations).
@@ -43,13 +45,21 @@ class HomePage extends StatefulWidget {
   /// The `extra` of the route; a new one = show Home.
   final Object? open;
 
+  /// Optional alternate map surface for widget tests and previews without a native MapLibre view.
+  final HomeMapBuilder? mapBuilder;
+
   @override
   State<HomePage> createState() => _HomePageState();
 }
 
-class _HomePageState extends State<HomePage> {
+/// Tracks full-page routes covering Home. Popup sheets are not PageRoutes and leave the map active underneath them.
+final homePageRouteObserver = RouteObserver<PageRoute<dynamic>>();
+
+class _HomePageState extends State<HomePage> with RouteAware {
   late int _tab = _tabOf(widget.open);
   late bool _mapReady = _tab == 1;
+  PageRoute<dynamic>? _observedRoute;
+  bool _routeActive = true;
 
   /// A tab's list is moving: the nav sits smaller ([FloatingNav.compact]); full size again [_rest] after it stops.
   bool _compact = false;
@@ -150,6 +160,33 @@ class _HomePageState extends State<HomePage> {
   static const _resumeGap = Duration(minutes: 2);
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    final pageRoute = route is PageRoute<dynamic> ? route : null;
+    if (identical(pageRoute, _observedRoute)) return;
+    if (_observedRoute != null) homePageRouteObserver.unsubscribe(this);
+    _observedRoute = pageRoute;
+    if (pageRoute != null) {
+      _routeActive = pageRoute.isCurrent;
+      homePageRouteObserver.subscribe(this, pageRoute);
+    } else {
+      _routeActive = true;
+    }
+  }
+
+  @override
+  void didPushNext() => _setRouteActive(false);
+
+  @override
+  void didPopNext() => _setRouteActive(true);
+
+  void _setRouteActive(bool active) {
+    if (_routeActive == active || !mounted) return;
+    setState(() => _routeActive = active);
+  }
+
+  @override
   void didUpdateWidget(covariant HomePage old) {
     super.didUpdateWidget(old);
     if (widget.open != null && !identical(widget.open, old.open)) {
@@ -160,6 +197,7 @@ class _HomePageState extends State<HomePage> {
 
   @override
   void dispose() {
+    if (_observedRoute != null) homePageRouteObserver.unsubscribe(this);
     _restore?.cancel();
     _life.dispose();
     _feedTop.dispose();
@@ -173,6 +211,15 @@ class _HomePageState extends State<HomePage> {
     final user = context.select<AuthController, User?>((a) => a.user);
     // Material's adaptive layout: a bottom bar on a phone held upright, a rail on the left edge when wide.
     final rail = isWide(context);
+    final mapActive = _tab == 1 && _routeActive;
+    void leaveMap() {
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        _select(0);
+      }
+    }
+
     final nav = FloatingNav(
       vertical: rail,
       compact: _compact,
@@ -215,18 +262,13 @@ class _HomePageState extends State<HomePage> {
           // The feed's grid and map use the available space; the map is created only when first opened.
           FeedPage(toTop: _feedTop, openMap: () => _select(1)),
           if (_mapReady)
-            PlacesMapPage(
-              active: _tab == 1,
-              focus: open?.mapFocus,
-              focusMarket: open?.mapMarket,
-              onLeave: () {
-                if (context.canPop()) {
-                  context.pop();
-                } else {
-                  _select(0);
-                }
-              },
-            )
+            widget.mapBuilder?.call(mapActive) ??
+                PlacesMapPage(
+                  active: mapActive,
+                  focus: open?.mapFocus,
+                  focusMarket: open?.mapMarket,
+                  onLeave: leaveMap,
+                )
           else
             const SizedBox.shrink(),
           WidePage(child: ReceiptsTab(open: widget.open)),

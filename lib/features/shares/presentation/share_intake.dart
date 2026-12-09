@@ -103,6 +103,9 @@ class ShareIntake extends ChangeNotifier {
   static bool _readOnPhone(String url) =>
       phoneReadSite(Uri.tryParse(url)?.host ?? '') != null;
 
+  static bool _isOwnLink(String url) =>
+      _ownHosts.contains(Uri.tryParse(url)?.host.toLowerCase());
+
   Future<void> start() async {
     _auth.addListener(_maybeSend);
     _fromPhone(await _source.initial());
@@ -120,22 +123,26 @@ class ShareIntake extends ChangeNotifier {
     _source.reset();
     var queued = false;
     for (final item in items) {
-      log('share in: ${item.kind.name} ${item.value ?? ''}');
+      // Shared text and URLs can contain one-time auth tokens; log only the media kind.
+      log('share in: ${item.kind.name}');
       switch (item.kind) {
         case IncomingKind.url:
           // Android reports our own App Links (email links) here: those are routes, not shares.
           final uri = Uri.tryParse(item.value!);
-          if (uri == null || _ownHosts.contains(uri.host)) continue;
+          if (uri == null || _ownHosts.contains(uri.host.toLowerCase())) {
+            continue;
+          }
           _queue.add(item);
           queued = true;
         case IncomingKind.text:
           final link = firstLink(item.value!);
           if (link == null) {
-            log('share: no https link in the text');
+            log('share: no https link in shared text');
             _set(const ShareFailed('no_link'), show: true);
             continue;
           }
-          log('share: link $link');
+          if (_isOwnLink(link)) continue;
+          log('share: external link received');
           _queue.add(Incoming.url(link));
           queued = true;
         case IncomingKind.image:

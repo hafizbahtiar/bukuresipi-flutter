@@ -194,15 +194,28 @@ void main() {
     },
   );
 
-  test('our own email links (App Links) are not shares', () async {
-    final intake = await start();
-    await share([
-      const Incoming.url('https://bukuresipi.com/auth/reset?token=x'),
-    ]);
-    expect(shares.sent, isEmpty);
-    expect(intake.state, isA<ShareIdle>());
-    expect(shown, isEmpty);
-  });
+  test(
+    'our own email links are not sent as shares in URL or text form',
+    () async {
+      final intake = await start();
+      await share([
+        const Incoming.url('https://BUKURESIPI.com/auth/reset?token=x'),
+        const Incoming.text(
+          'Verify your email: https://www.bukuresipi.com/auth/verify?token=y',
+        ),
+      ]);
+      expect(shares.sent, isEmpty);
+      expect(intake.state, isA<ShareIdle>());
+      expect(shown, isEmpty);
+
+      await share([
+        const Incoming.text('Share this https://www.instagram.com/p/xyz/'),
+      ]);
+      expect(shares.sent, ['link:https://www.instagram.com/p/xyz/']);
+      expect(intake.state, isA<ShareAccepted>());
+      expect(shown, isNotEmpty);
+    },
+  );
 
   test('text without a link says so and sends nothing', () async {
     final intake = await start();

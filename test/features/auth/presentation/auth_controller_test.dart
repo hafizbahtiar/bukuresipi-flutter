@@ -78,10 +78,15 @@ void main() {
 
   test('deleting the account signs this device out', () async {
     final repo = FakeAuthRepository()..session = true;
-    final c = AuthController(repo);
+    final deletedUserIds = <String?>[];
+    final c = AuthController(
+      repo,
+      onAccountDeleted: (userId) async => deletedUserIds.add(userId),
+    );
     await c.restore();
     await c.deleteAccount('a@b.c', 'password');
     expect(repo.deleted, ['a@b.c']);
+    expect(deletedUserIds, ['u-1']);
     expect(c.status, AuthStatus.signedOut);
   });
 

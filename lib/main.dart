@@ -55,6 +55,7 @@ Future<void> main() async {
   final info = await PackageInfo.fromPlatform();
   final tokens = SecureTokenStore();
   await tokens.load();
+  final einvoiceDetails = SecureEinvoiceDetails();
 
   final api = ApiClient(
     baseUrl: Env.apiBaseUrl,
@@ -66,7 +67,10 @@ Future<void> main() async {
     tokens,
     prefs,
   );
-  final auth = AuthController(authRepo);
+  final auth = AuthController(
+    authRepo,
+    onAccountDeleted: einvoiceDetails.clearForAccountDeletion,
+  );
   final update = UpdateGate();
   api
     ..onSessionEnded = auth.sessionEnded
@@ -169,7 +173,7 @@ Future<void> main() async {
         ChangeNotifierProvider.value(value: update),
         Provider<ShareRepository>.value(value: shareRepo),
         Provider<ReceiptsRepository>.value(value: receiptsRepo),
-        Provider<EinvoiceDetailsStore>.value(value: SecureEinvoiceDetails()),
+        Provider<EinvoiceDetailsStore>.value(value: einvoiceDetails),
         ChangeNotifierProvider.value(value: shares),
         ChangeNotifierProvider.value(value: places),
         ChangeNotifierProvider.value(value: recipes),

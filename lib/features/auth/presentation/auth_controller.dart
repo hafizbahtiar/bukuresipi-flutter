@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 
 import '../../../core/network/api_exception.dart';
+import '../../../core/utils/log.dart';
 import '../data/passkey_auth.dart';
 import '../domain/auth_repository.dart';
 import '../domain/user.dart';
@@ -9,9 +10,13 @@ enum AuthStatus { unknown, signedOut, signedIn }
 
 /// Session state for the whole app (the router listens to it). Actions throw ApiException; screens show the code.
 class AuthController extends ChangeNotifier {
-  AuthController(this._repo);
+  AuthController(this._repo, {this.onAccountDeleted});
 
   final AuthRepository _repo;
+
+  /// Removes user-scoped local data after a successful account deletion. null means the account was deleted while
+  /// signed out, so the local store should clear any orphaned account data it owns.
+  final Future<void> Function(String? userId)? onAccountDeleted;
   AuthStatus _status = AuthStatus.unknown;
   User? _user;
 
@@ -156,14 +161,27 @@ class AuthController extends ChangeNotifier {
       _set(AuthStatus.signedIn, await _repo.unlinkGoogle());
 
   Future<void> deleteAccountWithGoogle(String idToken) async {
+    final userId = _user?.id;
     await _repo.deleteAccountWithGoogle(idToken);
-    if (_status != AuthStatus.signedOut) _set(AuthStatus.signedOut, null);
+    await _finishAccountDeletion(userId);
   }
 
   /// Throws ApiException (wrong password, owner account). Works signed out too: the website's link opens this page.
   Future<void> deleteAccount(String email, String password) async {
+    final userId = _user?.id;
     await _repo.deleteAccount(email, password);
-    if (_status != AuthStatus.signedOut) _set(AuthStatus.signedOut, null);
+    await _finishAccountDeletion(userId);
+  }
+
+  Future<void> _finishAccountDeletion(String? userId) async {
+    try {
+      await onAccountDeleted?.call(userId);
+    } catch (e) {
+      // The server deletion has succeeded; still sign out if the OS secure store is unavailable.
+      log('account: local data cleanup failed ($e)');
+    } finally {
+      if (_status != AuthStatus.signedOut) _set(AuthStatus.signedOut, null);
+    }
   }
 
   Future<void> changePassword(String current, String next) =>

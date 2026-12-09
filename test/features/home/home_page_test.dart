@@ -28,6 +28,7 @@ Future<void> pumpHome(
   WidgetTester t, {
   Object? open,
   FakeReceipts? receipts,
+  HomeMapBuilder? mapBuilder,
 }) async {
   final places = PlacesController(
     FakePlaces()..places = [place(id: 'a', name: 'Kedai Kopi Ah Seng')],
@@ -55,6 +56,7 @@ Future<void> pumpHome(
         ),
       ],
       child: MaterialApp(
+        navigatorObservers: [homePageRouteObserver],
         locale: const Locale('en'),
         localizationsDelegates: const [
           AppLocalizations.delegate,
@@ -62,7 +64,12 @@ Future<void> pumpHome(
           GlobalWidgetsLocalizations.delegate,
         ],
         supportedLocales: const [Locale('en'), Locale('ms')],
-        home: HomePage(open: open),
+        home: HomePage(
+          open: open,
+          mapBuilder:
+              mapBuilder ??
+              (active) => Text(active ? 'Map active' : 'Map paused'),
+        ),
       ),
     ),
   );
@@ -78,8 +85,8 @@ void main() {
     await pumpHome(t);
     await t.pump();
     expect(t.takeException(), isNull);
-    // Home (the feed) first; the saved places are on Book. Four tabs and "+" in the middle.
-    for (final name in ['Home', 'Book', 'Receipts', 'Account', 'Add']) {
+    // Home (the feed) first; saved places now have their own Map tab.
+    for (final name in ['Home', 'Map', 'Receipts', 'Account', 'Add']) {
       expect(
         find.byTooltip(name),
         findsOneWidget,
@@ -95,9 +102,9 @@ void main() {
     await t.tapAt(const Offset(10, 10)); // close the sheet
     await t.pump(const Duration(milliseconds: 400));
     await t.tap(find.byKey(const ValueKey('nav-tab-1')));
-    await t.pump(); // not settle: Home's location spinner keeps animating (no location plugin in tests)
-    expect(find.text('Kedai Kopi Ah Seng'), findsOneWidget);
-    expect(find.byKey(const ValueKey('book-map')), findsOneWidget);
+    await t.pump();
+    expect(selectedTab(t), 1);
+    expect(find.text('Map active'), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('nav-tab-3')));
     await t.pump();
     expect(selectedTab(t), 3);
@@ -131,7 +138,7 @@ void main() {
   testWidgets(
     'the nav shrinks while a list scrolls either way, and grows back once it has rested',
     (t) async {
-      await pumpHome(t, open: HomePage.bookTab);
+      await pumpHome(t, open: HomePage.homeTab);
       await t.pump();
       bool compact() => t.widget<FloatingNav>(find.byType(FloatingNav)).compact;
       final tab = t.element(find.byType(Scrollable).first);
@@ -199,12 +206,38 @@ void main() {
     },
   );
 
-  testWidgets('Done after a share opens Home on the Book tab', (t) async {
-    await pumpHome(t, open: HomePage.bookTab);
+  testWidgets('Done after a share can open Home on the Map tab', (t) async {
+    await pumpHome(t, open: HomePage.mapTab);
     await t.pump();
     expect(selectedTab(t), 1);
-    expect(find.text('Kedai Kopi Ah Seng'), findsOneWidget);
+    expect(find.text('Map active'), findsOneWidget);
   });
+
+  testWidgets(
+    'the map pauses while a full page covers Home and resumes on return',
+    (t) async {
+      await pumpHome(t, open: HomePage.mapTab);
+      await t.pump();
+      expect(find.text('Map active'), findsOneWidget);
+
+      final homeContext = t.element(find.byType(HomePage));
+      final detailRoute = Navigator.of(homeContext).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('Detail')),
+        ),
+      );
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      expect(find.text('Detail'), findsOneWidget);
+      expect(find.text('Map paused'), findsOneWidget);
+
+      Navigator.of(homeContext).pop();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 400));
+      await detailRoute;
+      expect(find.text('Map active'), findsOneWidget);
+    },
+  );
 
   for (final size in const [Size(1280, 800), Size(800, 360)]) {
     testWidgets('wide ($size): the nav is a rail on the left, tabs beside it', (
@@ -213,18 +246,18 @@ void main() {
       t.view.physicalSize = size;
       t.view.devicePixelRatio = 1;
       addTearDown(t.view.reset);
-      await pumpHome(t, open: HomePage.bookTab);
+      await pumpHome(t, open: HomePage.homeTab);
       await t.pump();
       expect(t.takeException(), isNull);
       final home = t.getCenter(find.byKey(const ValueKey('nav-tab-0')));
-      final book = t.getCenter(find.byKey(const ValueKey('nav-tab-1')));
-      expect(book.dx, home.dx); // stacked, top to bottom
-      expect(book.dy, greaterThan(home.dy));
+      final map = t.getCenter(find.byKey(const ValueKey('nav-tab-1')));
+      expect(map.dx, home.dx); // stacked, top to bottom
+      expect(map.dy, greaterThan(home.dy));
       expect(home.dx, lessThan(60));
-      // The Book's list starts right of the rail, never under it.
-      final row = t.getTopLeft(find.text('Kedai Kopi Ah Seng'));
+      // The feed starts right of the rail, never under it.
+      final feed = t.getTopLeft(find.byKey(const ValueKey('feed-saved')));
       final rail = t.getTopRight(find.byKey(const ValueKey('nav-bar-scale')));
-      expect(row.dx, greaterThan(rail.dx));
+      expect(feed.dx, greaterThan(rail.dx));
       await t.tap(find.byKey(const ValueKey('nav-tab-2')));
       await t.pump();
       expect(selectedTab(t), 2);

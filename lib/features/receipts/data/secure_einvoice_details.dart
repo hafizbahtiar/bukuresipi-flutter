@@ -14,6 +14,21 @@ class SecureEinvoiceDetails implements EinvoiceDetailsStore {
 
   String _key(String userId) => 'einvoice_details.$userId';
 
+  /// Account deletion: remove only that account's record when signed in. A signed-out deletion has no user ID, so
+  /// remove every e-invoice record owned by this store rather than leave an orphaned TIN or ID number on the phone.
+  Future<void> clearForAccountDeletion(String? userId) async {
+    if (userId != null) {
+      await _storage.delete(key: _key(userId));
+      return;
+    }
+    final keys = (await _storage.readAll()).keys.where(
+      (key) => key.startsWith('einvoice_details.'),
+    );
+    for (final key in keys) {
+      await _storage.delete(key: key);
+    }
+  }
+
   @override
   Future<EinvoiceDetails> load(String userId) async {
     try {

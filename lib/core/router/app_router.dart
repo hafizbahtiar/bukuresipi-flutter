@@ -125,7 +125,7 @@ GoRouter buildRouter(
 
   return GoRouter(
     initialLocation: '/',
-    observers: [UnfocusOnNavigation(), ...observers],
+    observers: [homePageRouteObserver, UnfocusOnNavigation(), ...observers],
     refreshListenable: Listenable.merge([auth, update]),
     redirect: (_, state) =>
         redirectFor(state.uri.path, auth, update, uri: state.uri),
