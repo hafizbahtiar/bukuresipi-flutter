@@ -8,6 +8,7 @@ import '../../recipes/domain/recipe.dart';
 import '../../places/domain/restaurant_json.dart';
 import '../../places/domain/market.dart';
 import '../../places/domain/place.dart';
+import '../../places/domain/rating.dart';
 import '../../places/domain/saver.dart';
 import '../../recipes/domain/recipe_variant.dart';
 import '../domain/owner.dart';
@@ -337,23 +338,82 @@ class OwnerRepositoryImpl implements OwnerRepository {
       next: j['next'] as String?,
       places: [
         for (final p in (j['places'] as List).cast<Map<String, dynamic>>())
-          OwnerPlace(
-            branchId: p['branchId'] as String,
+          OwnerPlaceGroup(
             placeId: p['placeId'] as String,
             name: p['name'] as String,
-            label: p['label'] as String?,
-            city: p['city'] as String?,
-            state: p['state'] as String?,
-            lat: (p['lat'] as num?)?.toDouble(),
-            lng: (p['lng'] as num?)?.toDouble(),
-            pinSource: p['pinSource'] as String?,
+            locationSummary:
+                p['locationSummary'] as String? ??
+                p['city'] as String? ??
+                p['state'] as String?,
+            branchCount: (p['branchCount'] as num?)?.toInt() ?? 1,
             saves: (p['saves'] as num?)?.toInt() ?? 0,
             openReports: (p['openReports'] as num?)?.toInt() ?? 0,
-            hidden: OwnerPlaceHidden.values
-                .where((h) => h.wire == p['hidden'])
-                .firstOrNull,
-            closed: p['closed'] as bool? ?? false,
+            hiddenBranches:
+                (p['hiddenBranches'] as num?)?.toInt() ??
+                (p['hidden'] == null ? 0 : 1),
+            handPinBranches:
+                (p['handPinBranches'] as num?)?.toInt() ??
+                (p['hidden'] == 'hand_pin' ? 1 : 0),
+            hiddenHandPinBranches:
+                (p['hiddenHandPinBranches'] as num?)?.toInt() ??
+                (p['hidden'] == 'hand_pin' ? 1 : 0),
+            closedBranches:
+                (p['closedBranches'] as num?)?.toInt() ??
+                (p['closed'] == true ? 1 : 0),
+            noPinBranches:
+                (p['noPinBranches'] as num?)?.toInt() ??
+                (p.containsKey('lat') && p['lat'] == null ? 1 : 0),
             cover: p['cover'] as String?,
+          ),
+      ],
+    );
+  });
+
+  @override
+  Future<OwnerPlaceBranchesPage> placeBranches(
+    String placeId,
+  ) => apiCall(() async {
+    final j = await _get('/owner/places/$placeId/branches');
+    final p = j['place'] as Map<String, dynamic>;
+    final group = OwnerPlaceGroup(
+      placeId: p['placeId'] as String,
+      name: p['name'] as String,
+      cover: p['cover'] as String?,
+      locationSummary: p['locationSummary'] as String?,
+      branchCount: (p['branchCount'] as num?)?.toInt() ?? 0,
+      saves: (p['saves'] as num?)?.toInt() ?? 0,
+      openReports: (p['openReports'] as num?)?.toInt() ?? 0,
+      hiddenBranches: (p['hiddenBranches'] as num?)?.toInt() ?? 0,
+      handPinBranches: (p['handPinBranches'] as num?)?.toInt() ?? 0,
+      hiddenHandPinBranches: (p['hiddenHandPinBranches'] as num?)?.toInt() ?? 0,
+      closedBranches: (p['closedBranches'] as num?)?.toInt() ?? 0,
+      noPinBranches: (p['noPinBranches'] as num?)?.toInt() ?? 0,
+    );
+    return OwnerPlaceBranchesPage(
+      place: group,
+      restaurant: restaurantFromJson(j['restaurant'] as Map<String, dynamic>),
+      branches: [
+        for (final b in (j['branches'] as List).cast<Map<String, dynamic>>())
+          OwnerPlace(
+            branchId: b['branchId'] as String,
+            placeId: b['placeId'] as String,
+            name: b['name'] as String,
+            label: b['label'] as String?,
+            address: b['address'] as String?,
+            city: b['city'] as String?,
+            state: b['state'] as String?,
+            lat: (b['lat'] as num?)?.toDouble(),
+            lng: (b['lng'] as num?)?.toDouble(),
+            pinSource: b['pinSource'] as String?,
+            saves: (b['saves'] as num?)?.toInt() ?? 0,
+            openReports: (b['openReports'] as num?)?.toInt() ?? 0,
+            hidden: OwnerPlaceHidden.values
+                .where((h) => h.wire == b['hidden'])
+                .firstOrNull,
+            closed: b['closed'] as bool? ?? false,
+            cover: b['cover'] as String?,
+            halalCert: HalalCert.fromJson(b['halalCert']),
+            rating: ratingFromJson(b['rating']),
           ),
       ],
     );
@@ -379,6 +439,8 @@ class OwnerRepositoryImpl implements OwnerRepository {
         _ => null,
       },
       cover: j['cover'] as String?,
+      branchCover: b['cover'] as String?,
+      rating: ratingFromJson(b['rating']),
       restaurant: restaurantFromJson(j['restaurant'] as Map<String, dynamic>),
       halalCert: HalalCert.fromJson(j['halalCert']),
       savers: [

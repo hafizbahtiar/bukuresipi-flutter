@@ -194,7 +194,18 @@ class AuthCover extends StatelessWidget {
                                             ),
                                       ),
                                     ),
-                                  _KickerLabel(text: kicker.toUpperCase()),
+                                  // Clear of the 40 px Back button: on a narrow phone a long label would cover it and take its tap.
+                                  Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: showBack ? 44 : 0,
+                                    ),
+                                    child: FittedBox(
+                                      fit: BoxFit.scaleDown, // one line, smaller if it must
+                                      child: _KickerLabel(
+                                        text: kicker.toUpperCase(),
+                                      ),
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),

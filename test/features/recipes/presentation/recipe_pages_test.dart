@@ -70,7 +70,8 @@ void main() {
     );
     await t.pump();
 
-    expect(find.text('Recipes'), findsNothing, reason: 'no separate section');
+    // "Recipes" is only the kind chip now, never a section header of its own.
+    expect(find.text('Recipes'), findsOneWidget, reason: 'no separate section');
     expect(find.byIcon(Icons.storefront), findsOneWidget);
     expect(find.byIcon(Icons.menu_book), findsNWidgets(2));
     expect(find.text('2 ingredients · 2 steps'), findsOneWidget);
@@ -265,7 +266,7 @@ void main() {
     await t.pumpAndSettle();
 
     await openMore(t);
-    await t.tap(find.text('Remove from my book'));
+    await t.tap(find.text('Remove from Saved'));
     await t.pumpAndSettle();
     expect(fake.deleted, isEmpty);
     await t.tap(find.widgetWithText(FilledButton, 'Remove'));
@@ -320,7 +321,7 @@ void main() {
     );
     await t.pumpAndSettle();
 
-    expect(find.textContaining('no longer in your book'), findsOneWidget);
+    expect(find.textContaining('no longer in Saved'), findsOneWidget);
   });
 
   testWidgets('tapping an ingredient line links it to a catalogue ingredient', (
@@ -431,9 +432,9 @@ void main() {
       await t.pumpAndSettle();
       final l = lookupAppLocalizations(const Locale('en'));
       expect(find.textContaining(l.recipeBy('Siti')), findsOneWidget);
-      expect(find.byTooltip('Remove from my book'), findsNothing);
+      expect(find.byTooltip('Remove from Saved'), findsNothing);
       await openMore(t);
-      expect(find.text('Remove from my book'), findsNothing);
+      expect(find.text('Remove from Saved'), findsNothing);
       expect(find.text(l.recipeEdit), findsNothing);
       await t.tap(find.text(l.report));
       await t.pumpAndSettle();

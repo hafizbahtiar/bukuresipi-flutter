@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_theme.dart';
@@ -22,15 +23,17 @@ import '../../../places/presentation/places_controller.dart';
 import '../../../places/presentation/widgets/cover_picker_sheet.dart';
 import '../../../places/presentation/widgets/halal_status.dart';
 import '../../../places/presentation/widgets/market_days.dart';
+import '../../../places/presentation/widgets/notebook_rating.dart';
 import '../../../places/presentation/widgets/merge_sheet.dart';
 import '../../../places/presentation/widgets/place_category.dart';
 import '../../../shares/presentation/widgets/share_image.dart';
 import '../../domain/owner.dart';
 import '../../domain/owner_repository.dart';
+import 'owner_place_photo_flight.dart' show ownerPlacePhotoTag;
 import 'owner_reports_page.dart' show reportFieldLabel;
 
 /// Owner > Places > one branch: what the server holds (shared row, never a personal edit), who saved it by real name,
-/// open reports. Every owner tool for a place is here: Edit (for everyone) is the one main action; the rest is behind ⋮.
+/// open reports. Opened from a restaurant's branch list. Edit (for everyone) is the main action; the rest is behind ⋮.
 /// A user's place pages show the owner exactly what any user sees.
 class OwnerPlacePage extends StatefulWidget {
   const OwnerPlacePage({super.key, required this.branchId});
@@ -150,7 +153,7 @@ class _OwnerPlacePageState extends State<OwnerPlacePage> {
     final l = AppLocalizations.of(context);
     final places = context.read<PlacesController>();
     final nav = Navigator.of(context);
-    final other = await showBaseSheet<OwnerPlace>(
+    final other = await showBaseSheet<OwnerPlaceGroup>(
       context,
       builder: (_) => _PartnerSheet(
         owner: context.read<OwnerRepository>(),
@@ -169,6 +172,7 @@ class _OwnerPlacePageState extends State<OwnerPlacePage> {
     );
     final r = await showBaseSheet<({String into, String? name})>(
       context,
+      floating: false,
       builder: (_) => MergeSheet(
         places: [of(d.placeId, d.name), of(other.placeId, other.name)],
       ),
@@ -181,7 +185,7 @@ class _OwnerPlacePageState extends State<OwnerPlacePage> {
         d.name,
         _where(d.city, d.address),
         other.name,
-        _where(other.city, other.address),
+        other.locationSummary ?? '-',
         r.name ?? (r.into == d.placeId ? d.name : other.name),
       ),
       tone: DialogTone.danger,
@@ -268,6 +272,7 @@ class _OwnerPlacePageState extends State<OwnerPlacePage> {
           photo: photo ?? const _NoCover(),
           height: photo == null ? 140 : null,
           title: d.name,
+          heroTag: photo == null ? null : ownerPlacePhotoTag(d.placeId),
           actions: [
             IconButton(
               key: const ValueKey('owner-place-edit'),
@@ -413,6 +418,20 @@ class _OwnerPlacePageState extends State<OwnerPlacePage> {
             ],
           ),
           DetailSection(
+            id: 'owner-place-tab-reviews',
+            label: l.reviewsTitle,
+            rows: [
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: spaceM),
+                child: RatingLine(
+                  key: const ValueKey('owner-place-rating'),
+                  rating: d.rating,
+                  onTap: () => context.push('/branches/${d.branchId}/reviews'),
+                ),
+              ),
+            ],
+          ),
+          DetailSection(
             id: 'owner-place-tab-saved',
             label: l.ownerPlaceTabSaved,
             rows: [
@@ -482,7 +501,7 @@ class _NoCover extends StatelessWidget {
 }
 
 /// Merge: finds the other restaurant. The search starts with the whole name; refine it by typing. Each row says
-/// where it is (city, address), so two of one name are told apart. Pops the picked [OwnerPlace].
+/// how many outlets it has, so the owner picks a restaurant group once. Pops the picked [OwnerPlaceGroup].
 class _PartnerSheet extends StatefulWidget {
   const _PartnerSheet({
     required this.owner,
@@ -501,7 +520,7 @@ class _PartnerSheet extends StatefulWidget {
 class _PartnerSheetState extends State<_PartnerSheet> {
   late final _q = TextEditingController(text: widget.query);
   Timer? _debounce;
-  List<OwnerPlace>? _hits;
+  List<OwnerPlaceGroup>? _hits;
   Object? _error;
   int _gen = 0;
 
@@ -591,9 +610,9 @@ class _PartnerSheetState extends State<_PartnerSheet> {
                       dense: true,
                       title: p.name,
                       subtitle: [
-                        p.address,
-                        p.city,
-                      ].whereType<String>().join(', '),
+                        l.branchesShowAll(p.branchCount),
+                        ?p.locationSummary,
+                      ].join(' · '),
                       onTap: () => Navigator.pop(context, p),
                     ),
                   ),

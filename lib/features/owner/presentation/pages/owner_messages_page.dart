@@ -70,6 +70,7 @@ class _OwnerMessagesPageState extends State<OwnerMessagesPage> {
     final messenger = ScaffoldMessenger.of(context);
     final sent = await showBaseSheet<bool>(
       context,
+      floating: false,
       builder: (_) => const MessageSheet(),
     );
     if (sent != true || !mounted) return;

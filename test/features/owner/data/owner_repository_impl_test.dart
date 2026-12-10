@@ -163,26 +163,24 @@ void main() {
   });
 
   group('public places', () {
-    test('places pages with q, filter and cursor', () async {
+    test('restaurant groups page with q, filter and cursor', () async {
       final repo = make(
         (_) => (
           200,
           {
             'places': [
               {
-                'branchId': 'b-1',
                 'placeId': 'r-1',
                 'name': 'Pelita',
-                'label': null,
-                'city': 'KL',
-                'state': null,
-                'pinSource': null,
-                'lat': null,
-                'lng': null,
+                'locationSummary': 'KL',
+                'branchCount': 3,
                 'saves': 3,
                 'openReports': 1,
-                'hidden': 'hand_pin',
-                'closed': true,
+                'hiddenBranches': 2,
+                'handPinBranches': 2,
+                'hiddenHandPinBranches': 1,
+                'closedBranches': 1,
+                'noPinBranches': 1,
                 'cover': 'cv-1',
               },
             ],
@@ -203,10 +201,86 @@ void main() {
       });
       expect(page.next, 'n1');
       final p = page.places.single;
-      expect([p.saves, p.openReports, p.closed], [3, 1, true]);
+      expect(
+        [p.branchCount, p.saves, p.openReports, p.closedBranches],
+        [3, 3, 1, 1],
+      );
       expect(p.hidden, OwnerPlaceHidden.handPin);
       expect(p.lat, isNull);
       expect(p.cover, 'cv-1');
+    });
+
+    test('restaurant group detail parses every branch certificate and halal fields', () async {
+      final repo = make(
+        (_) => (
+          200,
+          {
+            'place': {
+              'placeId': 'r-1',
+              'name': 'Pelita',
+              'cover': 'cv-1',
+              'locationSummary': 'KL',
+              'branchCount': 1,
+              'saves': 3,
+              'openReports': 1,
+              'hiddenBranches': 0,
+              'handPinBranches': 0,
+              'hiddenHandPinBranches': 0,
+              'closedBranches': 0,
+              'noPinBranches': 0,
+            },
+            'restaurant': {
+              'id': 'r-1',
+              'name': 'Pelita',
+              'category': 'food',
+              'subcategory': 'mamak',
+              'cuisine': 'Mamak',
+              'halalClaim': 'says_halal',
+              'halalQuote': 'From the post',
+              'halalSourceUrl': 'https://example.test/post',
+              'cover': 'cv-1',
+              'halalBrand': {
+                'outlets': 12,
+                'url': 'https://example.test/brand',
+              },
+            },
+            'branches': [
+              {
+                'branchId': 'b-1',
+                'placeId': 'r-1',
+                'name': 'Pelita',
+                'label': 'Ampang',
+                'address': 'Jalan Ampang',
+                'city': 'KL',
+                'state': 'WP',
+                'lat': 3.1,
+                'lng': 101.7,
+                'pinSource': 'owner',
+                'saves': 3,
+                'openReports': 1,
+                'closed': false,
+                'hidden': null,
+                'cover': 'cv-1',
+                'halalCert': {
+                  'premise': 'PELITA AMPANG',
+                  'expiresOn': '2027-12-31',
+                  'url': 'https://example.test/cert',
+                  'checkedAt': 1790000000000,
+                },
+              },
+            ],
+          },
+        ),
+      );
+      final page = await repo.placeBranches('r-1');
+      expect(adapter.requests.single.path, '/owner/places/r-1/branches');
+      expect(page.restaurant.halalQuote, 'From the post');
+      expect(page.restaurant.halalBrand?.outlets, 12);
+      expect(page.branches.single.halalCert?.premise, 'PELITA AMPANG');
+      expect(
+        page.branches.single.branch.halalCert?.url,
+        'https://example.test/cert',
+      );
     });
 
     test('place reads the detail', () async {
@@ -226,6 +300,15 @@ void main() {
               'lng': 101.7,
               'pinSource': 'owner',
               'closedAt': '2026-11-02 12:00:00',
+              'cover': 'branch-c1',
+              'rating': {
+                'average': 4.3,
+                'count': 7,
+                'mine': 5,
+                'canRate': false,
+                'reviewCount': 2,
+                'myReview': true,
+              },
             },
             'halalCert': null,
             'cover': 'c1',
@@ -266,6 +349,12 @@ void main() {
       expect(d.name, 'Pelita');
       expect(d.closed, isTrue);
       expect(d.cover, 'c1');
+      expect(d.branchCover, 'branch-c1');
+      expect(d.branch.cover, 'branch-c1');
+      expect(d.rating.average, 4.3);
+      expect(d.rating.count, 7);
+      expect(d.rating.reviewCount, 2);
+      expect(d.branch.rating.mine, 5);
       expect(d.restaurant.cuisine, 'Mamak');
       expect(d.restaurant.subcategory, 'mamak');
       expect(d.savers.single.userId, 'u-9');

@@ -17,6 +17,7 @@ import '../../domain/place.dart';
 import '../../domain/report.dart';
 import '../../domain/saver.dart';
 import '../places_controller.dart';
+import '../place_photo_tag.dart';
 import '../widgets/halal_status.dart';
 import '../widgets/market_days.dart';
 import 'branch_page.dart';
@@ -27,13 +28,10 @@ import '../widgets/unpinned_actions.dart';
 import '../widgets/visibility_choice.dart';
 
 /// One saved place as a notebook page; its actions (directions, save note, check branches, remove) float in a dock.
-/// The route `extra` from a card whose photo flies into the page's header: the page fades in instead of flipping.
+/// The route `extra` from a card whose photo flies into the page's header: the page fades in (no slide).
 class PlacePhotoFlight {
   const PlacePhotoFlight();
 }
-
-/// The hero tag shared by a place card's photo and its page header ([id] = the saved place's id).
-Object placePhotoTag(String id) => 'place-photo-$id';
 
 class PlaceDetailPage extends StatefulWidget {
   const PlaceDetailPage({super.key, required this.id});
@@ -155,6 +153,7 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
 
   Future<void> _report(Place place) => showBaseSheet<void>(
     context,
+    floating: false,
     builder: (_) => PlaceReportSheet(
       subject: ReportSubject.fromPlace(place),
       onSubmit: (draft) => context.read<PlacesController>().report(draft),

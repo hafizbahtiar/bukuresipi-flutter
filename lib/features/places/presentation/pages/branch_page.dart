@@ -6,12 +6,14 @@ import '../../../../core/utils/open_link.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/base.dart';
+import '../../../../core/widgets/cover_app_bar.dart';
 import '../../../../core/router/base_page_transitions.dart';
 import '../../../../core/widgets/notebook.dart' show NotebookTitle;
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../auth/presentation/auth_text.dart';
 import '../../domain/place.dart';
 import '../places_controller.dart';
+import '../place_photo_tag.dart';
 import '../../../shares/presentation/widgets/share_image.dart';
 import '../widgets/cover_picker_sheet.dart';
 import '../widgets/halal_status.dart';
@@ -129,7 +131,27 @@ class BranchPage extends StatelessWidget {
     final tags = branchTags(l, branch, mine: place.isMyBranch(branch));
     final r = place.restaurant;
     final pinned = branch.hasPin;
+    final placePhotoId = r.cover ?? place.shareId;
+    final branchPhotoId = branch.cover ?? placePhotoId;
+    final branchUsesPlacePhoto =
+        placePhotoId != null && branchPhotoId == placePhotoId;
     String shown(String? v) => v == null || v.trim().isEmpty ? '—' : v;
+
+    Widget branchPhoto() => switch (branch.cover) {
+      final c? => BranchPhoto(
+        key: const ValueKey('branch-photo'),
+        branchId: branch.id,
+        cover: c,
+        fallback: ColoredBox(color: nb.mist),
+      ),
+      null => ShareFill(
+        id: placePhotoId!,
+        placeId: r.cover == null ? null : r.id,
+        fallbackShareId: r.cover == null ? null : place.shareId,
+        fallback: ColoredBox(color: nb.mist),
+        cacheWidth: 1000,
+      ),
+    };
 
     Widget fact(IconData icon, String label, String value, {Key? key}) =>
         ListTile(
@@ -186,28 +208,21 @@ class BranchPage extends StatelessWidget {
         padding: const EdgeInsets.only(bottom: spaceL),
         children: [
           // The outlet's own photo, else the place's cover (or its post's picture).
-          if (branch.cover != null || r.cover != null || place.shareId != null)
+          if (branchPhotoId != null)
             Padding(
               padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, spaceM),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(16),
                 child: AspectRatio(
                   aspectRatio: 16 / 9,
-                  child: switch (branch.cover) {
-                    final c? => BranchPhoto(
-                      key: const ValueKey('branch-photo'),
-                      branchId: branch.id,
-                      cover: c,
-                      fallback: ColoredBox(color: nb.mist),
-                    ),
-                    null => ShareFill(
-                      id: (r.cover ?? place.shareId)!,
-                      placeId: r.cover == null ? null : r.id,
-                      fallbackShareId: r.cover == null ? null : place.shareId,
-                      fallback: ColoredBox(color: nb.mist),
-                      cacheWidth: 1000,
-                    ),
-                  },
+                  child: branchUsesPlacePhoto
+                      ? Hero(
+                          tag: placePhotoTag(place.id),
+                          createRectTween: CoverAppBar.flight,
+                          flightShuttleBuilder: CoverAppBar.pageShuttle,
+                          child: branchPhoto(),
+                        )
+                      : branchPhoto(),
                 ),
               ),
             ),

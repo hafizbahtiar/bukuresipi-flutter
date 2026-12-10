@@ -10,6 +10,7 @@ class MapSheetScope extends InheritedWidget {
     super.key,
     required this.close,
     required this.visible,
+    required this.bottomInset,
     required super.child,
   });
 
@@ -19,14 +20,22 @@ class MapSheetScope extends InheritedWidget {
   /// How much of the content shows now (px): it is laid out at the sheet's full height and clipped.
   final double visible;
 
+  /// Trailing scroll padding that lets the last item clear Home's floating nav.
+  final double bottomInset;
+
   @override
   bool updateShouldNotify(MapSheetScope oldWidget) =>
-      visible != oldWidget.visible;
+      visible != oldWidget.visible || bottomInset != oldWidget.bottomInset;
 }
 
 /// Inside the map's sheet, how tall its shown part is (a content keeps its buttons in it); null elsewhere.
 double? sheetVisibleHeight(BuildContext context) =>
     context.dependOnInheritedWidgetOfExactType<MapSheetScope>()?.visible;
+
+/// Extra scroll extent after map-sheet list content, so its last item can clear the floating nav.
+double sheetBottomPadding(BuildContext context) =>
+    context.dependOnInheritedWidgetOfExactType<MapSheetScope>()?.bottomInset ??
+    0;
 
 /// "Done" for a sheet's content. Take it before an await, as Navigator.of(context).
 ValueChanged<Object?> sheetCloser(BuildContext context) {
@@ -46,6 +55,7 @@ class MapSheet extends StatefulWidget {
     required this.controller,
     required this.peek,
     required this.top,
+    this.contentBottomInset = 0,
     required this.shown,
     required this.child,
     required this.onClose,
@@ -56,6 +66,9 @@ class MapSheet extends StatefulWidget {
 
   /// The peek's height in px (handle + one line).
   final double peek;
+
+  /// Space reserved after the scrollable content for Home's floating nav or the system inset.
+  final double contentBottomInset;
 
   /// Kept clear at the top when full (the search bar).
   final double top;
@@ -364,7 +377,9 @@ class _MapSheetState extends State<MapSheet>
                                       ? widget.controller.size
                                       : _min) *
                                   _height -
-                              _handle,
+                              _handle -
+                              widget.contentBottomInset,
+                          bottomInset: widget.contentBottomInset,
                           child: child!,
                         ),
                         child: AnimatedSwitcher(

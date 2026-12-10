@@ -6,16 +6,18 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/base.dart';
-import '../../../../core/widgets/load_view.dart';
+import '../../../../core/widgets/cover_app_bar.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/notebook.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../auth/presentation/auth_text.dart';
-import '../../../shares/presentation/widgets/share_image.dart';
+import '../../../shares/presentation/widgets/share_image.dart' show SharePhoto;
 import '../../domain/owner.dart';
 import '../../domain/owner_repository.dart';
+import 'owner_place_photo_flight.dart'
+    show OwnerPlacePhotoFlight, ownerPlacePhotoTag;
 
-/// Owner > Places: every branch (50 a page), searchable and filtered; a row opens the branch.
+/// Owner > Places: one restaurant per row (50 a page), searchable and filtered; a row opens its branches.
 class OwnerPlaceListPage extends StatefulWidget {
   const OwnerPlaceListPage({super.key});
 
@@ -28,7 +30,7 @@ class _OwnerPlaceListPageState extends State<OwnerPlaceListPage> {
   final _scroll = ScrollController();
   Timer? _debounce;
   var _filter = OwnerPlaceFilter.all;
-  List<OwnerPlace>? _places;
+  List<OwnerPlaceGroup>? _places;
   String? _next;
   Object? _error;
   bool _loading = true;
@@ -135,26 +137,43 @@ class _OwnerPlaceListPageState extends State<OwnerPlaceListPage> {
       OwnerPlaceFilter.closed: l.ownerPlacesFilterClosed,
     };
     return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 76,
-        title: NotebookTitle(l.ownerPlaces),
-        bottom: PreferredSize(
-          preferredSize: const Size.fromHeight(
-            kMinInteractiveDimension * 2 + spaceM,
-          ),
-          child: Column(
+      appBar: AppBar(toolbarHeight: 76, title: NotebookTitle(l.ownerPlaces)),
+      body: NotebookPage(
+        child: RefreshIndicator(
+          onRefresh: _load,
+          child: ListView(
+            controller: _scroll,
+            physics: const AlwaysScrollableScrollPhysics(),
+            padding: EdgeInsets.only(bottom: navRoom(context)),
             children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, spaceS),
+              NotebookRow(
+                mark: Icon(
+                  Icons.search,
+                  size: 20,
+                  color: Notebook.of(context).inkSoft,
+                ),
+                trailing: _search.text.isEmpty
+                    ? null
+                    : IconButton(
+                        tooltip: MaterialLocalizations.of(context)
+                            .deleteButtonTooltip,
+                        icon: const Icon(Icons.close, size: 18),
+                        onPressed: () {
+                          _debounce?.cancel();
+                          _search.clear();
+                          _restart();
+                        },
+                      ),
                 child: TextField(
+                  key: const ValueKey('owner-places-search'),
                   controller: _search,
                   textInputAction: TextInputAction.search,
                   decoration: InputDecoration(
                     hintText: l.ownerPlacesSearch,
-                    prefixIcon: const Icon(Icons.search),
-                    isDense: true,
+                    border: InputBorder.none,
                   ),
                   onChanged: (_) {
+                    setState(() {});
                     _debounce?.cancel();
                     _debounce = Timer(
                       const Duration(milliseconds: 400),
@@ -167,67 +186,70 @@ class _OwnerPlaceListPageState extends State<OwnerPlaceListPage> {
                   },
                 ),
               ),
-              SizedBox(
-                width: double.infinity,
-                height: kMinInteractiveDimension,
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.symmetric(horizontal: spaceM),
-                  child: Row(
-                    children: [
-                      for (final e in names.entries)
-                        Padding(
-                          padding: const EdgeInsets.only(right: spaceS),
-                          child: ChoiceChip(
-                            label: Text(e.value),
-                            selected: _filter == e.key,
-                            onSelected: (_) {
-                              if (_filter == e.key) return;
-                              _filter = e.key;
-                              _restart();
-                            },
-                          ),
-                        ),
-                    ],
-                  ),
+              SingleChildScrollView(
+                key: const ValueKey('owner-place-filters'),
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.fromLTRB(
+                  notebookGutter + 4,
+                  4,
+                  12,
+                  8,
+                ),
+                child: Row(
+                  spacing: 8,
+                  children: [
+                    for (final e in names.entries)
+                      ChoiceChip(
+                        key: ValueKey('owner-place-filter-${e.key.name}'),
+                        label: Text(e.value),
+                        selected: _filter == e.key,
+                        onSelected: (_) {
+                          if (_filter == e.key) return;
+                          setState(() => _filter = e.key);
+                          _restart();
+                        },
+                      ),
+                  ],
                 ),
               ),
+              if (places == null)
+                if (_loading)
+                  const Padding(
+                    padding: EdgeInsets.all(48),
+                    child: Center(child: CircularProgressIndicator.adaptive()),
+                  )
+                else
+                  Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          _error == null
+                              ? l.ownerLoadFailed
+                              : errorText(l, _error!),
+                          textAlign: TextAlign.center,
+                        ),
+                        TextButton(onPressed: _load, child: Text(l.tryAgain)),
+                      ],
+                    ),
+                  )
+              else if (places.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.all(spaceL + spaceS),
+                  child: Text(l.ownerPlacesEmpty, textAlign: TextAlign.center),
+                )
+              else ...[
+                for (final place in places) _PlaceTile(place: place),
+                if (_loadingMore)
+                  const Padding(
+                    padding: EdgeInsets.all(spaceM),
+                    child: Center(child: CircularProgressIndicator.adaptive()),
+                  ),
+              ],
             ],
           ),
         ),
-      ),
-      body: LoadView(
-        loading: _loading,
-        error: _error,
-        onReload: _load,
-        child: places == null
-            ? null
-            : places.isEmpty
-            ? ListView(
-                children: [
-                  Padding(
-                    padding: const EdgeInsets.all(spaceL + spaceS),
-                    child: Text(
-                      l.ownerPlacesEmpty,
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ],
-              )
-            : ListView.builder(
-                controller: _scroll,
-                // Vertical only: each BaseTile keeps its own spaceM from the edges, in line with the search field.
-                padding: const EdgeInsets.symmetric(vertical: spaceS),
-                itemCount: places.length + (_loadingMore ? 1 : 0),
-                itemBuilder: (_, i) => i == places.length
-                    ? const Padding(
-                        padding: EdgeInsets.all(spaceM),
-                        child: Center(
-                          child: CircularProgressIndicator.adaptive(),
-                        ),
-                      )
-                    : _PlaceTile(place: places[i]),
-              ),
       ),
     );
   }
@@ -236,68 +258,72 @@ class _OwnerPlaceListPageState extends State<OwnerPlaceListPage> {
 class _PlaceTile extends StatelessWidget {
   const _PlaceTile({required this.place});
 
-  final OwnerPlace place;
+  final OwnerPlaceGroup place;
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final p = place;
-    return BaseTile(
-      title: [p.name, if (p.label?.isNotEmpty ?? false) p.label].join(' · '),
-      subtitle: [?p.city, ?p.state].join(', '),
-      leading: PlaceThumb(placeId: p.placeId, cover: p.cover),
-      muted: p.closed,
-      tags: [
-        if (p.hidden case final h?)
-          TileTag(
-            h == OwnerPlaceHidden.handPin
-                ? l.ownerPlaceHiddenHandPin
-                : l.ownerPlaceHiddenTextOnly,
-            tone: TagTone.warn,
-          ),
-        if (p.closed) TileTag(l.ownerPlaceClosed),
-        if (p.openReports > 0)
-          TileTag(
-            l.ownerReviewReportCount(p.openReports),
-            tone: TagTone.danger,
-          ),
-        if (p.saves > 0) TileTag(l.ownerPlaceSaves(p.saves)),
-      ],
-      onTap: () => context.push('/owner/places/${p.branchId}'),
-    );
-  }
-}
-
-/// A place's cover as a small square at a row's start; no cover = a shop sign, so every row lines up.
-class PlaceThumb extends StatelessWidget {
-  const PlaceThumb({super.key, required this.placeId, required this.cover});
-
-  final String placeId;
-  final String? cover;
-
-  static const size = 56.0;
-
-  @override
-  Widget build(BuildContext context) {
     final nb = Notebook.of(context);
-    final none = ColoredBox(
-      color: nb.mist,
-      child: Icon(Icons.storefront_outlined, color: nb.inkSoft),
-    );
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(spaceS),
-      child: SizedBox.square(
-        dimension: size,
-        child: switch (cover) {
-          final c? => ShareFill(
-            key: ValueKey('owner-place-thumb-$c'),
-            id: c,
-            placeId: placeId,
-            fallback: none,
-            cacheWidth: 200, // 56 dp at up to ~3.5x
+    final p = place;
+    final location = p.locationSummary?.replaceAll(RegExp(r',\s*'), ', ');
+    final tags = [
+      if (p.hiddenHandPinBranches > 0)
+        TileTag(l.ownerPlaceHiddenHandPin, tone: TagTone.warn),
+      if (p.hiddenBranches > p.hiddenHandPinBranches)
+        TileTag(l.ownerPlaceHiddenTextOnly, tone: TagTone.warn),
+      if (p.closedBranches > 0) TileTag(l.ownerPlaceClosed),
+      if (p.openReports > 0)
+        TileTag(l.ownerReviewReportCount(p.openReports), tone: TagTone.danger),
+      if (p.saves > 0) TileTag(l.ownerPlaceSaves(p.saves)),
+    ];
+    return NotebookRow(
+      mark: Icon(
+        Icons.storefront,
+        size: 20,
+        color: p.noPinBranches < p.branchCount ? nb.pandan : nb.kunyit,
+      ),
+      trailing: p.cover == null
+          ? null
+          : Hero(
+              tag: ownerPlacePhotoTag(p.placeId),
+              createRectTween: CoverAppBar.flight,
+              flightShuttleBuilder: CoverAppBar.pageShuttle,
+              child: SharePhoto.place(p.placeId, p.cover!),
+            ),
+      onTap: () => context.push(
+        '/owner/places/group/${p.placeId}',
+        extra: p.cover == null
+            ? null
+            : OwnerPlacePhotoFlight(name: p.name, cover: p.cover!),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            p.name,
+            style: Theme.of(context).textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w600),
           ),
-          null => none,
-        },
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: Text(
+              [l.branchesShowAll(p.branchCount), ?location].join(' · '),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: Theme.of(context).textTheme.bodyMedium
+                  ?.copyWith(color: nb.inkSoft),
+            ),
+          ),
+          if (tags.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: spaceXs),
+              child: Wrap(
+                spacing: spaceXs,
+                runSpacing: spaceXs,
+                children: [for (final tag in tags) TagChip(tag)],
+              ),
+            ),
+        ],
       ),
     );
   }

@@ -6,6 +6,7 @@ import 'dart:async';
 
 import 'package:bukuresipi_flutter/core/settings/locale_controller.dart';
 import 'package:bukuresipi_flutter/core/settings/theme_controller.dart';
+import 'package:bukuresipi_flutter/core/theme/app_theme.dart';
 import 'package:bukuresipi_flutter/features/auth/domain/user.dart';
 import 'package:bukuresipi_flutter/features/auth/presentation/auth_controller.dart';
 import 'package:bukuresipi_flutter/features/auth/presentation/pages/account_page.dart';
@@ -43,6 +44,7 @@ void main() {
           ChangeNotifierProvider.value(value: theme),
         ],
         child: MaterialApp(
+          theme: AppTheme.light(), // its full-width FilledButton is what a sheet's Row must fit
           locale: const Locale('en'),
           localizationsDelegates: const [
             AppLocalizations.delegate,
@@ -57,7 +59,7 @@ void main() {
   }
 
   testWidgets(
-    'the account page: who, email not confirmed yet (resend), sign out; the rest is in Settings',
+    'the account page: who, email not confirmed yet (resend); sign out and the rest are in Settings',
     (t) async {
       await pump(t);
       expect(
@@ -74,11 +76,14 @@ void main() {
         find.text('Send confirmation email again'),
         findsNothing,
       ); // no separate row any more
-      expect(find.text('Sign out'), findsOneWidget);
+      expect(find.text('Sign out'), findsNothing); // in Settings now
       expect(
-        find.byType(CircleAvatar),
+        find.descendant(
+          of: find.byKey(const ValueKey('account-avatar')),
+          matching: find.byType(CircleAvatar),
+        ),
         findsOneWidget,
-      ); // the picture, or the initial
+      ); // the picture, or the initial (the icon tiles are CircleAvatars too)
       // Settings (language, email, password, devices, about) has its own page now.
       expect(find.byKey(const ValueKey('account-settings')), findsOneWidget);
       expect(find.text('EN'), findsNothing);
@@ -118,8 +123,22 @@ void main() {
     expect(theme.mode, ThemeMode.system);
   });
 
-  testWidgets('sign out asks first', (t) async {
+  testWidgets('the name opens in a sheet that saves it', (t) async {
     await pump(t);
+    await t.tap(find.text('Name'));
+    await t.pumpAndSettle();
+    expect(t.takeException(), isNull); // Save beside Cancel lays out
+    final rule = find.textContaining('never your email');
+    expect(t.widget<Text>(rule).maxLines, greaterThan(1)); // the name's rule wraps
+    await t.enterText(find.byType(TextField), 'Siti');
+    await t.tap(find.widgetWithText(FilledButton, 'Save'));
+    await t.pumpAndSettle();
+    expect(repo.names, ['Siti']);
+  });
+
+  testWidgets('sign out (in Settings) asks first', (t) async {
+    await pump(t, const SettingsPage());
+    await t.scrollUntilVisible(find.text('Sign out'), 200);
     await t.tap(find.text('Sign out'));
     await t.pumpAndSettle();
     await t.tap(find.text('Cancel'));

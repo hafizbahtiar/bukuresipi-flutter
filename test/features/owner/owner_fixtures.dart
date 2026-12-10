@@ -9,6 +9,7 @@ import 'package:bukuresipi_flutter/features/owner/domain/owner.dart';
 import 'package:bukuresipi_flutter/features/owner/domain/owner_repository.dart';
 import 'package:bukuresipi_flutter/features/places/domain/market.dart';
 import 'package:bukuresipi_flutter/features/places/domain/place.dart';
+import 'package:bukuresipi_flutter/features/places/domain/rating.dart';
 import 'package:bukuresipi_flutter/features/places/domain/saver.dart';
 
 Meter meter({
@@ -211,6 +212,19 @@ class FakeOwner implements OwnerRepository {
     if (placesError != null) throw placesError!;
     return placePages[cursor] ?? const OwnerPlacesPage(places: []);
   }
+
+  @override
+  Future<OwnerPlaceBranchesPage> placeBranches(String placeId) async {
+    placeBranchCalls.add(placeId);
+    return placeBranchPage;
+  }
+
+  final placeBranchCalls = <String>[];
+  var placeBranchPage = const OwnerPlaceBranchesPage(
+    place: OwnerPlaceGroup(placeId: 'p-1', name: 'Kopitiam'),
+    restaurant: PlaceRestaurant(id: 'p-1', name: 'Kopitiam'),
+    branches: [],
+  );
 
   /// Every places() call: (q, filter, cursor). [placePages] answers by cursor (null = first page).
   final placeCalls = <(String?, OwnerPlaceFilter, String?)>[];
@@ -784,42 +798,46 @@ class FakeOwner implements OwnerRepository {
 }
 
 /// One branch as GET /owner/places/:branchId sends it: two savers (one anonymous), one report.
-OwnerPlaceDetail ownerPlaceDetail({List<MarketDay> marketDays = const []}) =>
-    OwnerPlaceDetail(
-      branchId: 'b-1',
-      placeId: 'r-1',
-      name: 'Nasi Kandar Pelita',
-      restaurant: const PlaceRestaurant(
-        id: 'r-1',
-        name: 'Nasi Kandar Pelita',
-        cuisine: 'Mamak',
-      ),
-      label: 'Jalan Ampang',
-      address: 'Jalan Ampang 1',
-      city: 'Kuala Lumpur',
-      state: 'Wilayah Persekutuan',
-      lat: 3.1579,
-      lng: 101.7116,
-      pinSource: 'user',
-      cover: 'c-1',
-      savers: const [
-        OwnerSaver(
-          userId: 'u-aishah',
-          avatar: 'av-1',
-          name: 'Aishah Rahman',
-          visibility: SaveVisibility.public,
-          anonymous: true,
-          note: 'Roti canai sedap',
-        ),
-        OwnerSaver(
-          userId: 'u-lim',
-          name: 'Lim Wei',
-          visibility: SaveVisibility.family,
-          anonymous: false,
-        ),
-      ],
-      reports: const [
-        OwnerPlaceReport(field: 'address', count: 3, summary: 'Jalan Ampang 2'),
-      ],
-      marketDays: marketDays,
-    );
+OwnerPlaceDetail ownerPlaceDetail({
+  List<MarketDay> marketDays = const [],
+  RatingSummary rating = const RatingSummary(),
+}) => OwnerPlaceDetail(
+  branchId: 'b-1',
+  placeId: 'r-1',
+  name: 'Nasi Kandar Pelita',
+  restaurant: const PlaceRestaurant(
+    id: 'r-1',
+    name: 'Nasi Kandar Pelita',
+    cuisine: 'Mamak',
+  ),
+  label: 'Jalan Ampang',
+  address: 'Jalan Ampang 1',
+  city: 'Kuala Lumpur',
+  state: 'Wilayah Persekutuan',
+  lat: 3.1579,
+  lng: 101.7116,
+  pinSource: 'user',
+  cover: 'c-1',
+  branchCover: 'branch-c-1',
+  rating: rating,
+  savers: const [
+    OwnerSaver(
+      userId: 'u-aishah',
+      avatar: 'av-1',
+      name: 'Aishah Rahman',
+      visibility: SaveVisibility.public,
+      anonymous: true,
+      note: 'Roti canai sedap',
+    ),
+    OwnerSaver(
+      userId: 'u-lim',
+      name: 'Lim Wei',
+      visibility: SaveVisibility.family,
+      anonymous: false,
+    ),
+  ],
+  reports: const [
+    OwnerPlaceReport(field: 'address', count: 3, summary: 'Jalan Ampang 2'),
+  ],
+  marketDays: marketDays,
+);

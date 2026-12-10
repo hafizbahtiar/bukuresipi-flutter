@@ -6,6 +6,9 @@ Notes on how the app moves, and why each choice was made. Code references are cl
 
 **Where:** `showBaseSheet` → `_FloatingSheet` in `lib/core/widgets/base/sheets.dart`.
 
+Not for forms: a sheet you type into and save (a name, a review, a reason) is Material's standard sheet
+(`showBaseSheet(floating: false)`), which rises with the keyboard as people expect from an edit sheet.
+
 ### The idea
 
 A normal bottom sheet **slides**: the whole card starts below the screen and travels up. Every pixel moves.
@@ -29,9 +32,11 @@ An anchored mask reveal does not move the card. It **changes how much of the car
   on that line from the first frame to the last. It never moves.
 - **The mask**: the rounded card shape. Its top edge moves up and its sides spread out from the center as it opens;
   both fold back in on close. The bottom edge stays on its anchor line.
-- **The width** grows with the reveal, up to the same dynamic limit as the open sheet: the available screen width,
-  capped at 640 dp. The content is pinned to the bottom center, so rows appear from the bottom up as the card grows.
-  The last row is visible first; the title arrives last.
+- **The height** leads the reveal. The width stays fully open while at least 40% of the height remains, then folds
+  smoothly toward the anchor over the last 40%. On open, the width spreads from the anchor during the first 40% of
+  the height reveal, then stays at the same dynamic limit: available screen width, capped at 640 dp. The content is
+  pinned to the bottom center, so rows appear from the bottom up as the card grows. The last row is visible first;
+  the title arrives last.
 
 Other names you'll find for the same family: *clip reveal*, *wipe reveal*, *mask transition*, *grow from anchor*.
 iOS's Dynamic Island, context menus and the App Store's card expansion all grow from a fixed point or edge instead
@@ -52,8 +57,8 @@ The whole trick is `Align(widthFactor:, heightFactor:)`:
 ```dart
 Align(
   alignment: Alignment.bottomCenter, // content pinned to the bottom
-  widthFactor: open * drag,          // 0..1: grows from the anchor to the existing width limit
-  heightFactor: open * drag,         // 0..1: grows upward from the anchor line
+  widthFactor: (open * drag / 0.4).clamp(0, 1), // width changes only while height is below 40%
+  heightFactor: open * drag,         // leads: grows upward from the anchor line
   child: content,
 )
 ```
@@ -70,8 +75,8 @@ Align(
 - `drag` = a second controller for the finger: `drag.value -= dy / height`. Release past 30% or with a fling
   (> 700 px/s) → close; otherwise it springs back to 1.
 
-The same progress drives both dimensions, so the card widens as it opens, narrows as it closes, and follows the drag
-without the route's animation fighting it.
+The same open-and-drag progress drives both dimensions. The width follows it only below 40% height: it widens during
+the first part of opening and narrows during the last part of closing, including when the user drags the sheet.
 
 ### Things to study next
 
@@ -83,7 +88,7 @@ without the route's animation fighting it.
 ## 2. Hero flights (a photo flying between pages)
 
 **Where:** `lib/core/widgets/hero_motion.dart` (the shared path), used by `CoverAppBar` (a Home card → the recipe's
-or saved place's header; the route fades instead of flipping, `_flightPage` in `app_router.dart`) and `PhotoHero` /
+or saved place's header; the route fades instead of the standard fade-forwards, `_flightPage` in `app_router.dart`) and `PhotoHero` /
 `showPhotoDialog` (thumbnail → full photo).
 
 A `Hero` is two widgets with the same `tag` on two pages. On push, Flutter hides both, puts a copy (the *shuttle*) in
@@ -202,5 +207,12 @@ too. Ours: the arrow steps back; the system back, a tap outside and a drag down 
 ## Reduce motion
 
 With the system's "remove animations" on (`MediaQuery.disableAnimations`), the floating sheet, its steps and the nav
-bar jump to their end state and the book page flip is skipped. The hero flights and the photo viewer still animate (not done
+bar jump to their end state and the sign-in pages' book page flip is skipped. The hero flights and the photo viewer still animate (not done
 yet).
+
+## Page transitions
+
+Every page opens with Android's standard fade-forwards (`FadeForwardsPageTransitionsBuilder`, the theme's
+`pageTransitionsTheme`). Only the sign-in pages (login, register, forgot password and the email-link pages under
+`/auth/`) turn like a book (`BookPageTransitionsBuilder`, `_page(book: true)` in `app_router.dart`): the cover of the
+notebook, nowhere else. A photo opened from a card fades so its hero flight reads (section 2).

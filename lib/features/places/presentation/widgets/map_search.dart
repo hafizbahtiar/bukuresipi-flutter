@@ -8,15 +8,16 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../domain/nearby_branch.dart';
 import '../../domain/place.dart';
 
-/// Pinned branches of [places] whose restaurant name, branch label or address contains [query] (case-insensitive).
+/// Pinned food places whose name, branch label or address contains [query] (case-insensitive).
 List<(Place, Branch)> searchPins(List<Place> places, String query) {
   final q = query.trim().toLowerCase();
   if (q.isEmpty) return const [];
   bool hit(String? s) => s?.toLowerCase().contains(q) ?? false;
   return [
     for (final p in places)
-      for (final b in p.pins)
-        if (hit(p.restaurant.name) || hit(b.label) || hit(b.where)) (p, b),
+      if (p.restaurant.isFood)
+        for (final b in p.pins)
+          if (hit(p.restaurant.name) || hit(b.label) || hit(b.where)) (p, b),
   ];
 }
 
@@ -26,8 +27,8 @@ typedef PlaceSearch = Future<List<PlaceHit>> Function(
   required bool submit,
 });
 
-/// The map's search, a bar floating on the map. Your saved places first (on the phone), then other places from the
-/// server: while typing, what the app already knows; on Search, also OpenStreetMap when that is little. The results
+/// Food-place search, a bar floating on the map. Your saved food places first (on the phone), then other places from
+/// the server: while typing, what the app already knows; on Search, also OpenStreetMap when that is little. The results
 /// drop down under the bar, each row easing in; a pick goes to [onPicked] (a (Place, Branch) of yours or a
 /// [PlaceHit]) and the bar empties. Back closes the results first.
 class MapSearchBar extends StatefulWidget {

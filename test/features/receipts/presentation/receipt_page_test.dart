@@ -246,7 +246,7 @@ void main() {
     await pump(t, repo);
     final save = find.widgetWithText(FilledButton, 'Save');
     expect(t.widget<FilledButton>(save).onPressed, isNull);
-    expect(find.text('Choose a place from your book'), findsOneWidget);
+    expect(find.text('Choose a place from Saved'), findsOneWidget);
   });
 
   testWidgets('a bad amount says so and blocks Save', (t) async {

@@ -19,15 +19,19 @@ const _floatMotion = Duration(milliseconds: 340);
 /// The gap a floating sheet keeps from the screen's sides and bottom.
 const _floatGap = 12.0;
 
+/// Only animate the width while the sheet is within the last 40% of its full height.
+const _floatWidthThreshold = 0.4;
+
 /// A floating sheet whose content changes height (the next step, a list arriving): its top edge moves there.
 /// Timings as wolt_modal_sheet's pagination: the height over 300 of a step's 350 ms.
 const _resizeMotion = Duration(milliseconds: 300);
 const _stepMotion = Duration(milliseconds: 350);
 
-/// A modal bottom sheet. [floating] (default): a card held off the screen's sides and bottom, rounded all round;
-/// best for short menus. Its bottom edge stays put on an unseen line: it grows up out of it and folds back down
-/// into it (drag the handle down to close). false: the full-width sheet sliding from the screen's edge, for long
-/// pickers and forms. [builder] gives the content only (no SafeArea).
+/// A modal bottom sheet. [floating] (default): a card held off the screen's sides and bottom, rounded all round, for
+/// menus, choices, pickers and info. Its bottom edge stays put on an unseen line: it grows up out of it and folds
+/// back down into it (drag the handle down to close). false: Material's standard full-width sheet, for a form you
+/// type into and save (a name, a review, a reason): it rises above the keyboard. [builder] gives the content only
+/// (no SafeArea).
 Future<T?> showBaseSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
@@ -39,7 +43,11 @@ Future<T?> showBaseSheet<T>(
       isScrollControlled: true, // as tall as its content, up to the screen
       useSafeArea: true,
       sheetAnimationStyle: sheetMotion,
-      builder: (sheet) => SafeArea(child: builder(sheet)),
+      // The standard sheet stays under the keyboard by itself: lift the form above it.
+      builder: (sheet) => Padding(
+        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheet).bottom),
+        child: SafeArea(child: builder(sheet)),
+      ),
     );
   }
   // Not showModalBottomSheet: its sheet can only slide in from the screen's edge.
@@ -131,20 +139,28 @@ class _FloatingSheetState extends State<_FloatingSheet>
             onVerticalDragEnd: _dragEnd,
             child: AnimatedBuilder(
               animation: Listenable.merge([_open, _drag]),
-              // The bottom-center anchor stays put as the card grows up and out; its sides spread from center.
-              builder: (context, content) => Material(
-                color: nb.paper,
-                elevation: 8,
-                shadowColor: nb.ink.withValues(alpha: 0.35),
-                borderRadius: BorderRadius.circular(28),
-                clipBehavior: Clip.antiAlias,
-                child: Align(
-                  alignment: Alignment.bottomCenter,
-                  widthFactor: (_open.value * _drag.value).clamp(0.0, 1.0),
-                  heightFactor: (_open.value * _drag.value).clamp(0.0, 1.0),
-                  child: content,
-                ),
-              ),
+              // The height leads: the card unfolds upward first, then its sides spread from the anchor.
+              builder: (context, content) {
+                final reveal = (_open.value * _drag.value)
+                    .clamp(0.0, 1.0)
+                    .toDouble();
+                final width = (reveal / _floatWidthThreshold)
+                    .clamp(0.0, 1.0)
+                    .toDouble();
+                return Material(
+                  color: nb.paper,
+                  elevation: 8,
+                  shadowColor: nb.ink.withValues(alpha: 0.35),
+                  borderRadius: BorderRadius.circular(28),
+                  clipBehavior: Clip.antiAlias,
+                  child: Align(
+                    alignment: Alignment.bottomCenter,
+                    widthFactor: width,
+                    heightFactor: reveal,
+                    child: content,
+                  ),
+                );
+              },
               child: Column(
                 key: _content,
                 mainAxisSize: MainAxisSize.min,

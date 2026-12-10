@@ -74,13 +74,18 @@ class _FamilyPageState extends State<FamilyPage> {
   Future<void> _rename(Family f) async {
     final l = AppLocalizations.of(context);
     final family = context.read<FamilyController>();
-    final name = await askText(
+    final entered = await showBaseTextInputSheet(
       context,
       title: l.familyRename,
       message: l.familyNameAsk,
       initial: f.name,
+      maxLength: 40,
+      textCapitalization: TextCapitalization.words,
+      fieldKey: const ValueKey('family-name'),
+      decoration: const InputDecoration(),
     );
-    if (name == null) return;
+    final name = entered?.trim();
+    if (name == null || name.isEmpty) return;
     if (!validName(name)) return _snack(l.errName);
     await _run(() => family.rename(name));
   }

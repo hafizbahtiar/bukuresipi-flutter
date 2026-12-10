@@ -59,6 +59,7 @@ class _NearbySheetState extends State<NearbySheet> {
 
   Future<void> _report() => showBaseSheet<void>(
     context,
+    floating: false,
     builder: (_) => PlaceReportSheet(
       subject: ReportSubject.fromNearby(widget.place),
       onSubmit: (draft) => context.read<PlacesController>().report(draft),

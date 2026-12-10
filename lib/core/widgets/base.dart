@@ -16,5 +16,6 @@ export 'base/menus.dart';
 export 'base/owner.dart';
 export 'base/picker.dart';
 export 'base/sheets.dart';
+export 'base/text_input_sheet.dart';
 export 'base/tabs.dart';
 export 'base/tiles.dart';

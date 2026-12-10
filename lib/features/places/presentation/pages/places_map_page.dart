@@ -1056,56 +1056,58 @@ class _PlacesMapPageState extends State<PlacesMapPage>
   );
 
   /// Places with no pin, each with Find location / Set on map. Rebuilds as places get pinned: a found one leaves.
-  Widget _unpinnedList(AppLocalizations l) => Consumer<PlacesController>(
-    builder: (context, places, _) {
-      final text = Theme.of(context).textTheme;
-      return ListView(
-        shrinkWrap: true,
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, spaceS),
-            child: Text(
-              l.unpinnedHelp,
-              style: text.bodyMedium?.copyWith(
-                color: Notebook.of(context).inkSoft,
-              ),
-            ),
-          ),
-          for (final p in places.unpinned)
-            ListTile(
-              leading: const PinMark(pinned: false),
-              onTap: () => context.push('/places/${p.id}'),
-              title: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    p.restaurant.name,
-                    style: text.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+  Widget _unpinnedList(AppLocalizations l, double bottomPadding) =>
+      Consumer<PlacesController>(
+        builder: (context, places, _) {
+          final text = Theme.of(context).textTheme;
+          return ListView(
+            shrinkWrap: true,
+            padding: EdgeInsets.only(bottom: bottomPadding),
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, spaceS),
+                child: Text(
+                  l.unpinnedHelp,
+                  style: text.bodyMedium?.copyWith(
+                    color: Notebook.of(context).inkSoft,
                   ),
-                  if (p.savedBranch case final b?) ...[
-                    if (b.label != null && b.label != p.restaurant.name)
-                      Text(b.label!, style: text.bodySmall),
-                    UnpinnedActions(place: p, branch: b),
-                  ],
-                ],
+                ),
               ),
-            ),
-        ],
+              for (final p in places.unpinned)
+                ListTile(
+                  leading: const PinMark(pinned: false),
+                  onTap: () => context.push('/places/${p.id}'),
+                  title: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        p.restaurant.name,
+                        style: text.titleMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      if (p.savedBranch case final b?) ...[
+                        if (b.label != null && b.label != p.restaurant.name)
+                          Text(b.label!, style: text.bodySmall),
+                        UnpinnedActions(place: p, branch: b),
+                      ],
+                    ],
+                  ),
+                ),
+            ],
+          );
+        },
       );
-    },
-  );
 
   /// The sheet's list: near me (the phone's location), and the places with no pin.
-  Widget _nearbyList(AppLocalizations l) {
+  Widget _nearbyList(AppLocalizations l, double bottomPadding) {
     final nb = Notebook.of(context);
     final text = Theme.of(context).textTheme;
     final shown = _nearby;
     final unpinned = _places.unpinned.length;
     return ListView(
       key: const ValueKey('map-sheet-list'),
-      padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, spaceM),
+      padding: EdgeInsets.fromLTRB(spaceM, 0, spaceM, spaceM + bottomPadding),
       children: [
         Row(
           children: [
@@ -1161,9 +1163,12 @@ class _PlacesMapPageState extends State<PlacesMapPage>
     );
   }
 
-  Widget _sheetContent(AppLocalizations l) => switch (_selected) {
-    null => _nearbyList(l),
-    _unpinned => _unpinnedList(l),
+  Widget _sheetContent(
+    AppLocalizations l,
+    double bottomPadding,
+  ) => switch (_selected) {
+    null => _nearbyList(l, bottomPadding),
+    _unpinned => _unpinnedList(l, bottomPadding),
     final NearbyBranch n => _nearbySheet(n),
     (final Place p, final Branch? b) => PinSheet(place: p, branch: b),
     final PlaceHit h => SearchHitSheet(hit: h, places: _places),
@@ -1205,7 +1210,12 @@ class _PlacesMapPageState extends State<PlacesMapPage>
     // sheet (resizing a native map view stutters).
     final belowBar =
         MediaQuery.paddingOf(context).top + 8 + MapSearchBar.height + 12;
-    // Lowered, the sheet keeps its handle and the first line of what it shows.
+    // This map Scaffold doesn't resize for the keyboard, so its body can extend behind system UI and Home's nav.
+    // Reserve that area for the sheet content while leaving the sheet surface anchored to the screen bottom.
+    final sheetContentBottom = side
+        ? MediaQuery.paddingOf(context).bottom
+        : navRoom(context);
+    // Keep the existing peek size: handle, first line, and the body's bottom inset.
     final peek =
         36 +
         MediaQuery.textScalerOf(context).scale(48) +
@@ -1308,6 +1318,7 @@ class _PlacesMapPageState extends State<PlacesMapPage>
                 child: MapSheet(
                   controller: _sheet,
                   peek: peek,
+                  contentBottomInset: sheetContentBottom,
                   // Full: [spaceM] under the search bar, so the bar does not sit on the sheet's edge.
                   top: belowBar - 12 + spaceM,
                   shown: _shown,
@@ -1315,7 +1326,7 @@ class _PlacesMapPageState extends State<PlacesMapPage>
                   onClose: _closed,
                   child: KeyedSubtree(
                     key: ValueKey(_shown),
-                    child: _sheetContent(l),
+                    child: _sheetContent(l, sheetContentBottom),
                   ),
                 ),
               ),

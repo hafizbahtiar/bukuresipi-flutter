@@ -56,7 +56,7 @@ void main() {
       ]);
       await t.pump();
       await t.pump();
-      expect(find.textContaining('in your book in a minute'), findsOneWidget);
+      expect(find.textContaining('appear in Saved in a moment'), findsOneWidget);
       // The clipping names what was shared, read from the link.
       expect(find.text('Your TikTok post'), findsOneWidget);
       expect(find.text('Taking you back…'), findsOneWidget);

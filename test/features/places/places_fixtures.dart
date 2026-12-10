@@ -70,6 +70,9 @@ Place place({
   bool mine = true,
   SaveVisibility visibility = SaveVisibility.family,
   bool anonymous = false,
+  String? restaurantCover,
+  String? branchCover,
+  String? shareId,
   List<({String? name, bool isMe, String? userId, String? avatar})> savedBy =
       const [],
 }) => Place(
@@ -78,6 +81,7 @@ Place place({
   anonymous: anonymous,
   mine: mine,
   savedBy: savedBy,
+  shareId: shareId,
   visited: visited,
   regular: regular,
   sourceUrl: sourceUrl,
@@ -92,6 +96,7 @@ Place place({
     halalSourceUrl: halal == null
         ? null
         : 'https://www.tiktok.com/@makan/video/1',
+    cover: restaurantCover,
     halalBrand: brand,
   ),
   branches: [
@@ -101,6 +106,7 @@ Place place({
       lat: lat,
       lng: lat == null ? null : 101.7,
       pinSource: lat == null ? null : 'osm',
+      cover: branchCover,
       rating: rating ?? const RatingSummary(),
       halalCert: cert,
     ),

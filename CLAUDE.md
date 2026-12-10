@@ -86,12 +86,15 @@ back to the gaps), or makes a name that is another food its own ingredient ("lim
 ## House components (`core/widgets/`; use them, never a native copy)
 
 `import '.../core/widgets/base.dart'` gives all of `base/`:
-- `sheets.dart` - `showBaseSheet` (floating by default; it draws the handle and keeps itself above the keyboard,
-  so a sheet's content never pads for `viewInsets`; a change of its content's height moves its top edge),
+- `sheets.dart` - `showBaseSheet`. Which sheet: a form you type into and save (edit name, review, report reason,
+  owner edits; anything with a text field to fill) = `floating: false`, Material's standard full-width sheet. Every
+  other sheet (menus, choices, info, pickers whose search box only filters a list, the Add menu with its link step)
+  = the floating sheet (default). Both keep themselves above the keyboard, so a sheet's content never pads for
+  `viewInsets`; a change of a floating sheet's content height moves its top edge.
   `SheetSwitcher` (steps inside one sheet: a menu, then the picked row's next step; never close a sheet to open
   the next one; `docs/motion.md` 5; each step's `SheetStepTitle` has Back to the step before, sliding the other
   way), `PhotoSourceTiles` (camera or photos, as a step) and `showPhotoSourceSheet`
-  (the same as a sheet of its own). Never `showModalBottomSheet`.
+  (the same as a sheet of its own). Never `showModalBottomSheet` directly (`floating: false` is it).
 - `dialog.dart` - `showBaseDialog(message, tone: DialogTone.info|confirm|danger)`. Never `showDialog`/`AlertDialog`.
 - `picker.dart` - `showBasePicker`, `PickerField`. `menus.dart` - `MenuAction`, `MoreMenu`, `showActionSheet`
   (a ⋮ opens this, never a Material popup menu).
@@ -100,6 +103,7 @@ back to the gaps), or makes a name that is another food its own ingredient ("lim
 - Others: `notebook.dart` (`NotebookTitle`, the older `NotebookPage`/`NotebookRow`/`NotebookHeading`/
   `NotebookSegmented` page look), `wide_page.dart`, `cover_app_bar.dart`, `hero_motion.dart`, `photo_sheet.dart`,
   `load_view.dart`, `skeleton.dart`, `glass_bar.dart`. Motion and why: `docs/motion.md`.
+  Page transitions: the standard fade-forwards everywhere; the book turn only on the sign-in pages (`_page(book: true)`).
 
 ## UI rules
 

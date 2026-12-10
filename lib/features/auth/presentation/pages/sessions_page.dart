@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
-
-import '../../../../core/widgets/base.dart';
-
 import 'package:provider/provider.dart';
 
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/app_theme_constant.dart';
+import '../../../../core/widgets/base.dart';
 import '../../../../core/widgets/notebook.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../data/auth_api.dart';
@@ -173,10 +172,18 @@ class _SessionsPageState extends State<SessionsPage> {
                       ),
                     if (sessions.length > 1)
                       Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: OutlinedButton(
-                          onPressed: _endOthers,
-                          child: Text(l.sessionsEndOthers),
+                        padding: EdgeInsets.fromLTRB(
+                          notebookGutter + 10,
+                          spaceM,
+                          spaceM,
+                          spaceM,
+                        ),
+                        child: SizedBox(
+                          width: double.infinity,
+                          child: OutlinedButton(
+                            onPressed: _endOthers,
+                            child: Text(l.sessionsEndOthers),
+                          ),
                         ),
                       ),
                   ],

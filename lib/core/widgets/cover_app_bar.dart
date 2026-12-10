@@ -3,12 +3,13 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import '../theme/app_theme_constant.dart';
 import 'hero_motion.dart';
 
 /// A page's photo as its top bar: full width at the top, about 4:3, zooming on overscroll and drifting slower than
-/// the page (parallax) as it scrolls away, then a plain paper bar with [title]. Pinned: the back button is always in
-/// reach, on a paper chip so it reads over any photo. The photo is wrapped in a [Hero] ([heroTag]) so a card's photo
-/// can fly into it; the flight shows the card's own picture (already decoded) both ways.
+/// the page (parallax) as it scrolls away, then a plain paper bar with [title]. Pinned: when [showBack] is true, the
+/// back button stays in reach on a paper chip so it reads over any photo. The photo is wrapped in a [Hero] ([heroTag])
+/// so a card's photo can fly into it; the flight shows the card's own picture (already decoded) both ways.
 class CoverAppBar extends StatelessWidget {
   const CoverAppBar({
     super.key,
@@ -17,6 +18,9 @@ class CoverAppBar extends StatelessWidget {
     this.heroTag,
     this.actions = const [],
     this.height,
+    this.showBack = true,
+    this.fadeToBackground = false,
+    this.overlay,
   });
 
   final Widget photo;
@@ -25,6 +29,17 @@ class CoverAppBar extends StatelessWidget {
 
   /// The bar's right side (e.g. a MoreMenu), each on the same paper chip as back.
   final List<Widget> actions;
+
+  /// Whether to show the pinned back button. Root tabs use a cover without a back action.
+  final bool showBack;
+
+  /// Fade the photo into the page surface along its lower edge.
+  final bool fadeToBackground;
+
+  /// Drawn over the photo's bottom-left corner, inside the bar (a profile's avatar): with [fadeToBackground] and a
+  /// [height] that leaves room below the photo, it reads as overlapping the photo's edge while every pixel of it
+  /// still takes taps (a widget hanging below a sliver gets none there). Opt-in: null on every other page.
+  final Widget? overlay;
 
   /// The open height; null = [heightFor] the screen (a photo). A placeholder with no photo is shorter.
   final double? height;
@@ -90,9 +105,12 @@ class CoverAppBar extends StatelessWidget {
       surfaceTintColor: Colors.transparent,
       foregroundColor: nb.ink,
       automaticallyImplyLeading: false,
-      leading: const _Chip(child: BackButton()),
+      leading: showBack ? const _Chip(child: BackButton()) : null,
       actions: [
-        for (final a in actions) _Chip(child: a),
+        for (var i = 0; i < actions.length; i++) ...[
+          if (i > 0) const SizedBox(width: 8),
+          _Chip(child: actions[i]),
+        ],
         const SizedBox(width: 8),
       ],
       title: _CollapsedTitle(title),
@@ -120,6 +138,24 @@ class CoverAppBar extends StatelessWidget {
                 ),
               ),
             ),
+            if (fadeToBackground)
+              // From the page's own colour at alpha 0 (Colors.transparent is black: it greys the middle into a
+              // band), eased over several stops so no edge shows where the photo ends.
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: const [0.45, 0.62, 0.76, 0.88, 1],
+                    colors: [
+                      for (final a in const [0.0, 0.2, 0.55, 0.88, 1.0])
+                        nb.paper.withValues(alpha: a),
+                    ],
+                  ),
+                ),
+              ),
+            if (overlay case final o?)
+              Positioned(left: spaceM, bottom: 0, child: o),
           ],
         ),
       ),

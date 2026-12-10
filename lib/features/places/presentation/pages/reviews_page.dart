@@ -107,6 +107,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
     if (!mounted) return;
     await showBaseSheet<bool>(
       context,
+      floating: false,
       builder: (_) => ReviewSheet(
         initialStars: page.rating.mine ?? 5,
         initialText: own?.text,
@@ -155,6 +156,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
     final places = context.read<PlacesController>();
     final reported = await showBaseSheet<bool>(
       context,
+      floating: false,
       builder: (_) => ReportReviewSheet(
         onSubmit: (reason, note) =>
             places.reportReview(review.id, reason, note),

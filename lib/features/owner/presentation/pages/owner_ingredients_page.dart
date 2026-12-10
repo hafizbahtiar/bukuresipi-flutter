@@ -62,6 +62,7 @@ class _OwnerIngredientsPageState extends State<OwnerIngredientsPage> {
     final l = AppLocalizations.of(context);
     final linked = await showBaseSheet<int>(
       context,
+      floating: false,
       builder: (_) => IngredientGapSheet(gap: gap, categories: _categories),
     );
     if (linked == null || !mounted) return;

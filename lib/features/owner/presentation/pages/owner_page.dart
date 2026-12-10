@@ -15,6 +15,8 @@ import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/notebook.dart';
 import '../../../../core/widgets/load_view.dart';
 
+enum _OwnerPageSection { functions, usage }
+
 /// Owner overview: counts, and each outside service's use this month against its cap (tap to change it).
 class OwnerPage extends StatefulWidget {
   const OwnerPage({super.key, this.usageOnly = false});
@@ -30,6 +32,7 @@ class _OwnerPageState extends State<OwnerPage> {
   OwnerStats? _stats;
   Object? _error;
   bool _loading = true;
+  _OwnerPageSection _section = _OwnerPageSection.functions;
 
   @override
   void initState() {
@@ -60,6 +63,7 @@ class _OwnerPageState extends State<OwnerPage> {
     final messenger = ScaffoldMessenger.of(context);
     final change = await showBaseSheet<(int, String, bool)>(
       context,
+      floating: false,
       builder: (_) => _MeterSheet(meter: m),
     );
     if (change == null) return;
@@ -80,6 +84,86 @@ class _OwnerPageState extends State<OwnerPage> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final s = _stats;
+    final functions = [
+      NotebookHeading(l.ownerActivitySection),
+      _Ledger(
+        label: l.ownerUsers,
+        value: s?.usersTotal,
+        note: s == null ? null : l.ownerNewSuffix(s.usersNewThisWeek),
+        onTap: () => context.push('/owner/users'),
+      ),
+      _Ledger(label: l.ownerSharesToday, value: s?.sharesToday),
+      _Ledger(
+        label: l.ownerFailedToday,
+        value: s?.failedToday,
+        warn: (s?.failedToday ?? 0) > 0,
+        onTap: () => context.push('/owner/shares'),
+      ),
+      NotebookHeading(l.ownerPlacesReviewSection),
+      _Ledger(label: l.ownerPlaces, onTap: () => context.push('/owner/places')),
+      _Ledger(
+        label: l.ownerReports,
+        value: s?.reportsOpen,
+        note: s == null ? null : l.ownerReportReadyCount(s.reportsReady),
+        onTap: () => context.push('/owner/reports'),
+      ),
+      _Ledger(
+        label: l.ownerReviewReports,
+        value: s?.reviewReportsOpen,
+        onTap: () => context.push('/owner/review-reports'),
+      ),
+      _Ledger(label: l.ownerHidden, onTap: () => context.push('/owner/hidden')),
+      _Ledger(
+        label: l.ownerRatingBursts,
+        value: s?.ratingBursts,
+        warn: (s?.ratingBursts ?? 0) > 0,
+        onTap: () => context.push('/owner/rating-bursts'),
+      ),
+      NotebookHeading(l.ownerContentSection),
+      _Ledger(
+        label: l.ownerIngredientGaps,
+        onTap: () => context.push('/owner/ingredients'),
+      ),
+      _Ledger(
+        label: l.ownerIngredientList,
+        onTap: () => context.push('/owner/ingredients-all'),
+      ),
+      _Ledger(
+        label: l.ownerCatalogue,
+        onTap: () => context.push('/owner/catalogue'),
+      ),
+      _Ledger(label: l.ownerAi, onTap: () => context.push('/owner/ai')),
+      NotebookHeading(l.ownerCommunitySection),
+      _Ledger(
+        label: l.ownerTesters,
+        value: s?.testers,
+        onTap: () => context.push('/owner/testers'),
+      ),
+      _Ledger(
+        label: l.ownerMessages,
+        onTap: () => context.push('/owner/messages'),
+      ),
+    ];
+    final usage = [
+      NotebookHeading(l.ownerMeters),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(notebookGutter + 10, 0, 20, 8),
+        child: Text(
+          l.ownerMetersHelp,
+          style: Theme.of(context).textTheme.bodySmall
+              ?.copyWith(color: Notebook.of(context).inkSoft),
+        ),
+      ),
+      if (s != null)
+        for (final m in s.meters) _MeterTile(meter: m, onTap: () => _edit(m)),
+    ];
+
+    Widget usageList() => ListView(
+      key: const PageStorageKey<String>('owner-usage-list'),
+      padding: const EdgeInsets.only(bottom: 32),
+      children: usage,
+    );
+
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 76,
@@ -92,104 +176,50 @@ class _OwnerPageState extends State<OwnerPage> {
         child: s == null
             ? null
             : NotebookPage(
-                child: ListView(
-                  padding: const EdgeInsets.only(bottom: 32),
-                  children: [
-                    if (!widget.usageOnly) ...[
-                      _Ledger(
-                        label: l.ownerUsers,
-                        value: s.usersTotal,
-                        note: l.ownerNewSuffix(s.usersNewThisWeek),
-                        onTap: () => context.push('/owner/users'),
+                child: widget.usageOnly
+                    ? usageList()
+                    : Column(
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(
+                              notebookGutter + 10,
+                              spaceS,
+                              spaceM,
+                              spaceS,
+                            ),
+                            child: NotebookSegmented<_OwnerPageSection>(
+                              segments: [
+                                NotebookSegment(
+                                  value: _OwnerPageSection.functions,
+                                  label: l.ownerFunctions,
+                                ),
+                                NotebookSegment(
+                                  value: _OwnerPageSection.usage,
+                                  label: l.usageTitle,
+                                ),
+                              ],
+                              selected: _section,
+                              onChanged: (section) =>
+                                  setState(() => _section = section),
+                            ),
+                          ),
+                          Expanded(
+                            child: IndexedStack(
+                              index: _section.index,
+                              children: [
+                                ListView(
+                                  key: const PageStorageKey<String>(
+                                    'owner-functions-list',
+                                  ),
+                                  padding: const EdgeInsets.only(bottom: 32),
+                                  children: functions,
+                                ),
+                                usageList(),
+                              ],
+                            ),
+                          ),
+                        ],
                       ),
-                      _Ledger(label: l.ownerSharesToday, value: s.sharesToday),
-                      _Ledger(
-                        label: l.ownerFailedToday,
-                        value: s.failedToday,
-                        warn: s.failedToday > 0,
-                        onTap: () => context.push('/owner/shares'),
-                      ),
-                      _Ledger(
-                        label: l.ownerReports,
-                        value: s.reportsOpen,
-                        note: l.ownerReportReadyCount(s.reportsReady),
-                        onTap: () => context.push('/owner/reports'),
-                      ),
-                      _Ledger(
-                        label: l.ownerPlaces,
-                        onTap: () => context.push('/owner/places'),
-                      ),
-                      _Ledger(
-                        label: l.ownerReviewReports,
-                        value: s.reviewReportsOpen,
-                        onTap: () => context.push('/owner/review-reports'),
-                      ),
-                      _Ledger(
-                        label: l.ownerHidden,
-                        onTap: () => context.push('/owner/hidden'),
-                      ),
-                      _Ledger(
-                        label: l.ownerRatingBursts,
-                        value: s.ratingBursts,
-                        warn: s.ratingBursts > 0,
-                        onTap: () => context.push('/owner/rating-bursts'),
-                      ),
-                      _Ledger(
-                        label: l.ownerTesters,
-                        value: s.testers,
-                        onTap: () => context.push('/owner/testers'),
-                      ),
-                      _Ledger(
-                        label: l.ownerIngredientGaps,
-                        onTap: () => context.push('/owner/ingredients'),
-                      ),
-                      _Ledger(
-                        label: l.ownerIngredientList,
-                        onTap: () => context.push('/owner/ingredients-all'),
-                      ),
-                      _Ledger(
-                        label: l.ownerCatalogue,
-                        onTap: () => context.push('/owner/catalogue'),
-                      ),
-                      _Ledger(
-                        label: l.ownerAi,
-                        onTap: () => context.push('/owner/ai'),
-                      ),
-                      _Ledger(
-                        label: l.ownerMessages,
-                        onTap: () => context.push('/owner/messages'),
-                      ),
-                    ],
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        notebookGutter + 10,
-                        28,
-                        20,
-                        4,
-                      ),
-                      child: Text(
-                        l.ownerMeters,
-                        style: Theme.of(context).textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                        notebookGutter + 10,
-                        0,
-                        20,
-                        8,
-                      ),
-                      child: Text(
-                        l.ownerMetersHelp,
-                        style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(color: Notebook.of(context).inkSoft),
-                      ),
-                    ),
-                    for (final m in s.meters)
-                      _MeterTile(meter: m, onTap: () => _edit(m)),
-                  ],
-                ),
               ),
       ),
     );

@@ -31,7 +31,8 @@ import '../widgets/feed_card.dart';
 import '../widgets/feed_empty.dart';
 import '../../../places/presentation/location.dart';
 import '../../../places/presentation/pages/place_detail_page.dart'
-    show PlacePhotoFlight, placePhotoTag;
+    show PlacePhotoFlight;
+import '../../../places/presentation/place_photo_tag.dart';
 import '../../../places/presentation/places_controller.dart';
 import '../../../places/presentation/widgets/markets_card.dart';
 import '../../../places/presentation/widgets/nearby_sheet.dart';

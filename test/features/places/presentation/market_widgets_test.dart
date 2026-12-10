@@ -245,18 +245,19 @@ void main() {
       onSave: (_, _) async {},
     );
 
-    testWidgets('the owner gets Days for a market, with what is saved', (
-      t,
-    ) async {
-      repo.schedule = (market: true, days: const [sat]);
-      await pump(t, page());
-      await t.tap(find.text('Days'));
-      await t.pumpAndSettle();
-      expect(find.text('Saturday'), findsOneWidget);
-    });
+    testWidgets(
+      'the owner gets a market\'s days under Business, with what is saved',
+      (t) async {
+        repo.schedule = (market: true, days: const [sat]);
+        await pump(t, page());
+        await t.tap(find.text('Business'));
+        await t.pumpAndSettle();
+        expect(find.text('Saturday'), findsOneWidget);
+      },
+    );
 
     testWidgets(
-      'any other place gets Hours (a break = two rows); a user gets neither',
+      'any other place gets opening hours under Business (a break = two rows); a user gets neither',
       (t) async {
         repo.schedule = (
           market: false,
@@ -266,8 +267,7 @@ void main() {
           ],
         );
         await pump(t, page());
-        expect(find.text('Days'), findsNothing);
-        await t.tap(find.text('Hours'));
+        await t.tap(find.text('Business'));
         await t.pumpAndSettle();
         expect(find.text('Opening hours'), findsWidgets);
         expect(find.text('Monday'), findsNWidgets(2));
@@ -276,8 +276,8 @@ void main() {
           const SizedBox(),
         ); // a new page, not the owner's state
         await pump(t, page(owner: false));
-        expect(find.text('Days'), findsNothing);
-        expect(find.text('Hours'), findsNothing);
+        expect(find.text('Business'), findsNothing);
+        expect(find.text('Saturday'), findsNothing);
       },
     );
   });

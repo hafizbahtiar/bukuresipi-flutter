@@ -33,26 +33,21 @@ class CaloriesSectionState extends State<CaloriesSection> {
   Future<(DailyCalories, CalorieDays)> _load() =>
       (_repo.calories(), _repo.calorieDays(days: _range)).wait;
 
-  /// The daily target dialog; empty = none.
+  /// The daily target sheet; empty = none.
   Future<void> _setTarget(int? current) async {
     final l = AppLocalizations.of(context);
-    final field = TextEditingController(text: current?.toString() ?? '');
-    final ok = await showBaseDialog(
+    final entered = await showBaseTextInputSheet(
       context,
       title: l.caloriesTarget,
       message: l.caloriesTargetRange,
       confirmLabel: l.save,
-      content: TextField(
-        key: const ValueKey('kcal-target'),
-        controller: field,
-        autofocus: true,
-        keyboardType: TextInputType.number,
-        decoration: const InputDecoration(suffixText: 'kcal'),
-      ),
+      initial: current?.toString() ?? '',
+      fieldKey: const ValueKey('kcal-target'),
+      keyboardType: TextInputType.number,
+      decoration: const InputDecoration(suffixText: 'kcal'),
     );
-    // Not disposed here: the dialog's closing animation still shows the field.
-    final text = field.text.trim();
-    if (!ok || !mounted) return;
+    if (entered == null || !mounted) return;
+    final text = entered.trim();
     final kcal = int.tryParse(text);
     if (text.isNotEmpty && (kcal == null || kcal < 500 || kcal > 10000)) {
       ScaffoldMessenger.of(context)

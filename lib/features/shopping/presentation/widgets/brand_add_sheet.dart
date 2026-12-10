@@ -17,6 +17,7 @@ Future<void> showBrandAddSheet(
   VoidCallback? onChanged,
 }) => showBaseSheet<void>(
   context,
+  floating: false,
   builder: (_) => BrandAddSheet(onChanged: onChanged),
 );
 

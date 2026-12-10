@@ -118,7 +118,7 @@ void main() {
       expect(find.text('santan · 82% sure'), findsOneWidget);
       expect(find.text('not in the catalogue'), findsOneWidget);
       expect(find.text('7 steps, on the recipe\'s page'), findsOneWidget);
-      await t.tap(find.text('Save to my book'));
+      await t.tap(find.text('Save to my collection'));
       await t.pumpAndSettle();
       expect(fakes.shares.sent, ['link:https://masak.example.my/kari-ayam']);
     },

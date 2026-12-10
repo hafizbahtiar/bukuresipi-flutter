@@ -20,12 +20,13 @@ import '../../domain/nearby_branch.dart';
 import '../../domain/nearby_math.dart';
 import '../location.dart';
 import '../places_controller.dart';
+import '../place_photo_tag.dart';
 import '../widgets/nearby_card.dart';
 import '../widgets/nearby_sheet.dart';
 import '../../../shares/presentation/widgets/share_image.dart';
 import '../../../recipes/presentation/pages/recipe_detail_page.dart'
     show RecipePreview, recipePhotoTag;
-import 'place_detail_page.dart' show PlacePhotoFlight, placePhotoTag;
+import 'place_detail_page.dart' show PlacePhotoFlight;
 import '../widgets/visibility_choice.dart';
 
 enum PlacesFilter { all, mine, family }

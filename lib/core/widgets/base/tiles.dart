@@ -234,6 +234,57 @@ class BaseTile extends StatelessWidget {
   }
 }
 
+/// A card of settings rows with hairlines between them, as in Android's settings (Account, Settings). No border: a
+/// soft fill, ink at 5 % over the paper, so it is a neutral grey on the white page and a lifted grey in the dark theme
+/// (the mist fill read as a green smudge). Hairlines are inset the same on both sides, so they sit centred.
+class TileGroup extends StatelessWidget {
+  const TileGroup(
+    this.tiles, {
+    super.key,
+    this.margin = const EdgeInsets.symmetric(
+      horizontal: spaceM,
+      vertical: spaceXs,
+    ),
+  });
+
+  final List<Widget> tiles;
+  final EdgeInsetsGeometry margin;
+
+  @override
+  Widget build(BuildContext context) => Card(
+    elevation: 0,
+    color: Color.alphaBlend(
+      Notebook.of(context).ink.withValues(alpha: 0.05),
+      Notebook.of(context).paper,
+    ),
+    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    margin: margin,
+    clipBehavior: Clip.antiAlias,
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        for (final (i, tile) in tiles.indexed) ...[
+          if (i > 0)
+            const Divider(height: 1, indent: spaceM, endIndent: spaceM),
+          tile,
+        ],
+      ],
+    ),
+  );
+}
+
+/// The "opens a page" mark at the end of a [TileGroup] row.
+class TileChevron extends StatelessWidget {
+  const TileChevron({super.key});
+
+  @override
+  Widget build(BuildContext context) => Icon(
+    Icons.chevron_right_rounded,
+    size: 22, // as BaseTile.icon's glyph
+    color: Theme.of(context).colorScheme.onSurfaceVariant,
+  );
+}
+
 /// A tinted note explaining a section to people who may not know the term (e.g. what allergens are).
 class InfoCard extends StatelessWidget {
   const InfoCard({

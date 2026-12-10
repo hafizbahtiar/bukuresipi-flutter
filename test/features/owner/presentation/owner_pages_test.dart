@@ -12,6 +12,7 @@ import 'package:bukuresipi_flutter/features/owner/presentation/pages/owner_messa
 import 'package:bukuresipi_flutter/features/owner/presentation/pages/owner_ingredients_page.dart';
 import 'package:bukuresipi_flutter/features/owner/presentation/pages/owner_page.dart';
 import 'package:bukuresipi_flutter/features/owner/presentation/pages/owner_places_page.dart';
+import 'package:bukuresipi_flutter/features/owner/presentation/pages/owner_place_group_page.dart';
 import 'package:bukuresipi_flutter/features/owner/presentation/pages/owner_rating_bursts_page.dart';
 import 'package:bukuresipi_flutter/features/owner/presentation/pages/owner_reports_page.dart';
 import 'package:bukuresipi_flutter/features/owner/presentation/pages/owner_testers_page.dart';
@@ -30,6 +31,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/widgets/owner_panel.dart';
+import 'package:bukuresipi_flutter/features/places/domain/place.dart';
 import 'package:provider/provider.dart';
 
 import '../owner_fixtures.dart';
@@ -74,10 +76,8 @@ void main() {
     (t) async {
       await pump(t, const OwnerPage());
       expect(find.text('12'), findsOneWidget);
-      await t.scrollUntilVisible(
-        find.text('Nominatim'),
-        200,
-      ); // below the owner's rows
+      await t.tap(find.text('Usage'));
+      await t.pumpAndSettle();
       expect(find.text('Nominatim'), findsOneWidget);
       expect(find.text('90 / 100 a month'), findsOneWidget);
     },
@@ -233,25 +233,25 @@ void main() {
   });
 
   group('places list', () {
-    OwnerPlace place(
+    OwnerPlaceGroup place(
       String id,
       String name, {
+      int branches = 1,
       int saves = 0,
       int reports = 0,
       OwnerPlaceHidden? hidden,
       bool closed = false,
-      String? label,
-    }) => OwnerPlace(
-      branchId: id,
+    }) => OwnerPlaceGroup(
       placeId: 'p$id',
       name: name,
-      label: label,
-      city: 'Ipoh',
-      state: 'Perak',
+      locationSummary: 'Ipoh, Perak',
+      branchCount: branches,
       saves: saves,
       openReports: reports,
-      hidden: hidden,
-      closed: closed,
+      hiddenBranches: hidden == null ? 0 : 1,
+      handPinBranches: hidden == OwnerPlaceHidden.handPin ? 1 : 0,
+      hiddenHandPinBranches: hidden == OwnerPlaceHidden.handPin ? 1 : 0,
+      closedBranches: closed ? 1 : 0,
     );
 
     testWidgets('search sends q, from the first page', (t) async {
@@ -295,16 +295,14 @@ void main() {
       expect(find.text('Zeta'), findsOneWidget);
     });
 
-    testWidgets('a row shows its tags and saves, and opens the branch', (
-      t,
-    ) async {
+    testWidgets('a row shows group status and opens its branches', (t) async {
       repo.placePages = {
         null: OwnerPlacesPage(
           places: [
             place(
               'b1',
               'Kopitiam',
-              label: 'Ipoh',
+              branches: 2,
               saves: 3,
               reports: 2,
               hidden: OwnerPlaceHidden.handPin,
@@ -315,15 +313,81 @@ void main() {
         ),
       };
       await pump(t, const OwnerPlaceListPage());
-      expect(find.text('Kopitiam · Ipoh'), findsOneWidget);
-      expect(find.text('Ipoh, Perak'), findsWidgets);
+      expect(find.text('Kopitiam'), findsOneWidget);
+      expect(find.textContaining('Ipoh, Perak'), findsNWidgets(2));
       expect(find.text('Hidden: hand pin'), findsOneWidget);
       expect(find.text('Hidden: text only'), findsOneWidget);
       expect(find.widgetWithText(TagChip, 'Closed'), findsOneWidget);
       expect(find.text('2 reports'), findsOneWidget);
       expect(find.text('3 saves'), findsOneWidget);
-      // Every row has a photo square; one with a cover draws it, one without a shop sign.
-      expect(find.byType(PlaceThumb), findsNWidgets(2));
+    });
+
+    testWidgets('restaurant detail segments branches and per-branch halal', (
+      t,
+    ) async {
+      repo.placeBranchPage = OwnerPlaceBranchesPage(
+        place: const OwnerPlaceGroup(
+          placeId: 'p1',
+          name: 'Kopitiam',
+          branchCount: 2,
+        ),
+        restaurant: const PlaceRestaurant(
+          id: 'p1',
+          name: 'Kopitiam',
+          halalClaim: 'says_halal',
+          halalQuote: 'From the post',
+          halalSourceUrl: 'https://example.test/post',
+          halalBrand: (outlets: 12, url: 'https://example.test/brand'),
+        ),
+        branches: [
+          OwnerPlace(
+            branchId: 'b1',
+            placeId: 'p1',
+            name: 'Kopitiam',
+            label: 'Bangsar',
+            halalCert: HalalCert(
+              premise: 'KOPITIAM BANGSAR',
+              expiresOn: DateTime.utc(2027, 12, 31),
+              url: 'https://example.test/cert',
+              checkedAt: DateTime.utc(2026, 11, 1),
+            ),
+          ),
+          OwnerPlace(
+            branchId: 'b2',
+            placeId: 'p1',
+            name: 'Kopitiam',
+            label: 'KLCC',
+          ),
+        ],
+      );
+      await pump(t, const OwnerPlaceGroupPage(placeId: 'p1'));
+      expect(repo.placeBranchCalls, ['p1']);
+      expect(find.text('Branches (2)'), findsOneWidget);
+      expect(find.text('Bangsar'), findsOneWidget);
+
+      await t.tap(find.byKey(const ValueKey('owner-place-group-tab-halal')));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('owner-halal-cert-b1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('halal-brand')), findsOneWidget);
+      await t.scrollUntilVisible(
+        find.text('“From the post”'),
+        200,
+        scrollable: find.descendant(
+          of: find.byKey(
+            const PageStorageKey<String>('owner-place-group-tab-halal'),
+          ),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      expect(find.text('“From the post”'), findsOneWidget);
+      expect(find.text('JAKIM halal certificate'), findsOneWidget);
+
+      await t.tap(find.byKey(const ValueKey('owner-place-group-tab-reviews')));
+      await t.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('owner-place-review-b1')),
+        findsOneWidget,
+      );
     });
 
     testWidgets('empty and error states', (t) async {
@@ -409,10 +473,7 @@ void main() {
     t,
   ) async {
     await pump(t, const OwnerPage());
-    await t.scrollUntilVisible(
-      find.text('Nominatim'),
-      200,
-    ); // below the owner's rows
+    await t.tap(find.text('Usage'));
     await t.pumpAndSettle();
     await t.tap(find.text('Nominatim'));
     await t.pumpAndSettle();

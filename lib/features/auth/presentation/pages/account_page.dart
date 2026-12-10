@@ -1,9 +1,12 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/base.dart';
+import '../../../../core/widgets/cover_app_bar.dart';
 import '../../../../core/widgets/notebook.dart';
 import '../../../../core/widgets/photo_editor_page.dart';
 import '../../../../core/widgets/photo_sheet.dart';
@@ -22,7 +25,11 @@ class AccountPage extends StatefulWidget {
 }
 
 class _AccountPageState extends State<AccountPage> {
+  static const _profileAvatarSize = 80.0;
+
   bool _sending = false;
+  String? _profileAvatarBytesId;
+  Uint8List? _profileAvatarBytes;
 
   // Called after awaits: the page may be gone by then.
   void _snack(String text) {
@@ -40,16 +47,21 @@ class _AccountPageState extends State<AccountPage> {
     final auth = context.read<AuthController>();
     final user = auth.user!;
     if (user.avatar == null) return _changeAvatar();
+    final avatarId = user.avatar!;
     final bytes = await auth
-        .avatar(user.id, user.avatar!)
+        .avatar(user.id, avatarId)
         .catchError((Object _) => null);
     if (!mounted) return;
     if (bytes == null) return _snack(l.errUnknown);
+    setState(() {
+      _profileAvatarBytesId = avatarId;
+      _profileAvatarBytes = bytes;
+    });
     return showPhotoDialog(
       context,
       bytes,
       heroTag: _avatarHero,
-      heroRadius: 20, // the 40 px avatar's circle
+      heroRadius: _profileAvatarSize / 2,
       aspectRatio: 1, // avatars are cropped square
       actions: [
         MenuAction(
@@ -125,77 +137,105 @@ class _AccountPageState extends State<AccountPage> {
     final auth = context.watch<AuthController>();
     final user = auth.user;
     if (user == null) return const Scaffold();
-    final nb = Notebook.of(context);
+    final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final verified = user.emailVerified;
-    Icon mark(IconData icon, [Color? color]) =>
-        Icon(icon, size: 20, color: color ?? nb.inkSoft);
-    final next = Icon(Icons.chevron_right, color: nb.inkSoft);
+    final coverWidth =
+        (MediaQuery.sizeOf(context).width *
+                MediaQuery.devicePixelRatioOf(context))
+            .round()
+            .clamp(600, 1600)
+            .toInt();
+    Widget mark(IconData icon, [Color? color]) =>
+        BaseTile.icon(context, icon, color: color ?? colors.primary);
 
     return Scaffold(
-      appBar: AppBar(toolbarHeight: 76, title: NotebookTitle(l.accountTitle)),
-      body: NotebookPage(
-        child: RefreshIndicator(
-          onRefresh: () => auth.refreshUser().catchError(
-            (Object e) => _snack(errorText(l, e)),
-          ),
-          child: ListView(
-            padding: EdgeInsets.only(bottom: navRoom(context)),
-            children: [
-              NotebookRow(
-                mark: Semantics(
-                  button: true,
-                  label: user.avatar == null ? l.avatarAdd : l.avatarView,
-                  child: InkWell(
-                    key: const ValueKey('account-avatar'),
-                    customBorder: const CircleBorder(),
-                    onTap: _avatarBusy ? null : _avatarTap,
-                    child: _avatarBusy
-                        ? const SizedBox.square(
-                            dimension: 40,
-                            child: Padding(
-                              padding: EdgeInsets.all(10),
-                              child: CircularProgressIndicator(strokeWidth: 2),
+      body: RefreshIndicator(
+        onRefresh: () => auth.refreshUser().catchError(
+          (Object e) => _snack(errorText(l, e)),
+        ),
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            CoverAppBar(
+              photo: Image.asset(
+                'assets/images/account_cover_chander_mohan_unsplash.jpg',
+                fit: BoxFit.cover,
+                alignment: Alignment.center,
+                cacheWidth: coverWidth,
+              ),
+              title: l.accountTitle,
+              showBack: false,
+              fadeToBackground: true,
+              // Room below the photo for the avatar's lower half: it sits on the faded edge, inside the bar, so the
+              // whole circle takes taps.
+              height:
+                  CoverAppBar.heightFor(MediaQuery.sizeOf(context).width) +
+                  _profileAvatarSize / 2,
+              overlay: Material(
+                color: colors.surface,
+                shape: const CircleBorder(),
+                clipBehavior: Clip.antiAlias,
+                child: Padding(
+                  padding: const EdgeInsets.all(spaceXs),
+                  child: Semantics(
+                    button: true,
+                    label: user.avatar == null ? l.avatarAdd : l.avatarView,
+                    child: InkWell(
+                      key: const ValueKey('account-avatar'),
+                      customBorder: const CircleBorder(),
+                      onTap: _avatarBusy ? null : _avatarTap,
+                      child: _avatarBusy
+                          ? SizedBox.square(
+                              dimension: _profileAvatarSize,
+                              child: const Padding(
+                                padding: EdgeInsets.all(spaceL),
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                            )
+                          : PhotoHero(
+                              tag: _avatarHero,
+                              child: Avatar(
+                                userId: user.id,
+                                avatar: user.avatar,
+                                name: user.name ?? user.email,
+                                size: _profileAvatarSize,
+                                preloadedBytes:
+                                    user.avatar != null &&
+                                        user.avatar == _profileAvatarBytesId
+                                    ? _profileAvatarBytes
+                                    : null,
+                              ),
                             ),
-                          )
-                        : PhotoHero(
-                            tag: _avatarHero,
-                            child: Avatar(
-                              userId: user.id,
-                              avatar: user.avatar,
-                              name: user.name ?? user.email,
-                            ),
-                          ),
+                    ),
                   ),
                 ),
+              ),
+            ),
+            // Name and email under the cover, in the flow: a long name, an email or big system text pushes the
+            // sections down instead of running into them.
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(spaceM, spaceS, spaceM, 0),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    if (user.name != null)
-                      Text(
-                        user.name!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: text.titleMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    // The email shrinks (…) before the chip does: a long address never pushes it off.
                     Row(
                       children: [
                         Flexible(
                           child: Text(
-                            user.email,
-                            maxLines: 1,
+                            user.name ?? l.nameNotSet,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
-                            style: user.name == null
-                                ? text.titleMedium?.copyWith(
-                                    fontWeight: FontWeight.w600,
-                                  )
-                                : text.bodyMedium?.copyWith(color: nb.inkSoft),
+                            style: text.titleLarge?.copyWith(
+                              fontWeight: FontWeight.w700,
+                            ),
                           ),
                         ),
-                        const SizedBox(width: 8),
+                        const SizedBox(width: spaceXs),
                         _VerifiedChip(
                           verified: verified,
                           sending: _sending,
@@ -203,111 +243,109 @@ class _AccountPageState extends State<AccountPage> {
                         ),
                       ],
                     ),
-                  ],
-                ),
-              ),
-              NotebookRow(
-                mark: mark(Icons.badge_outlined),
-                onTap: () => askName(context),
-                trailing: next,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(l.nameRow),
+                    const SizedBox(height: spaceXs),
                     Text(
-                      user.name ?? l.nameNotSet,
-                      style: text.bodySmall?.copyWith(color: nb.inkSoft),
+                      user.email,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodyMedium?.copyWith(
+                        color: colors.onSurfaceVariant,
+                      ),
                     ),
                   ],
                 ),
               ),
-              NotebookRow(
-                mark: mark(Icons.people_outline),
-                onTap: () => context.push('/family'),
-                trailing: next,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(l.familyTitle),
-                    Text(
-                      context.watch<FamilyController?>()?.family?.name ??
-                          l.familyStart,
-                      style: text.bodySmall?.copyWith(color: nb.inkSoft),
+            ),
+            SliverPadding(
+              padding: EdgeInsets.only(bottom: navRoom(context)),
+              sliver: SliverList.list(
+                children: [
+                  SectionHeader(l.accountProfileSection),
+                  TileGroup([
+                    ListTile(
+                      leading: mark(Icons.badge_outlined),
+                      title: Text(l.nameRow),
+                      subtitle: Text(user.name ?? l.nameNotSet),
+                      trailing: const TileChevron(),
+                      onTap: () => askName(context),
                     ),
+                    ListTile(
+                      leading: mark(Icons.people_outline),
+                      title: Text(l.familyTitle),
+                      subtitle: Text(
+                        context.watch<FamilyController?>()?.family?.name ??
+                            l.familyStart,
+                      ),
+                      trailing: const TileChevron(),
+                      onTap: () => context.push('/family'),
+                    ),
+                  ]),
+                  if (user.isOwner) ...[
+                    SectionHeader(l.accountManagementSection),
+                    TileGroup([
+                      ListTile(
+                        leading: mark(Icons.admin_panel_settings_outlined),
+                        title: Text(l.ownerTitle),
+                        trailing: const TileChevron(),
+                        onTap: () => context.push('/owner'),
+                      ),
+                    ]),
                   ],
-                ),
+                  SectionHeader(l.accountActivitySection),
+                  TileGroup([
+                    ListTile(
+                      key: const ValueKey('account-badges'),
+                      leading: mark(Icons.military_tech_outlined),
+                      title: Text(l.badgesTitle),
+                      trailing: const TileChevron(),
+                      onTap: () => context.push('/badges'),
+                    ),
+                    ListTile(
+                      key: const ValueKey('account-usage'),
+                      leading: mark(Icons.speed_outlined),
+                      title: Text(l.usageTitle),
+                      trailing: const TileChevron(),
+                      onTap: () => context.push('/usage'),
+                    ),
+                  ]),
+                  SectionHeader(l.accountDetailsSection),
+                  TileGroup([
+                    ListTile(
+                      key: const ValueKey('account-brands'),
+                      leading: mark(Icons.storefront_outlined),
+                      title: Text(l.brandsTitle),
+                      trailing: const TileChevron(),
+                      onTap: () => context.push('/account/brands'),
+                    ),
+                    ListTile(
+                      key: const ValueKey('account-einvoice'),
+                      leading: mark(Icons.request_quote_outlined),
+                      title: Text(l.einvoiceDetailsTitle),
+                      trailing: const TileChevron(),
+                      onTap: () => context.push('/account/einvoice'),
+                    ),
+                  ]),
+                  SectionHeader(l.settingsTitle),
+                  TileGroup([
+                    ListTile(
+                      key: const ValueKey('account-settings'),
+                      leading: mark(Icons.settings_outlined),
+                      title: Text(l.settingsTitle),
+                      trailing: const TileChevron(),
+                      onTap: () => context.push('/settings'),
+                    ),
+                  ]),
+                ],
               ),
-              if (user.isOwner)
-                NotebookRow(
-                  mark: mark(Icons.admin_panel_settings_outlined),
-                  onTap: () => context.push('/owner'),
-                  trailing: next,
-                  child: Text(l.ownerTitle),
-                ),
-              NotebookRow(
-                key: const ValueKey('account-badges'),
-                mark: mark(Icons.military_tech_outlined),
-                onTap: () => context.push('/badges'),
-                trailing: next,
-                child: Text(l.badgesTitle),
-              ),
-              NotebookRow(
-                key: const ValueKey('account-usage'),
-                mark: mark(Icons.speed_outlined),
-                onTap: () => context.push('/usage'),
-                trailing: next,
-                child: Text(l.usageTitle),
-              ),
-              NotebookRow(
-                key: const ValueKey('account-brands'),
-                mark: mark(Icons.storefront_outlined),
-                onTap: () => context.push('/account/brands'),
-                trailing: next,
-                child: Text(l.brandsTitle),
-              ),
-              NotebookRow(
-                key: const ValueKey('account-einvoice'),
-                mark: mark(Icons.request_quote_outlined),
-                onTap: () => context.push('/account/einvoice'),
-                trailing: next,
-                child: Text(l.einvoiceDetailsTitle),
-              ),
-              NotebookRow(
-                key: const ValueKey('account-settings'),
-                mark: mark(Icons.settings_outlined),
-                onTap: () => context.push('/settings'),
-                trailing: next,
-                child: Text(l.settingsTitle),
-              ),
-              NotebookRow(
-                mark: mark(Icons.logout, nb.margin),
-                onTap: () async {
-                  final yes = await showBaseDialog(
-                    context,
-                    title: l.signOutTitle,
-                    message: l.signOutConfirm,
-                    tone: DialogTone.danger,
-                    confirmLabel: l.signOut,
-                  );
-                  if (yes) await auth.logout();
-                },
-                child: Text(
-                  l.signOut,
-                  style: TextStyle(
-                    color: nb.margin,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 }
 
-/// "Verified" (green) or "Not verified" beside the email; the second one sends the link again when tapped.
+/// Shows the verified mark beside the name; an unverified mark stays actionable and resends the link.
 class _VerifiedChip extends StatelessWidget {
   const _VerifiedChip({
     required this.verified,
@@ -322,10 +360,22 @@ class _VerifiedChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final nb = Notebook.of(context);
-    final color = verified ? nb.pandanDeep : nb.margin;
+    final colors = Theme.of(context).colorScheme;
+    if (verified) {
+      return Tooltip(
+        message: l.emailVerifiedChip,
+        child: Icon(
+          Icons.verified_rounded,
+          key: const ValueKey('account-email-verified-badge'),
+          size: 18,
+          color: colors.primary,
+        ),
+      );
+    }
+
+    final color = colors.error;
     final chip = Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+      padding: const EdgeInsets.symmetric(horizontal: spaceS, vertical: 2),
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(999),
@@ -342,21 +392,16 @@ class _VerifiedChip extends StatelessWidget {
               ),
             )
           else
-            Icon(
-              verified ? Icons.check : Icons.mail_outline,
-              size: 14,
-              color: color,
-            ),
-          const SizedBox(width: 4),
+            Icon(Icons.mail_outline, size: 14, color: color),
+          const SizedBox(width: spaceXs),
           Text(
-            verified ? l.emailVerifiedChip : l.emailNotVerifiedChip,
+            l.emailNotVerifiedChip,
             style: Theme.of(context).textTheme.labelSmall
                 ?.copyWith(color: color, fontWeight: FontWeight.w600),
           ),
         ],
       ),
     );
-    if (verified) return chip;
     return Tooltip(
       message: l.resendVerification,
       child: InkWell(

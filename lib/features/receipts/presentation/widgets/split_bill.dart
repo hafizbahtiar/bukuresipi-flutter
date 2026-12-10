@@ -146,23 +146,18 @@ class _SplitBillState extends State<SplitBill> {
     final l = AppLocalizations.of(context);
     final split = _split;
     if (split == null) return;
-    final field = TextEditingController();
-    final ok = await showBaseDialog(
+    final entered = await showBaseTextInputSheet(
       context,
       title: l.splitAddPerson,
       message: l.splitAddPersonBody,
       confirmLabel: l.save,
-      content: TextField(
-        key: const ValueKey('split-name'),
-        controller: field,
-        autofocus: true,
-        maxLength: 40, // the server's limit
-        textCapitalization: TextCapitalization.words,
-        decoration: InputDecoration(labelText: l.splitPersonName),
-      ),
+      fieldKey: const ValueKey('split-name'),
+      maxLength: 40, // the server's limit
+      textCapitalization: TextCapitalization.words,
+      decoration: InputDecoration(labelText: l.splitPersonName),
     );
-    final name = field.text.trim();
-    if (!ok || !mounted || name.isEmpty) return;
+    final name = entered?.trim();
+    if (name == null || !mounted || name.isEmpty) return;
     final people = [...split.people, (name: name, paid: false)];
     final names = people.map((p) => p.name.toLowerCase()).toSet();
     if (names.length != people.length) {

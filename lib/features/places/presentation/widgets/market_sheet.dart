@@ -70,7 +70,12 @@ class _MarketSheetState extends State<MarketSheet> {
     );
     return ListView(
       key: const ValueKey('market-sheet'),
-      padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, spaceM),
+      padding: EdgeInsets.fromLTRB(
+        spaceM,
+        0,
+        spaceM,
+        spaceM + sheetBottomPadding(context),
+      ),
       children: [
         Text(
           m.name,

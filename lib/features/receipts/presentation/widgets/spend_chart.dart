@@ -1,16 +1,22 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../../core/theme/app_theme.dart';
+import '../../domain/receipt.dart' show rm;
 
 /// The last 12 months as bars: rounded pandan bars on a light grid, a month with no spend a short stub, the current
 /// Malaysia month in the deeper green, and the largest month's ringgit at the top left. No dependency: one painter.
 /// New amounts morph: each bar grows or shrinks from its old height, and the scale (and its ringgit) with it.
 class SpendChart extends StatefulWidget {
-  const SpendChart({super.key, required this.months});
+  const SpendChart({super.key, required this.months, this.budget});
 
   /// 'YYYY-MM' with visits only; a month with none is left out (drawn as an empty stub).
   final List<({String month, int visits, int totalSen})> months;
+
+  /// Monthly spending limit in sen; null means the user has not set one.
+  final int? budget;
 
   @override
   State<SpendChart> createState() => _SpendChartState();
@@ -26,16 +32,19 @@ class _SpendChartState extends State<SpendChart>
 
   /// What was drawn before the last change (the morph's start).
   List<int>? _fromValues;
-  int _fromTop = 0;
+  double _fromScale = 0;
+  double _fromPeak = 0;
   List<int> _values = const [];
-  int _top = 0;
+  double _scaleTop = 0;
+  double _peak = 0;
 
   @override
   void didUpdateWidget(SpendChart old) {
     super.didUpdateWidget(old);
-    if (old.months == widget.months) return;
+    if (old.months == widget.months && old.budget == widget.budget) return;
     _fromValues = _values;
-    _fromTop = _top;
+    _fromScale = _scaleTop;
+    _fromPeak = _peak;
     if (MediaQuery.disableAnimationsOf(context)) {
       _morph.value = 1;
     } else {
@@ -59,11 +68,13 @@ class _SpendChartState extends State<SpendChart>
     ];
     String key(DateTime m) => '${m.year}-${m.month.toString().padLeft(2, '0')}';
     final byMonth = {for (final m in months) m.month: m.totalSen};
-    final top = byMonth.values.fold(0, (a, b) => a > b ? a : b);
     final locale = Localizations.localeOf(context).toString();
     final values = [for (final m in last) byMonth[key(m)] ?? 0];
+    final peak = values.fold<int>(0, (a, b) => a > b ? a : b).toDouble();
+    final scaleTop = _scale(values, widget.budget);
     _values = values;
-    _top = top;
+    _peak = peak;
+    _scaleTop = scaleTop;
     final from = _fromValues;
     return SizedBox(
       key: const ValueKey('spend-chart'),
@@ -75,16 +86,25 @@ class _SpendChartState extends State<SpendChart>
           fromValues: from != null && from.length == values.length
               ? from
               : values,
-          fromTop: from == null ? top : _fromTop,
+          fromScale: from == null ? scaleTop : _fromScale,
+          fromPeak: from == null ? peak : _fromPeak,
           values: values,
           labels: [for (final m in last) DateFormat.MMM(locale).format(m)],
           current: last.length - 1,
-          top: top,
+          scaleTop: scaleTop,
+          peak: peak,
+          budget: widget.budget,
+          budgetLabel: widget.budget == null ? null : rm(widget.budget!),
           textScaler: MediaQuery.textScalerOf(context),
         ),
         child: const SizedBox.expand(),
       ),
     );
+  }
+
+  static double _scale(List<int> values, int? budget) {
+    final maxSpend = values.fold<int>(0, (a, b) => a > b ? a : b);
+    return math.max(1, math.max(maxSpend, budget ?? 0)).toDouble() * 1.12;
   }
 }
 
@@ -92,23 +112,31 @@ class _SpendPainter extends CustomPainter {
   _SpendPainter({
     required this.t,
     required this.fromValues,
-    required this.fromTop,
     required this.nb,
     required this.values,
     required this.labels,
     required this.current,
-    required this.top,
+    required this.fromScale,
+    required this.fromPeak,
+    required this.scaleTop,
+    required this.peak,
+    required this.budget,
+    required this.budgetLabel,
     required this.textScaler,
   }) : super(repaint: t);
 
   final Animation<double> t;
   final List<int> fromValues;
-  final int fromTop;
   final Notebook nb;
   final List<int> values;
   final List<String> labels;
   final int current;
-  final int top;
+  final double fromScale;
+  final double fromPeak;
+  final double scaleTop;
+  final double peak;
+  final int? budget;
+  final String? budgetLabel;
   final TextScaler textScaler;
 
   static const _labelHeight = 18.0;
@@ -121,8 +149,9 @@ class _SpendPainter extends CustomPainter {
     double lerp(num a, num b) => a + (b - a) * k;
     final bottom = size.height - _labelHeight;
     final plot = bottom - _topPad;
-    final shownTop = lerp(fromTop, top);
-    final max = shownTop <= 0 ? 1.0 : shownTop;
+    final shownScale = lerp(fromScale, scaleTop);
+    final shownPeak = lerp(fromPeak, peak);
+    final max = shownScale <= 0 ? 1.0 : shownScale;
     final grid = Paint()
       ..color = nb.line
       ..strokeWidth = 1;
@@ -132,7 +161,7 @@ class _SpendPainter extends CustomPainter {
     }
     _label(
       canvas,
-      'RM ${(shownTop / 100).round()}',
+      'RM ${(shownPeak / 100).round()}',
       const Offset(0, 0),
       nb.inkSoft,
       FontWeight.w500,
@@ -164,6 +193,23 @@ class _SpendPainter extends CustomPainter {
         Offset(slot * i + (slot - label.width) / 2, bottom + 4),
       );
     }
+    if (budget != null && budgetLabel != null) {
+      final y = bottom - plot * (budget! / max);
+      final dash = Paint()
+        ..color = nb.kunyit
+        ..strokeWidth = 1.6;
+      for (var x = 0.0; x < size.width; x += 7) {
+        canvas.drawLine(Offset(x, y), Offset(x + 4, y), dash);
+      }
+      final label = _text(budgetLabel!, nb.inkSoft, FontWeight.w600);
+      label.paint(
+        canvas,
+        Offset(
+          math.max(0, size.width - label.width),
+          math.max(0, y - label.height - 1),
+        ),
+      );
+    }
   }
 
   TextPainter _text(String text, Color color, FontWeight weight) => TextPainter(
@@ -187,11 +233,15 @@ class _SpendPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_SpendPainter old) =>
-      old.top != top ||
-      old.fromTop != fromTop ||
+      old.scaleTop != scaleTop ||
+      old.fromScale != fromScale ||
+      old.peak != peak ||
+      old.fromPeak != fromPeak ||
       !_same(old.fromValues, fromValues) ||
       old.current != current ||
       old.nb != nb ||
+      old.budget != budget ||
+      old.budgetLabel != budgetLabel ||
       old.textScaler != textScaler ||
       !_same(old.values, values) ||
       !_same(old.labels, labels);

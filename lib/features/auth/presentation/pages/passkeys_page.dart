@@ -3,8 +3,9 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/api_exception.dart';
-import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/base.dart';
+import '../../../../core/widgets/load_view.dart';
 import '../../../../core/widgets/notebook.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../data/auth_api.dart';
@@ -99,78 +100,59 @@ class _PasskeysPageState extends State<PasskeysPage> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final nb = Notebook.of(context);
-    final text = Theme.of(context).textTheme;
+    final colors = Theme.of(context).colorScheme;
     final dates = MaterialLocalizations.of(context);
     final list = _list;
     final phone = _phone;
 
     return Scaffold(
       appBar: AppBar(toolbarHeight: 76, title: NotebookTitle(l.passkeysTitle)),
-      body: NotebookPage(
+      body: LoadView(
+        loading: list == null && _error == null,
+        error: _error,
+        onReload: _load,
         child: list == null
-            ? Center(
-                child: _error == null
-                    ? const CircularProgressIndicator.adaptive()
-                    : TextButton(onPressed: _load, child: Text(l.tryAgain)),
-              )
-            : RefreshIndicator(
-                onRefresh: _load,
-                child: ListView(
-                  padding: const EdgeInsets.only(bottom: 24),
-                  children: [
-                    InfoCard(icon: Icons.fingerprint, text: l.passkeysInfo),
-                    if (list.isEmpty)
-                      Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Text(
-                          l.passkeysEmpty,
-                          style: text.bodyMedium?.copyWith(color: nb.inkSoft),
-                        ),
-                      ),
-                    for (final p in list)
-                      NotebookRow(
-                        mark: Icon(Icons.key, size: 20, color: nb.inkSoft),
-                        trailing: TextButton(
-                          onPressed: () => _remove(p),
-                          child: Text(
-                            l.passkeysRemove,
-                            style: TextStyle(color: nb.margin),
+            ? null
+            : ListView(
+                padding: const EdgeInsets.only(bottom: spaceM),
+                children: [
+                  InfoCard(icon: Icons.fingerprint, text: l.passkeysInfo),
+                  if (list.isEmpty)
+                    InfoCard(
+                      icon: Icons.key_off_outlined,
+                      text: l.passkeysEmpty,
+                    ),
+                  for (final p in list)
+                    BaseTile(
+                      title: p.name ?? l.passkeysUnnamed,
+                      subtitle: [
+                        l.passkeysCreated(dates.formatMediumDate(p.createdAt)),
+                        p.lastUsedAt == null
+                            ? l.passkeysNeverUsed
+                            : l.sessionsLastUsed(
+                                dates.formatMediumDate(p.lastUsedAt!),
+                              ),
+                      ].join(' · '),
+                      leading: BaseTile.icon(context, Icons.key_outlined),
+                      trailing: TextButton(
+                        style: TextButton.styleFrom(
+                          foregroundColor: colors.error,
+                          minimumSize: const Size(64, 40),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: spaceS,
                           ),
                         ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(p.name ?? l.passkeysUnnamed),
-                            Text(
-                              [
-                                l.passkeysCreated(
-                                  dates.formatMediumDate(p.createdAt),
-                                ),
-                                p.lastUsedAt == null
-                                    ? l.passkeysNeverUsed
-                                    : l.sessionsLastUsed(
-                                        dates.formatMediumDate(p.lastUsedAt!),
-                                      ),
-                              ].join(' · '),
-                              style: text.bodySmall?.copyWith(
-                                color: nb.inkSoft,
-                              ),
-                            ),
-                          ],
-                        ),
+                        onPressed: () => _remove(p),
+                        child: Text(l.passkeysRemove),
                       ),
-                    if (phone == null)
-                      Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: Text(
-                          l.passkeysNoPhone,
-                          style: text.bodySmall?.copyWith(color: nb.inkSoft),
-                        ),
-                      )
-                    else if (list.length < _max)
-                      Padding(
-                        padding: const EdgeInsets.all(16),
+                    ),
+                  if (phone == null)
+                    InfoCard(icon: Icons.phone_android, text: l.passkeysNoPhone)
+                  else if (list.length < _max)
+                    Padding(
+                      padding: const EdgeInsets.all(spaceM),
+                      child: SizedBox(
+                        width: double.infinity,
                         child: FilledButton.icon(
                           key: const ValueKey('passkey-add'),
                           onPressed: _busy ? null : () => _add(phone),
@@ -178,8 +160,8 @@ class _PasskeysPageState extends State<PasskeysPage> {
                           label: Text(l.passkeysAdd),
                         ),
                       ),
-                  ],
-                ),
+                    ),
+                ],
               ),
       ),
     );

@@ -366,10 +366,16 @@ class _BranchPhotoState extends State<BranchPhoto> {
 /// Owner, Edit branch: this outlet's own photo (its shop front), or the AI draft's photo [picked] as it will be after
 /// Save; take one, pick one from the gallery, or remove it (each saved at once). Edit place can take it as the cover.
 class BranchCoverField extends StatefulWidget {
-  const BranchCoverField({super.key, required this.branchId, this.picked});
+  const BranchCoverField({
+    super.key,
+    required this.branchId,
+    this.picked,
+    this.initialCover,
+  });
 
   final String branchId;
   final String? picked;
+  final String? initialCover;
 
   @override
   State<BranchCoverField> createState() => _BranchCoverFieldState();
@@ -377,14 +383,26 @@ class BranchCoverField extends StatefulWidget {
 
 class _BranchCoverFieldState extends State<BranchCoverField> {
   bool _busy = false;
+  bool _hasCoverOverride = false;
+  String? _coverOverride;
 
-  Future<void> _run(Future<void> Function(PlacesController) work) async {
+  Future<void> _run(
+    Future<void> Function(PlacesController) work, {
+    bool updateCover = false,
+    String? cover,
+  }) async {
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final places = context.read<PlacesController>();
     setState(() => _busy = true);
     try {
       await work(places);
+      if (updateCover && mounted) {
+        setState(() {
+          _hasCoverOverride = true;
+          _coverOverride = cover;
+        });
+      }
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
     } finally {
@@ -400,7 +418,11 @@ class _BranchCoverFieldState extends State<BranchCoverField> {
       ratios: [('4:3', 4 / 3), ('1:1', 1), (l.photoFree, null)],
     );
     if (path == null || !mounted) return;
-    await _run((places) => places.uploadBranchCover(widget.branchId, path));
+    await _run(
+      (places) => places.uploadBranchCover(widget.branchId, path),
+      updateCover: true,
+      cover: 'upload-${DateTime.now().microsecondsSinceEpoch}',
+    );
   }
 
   @override
@@ -410,13 +432,14 @@ class _BranchCoverFieldState extends State<BranchCoverField> {
     final soft = Theme.of(context).textTheme.bodySmall
         ?.copyWith(color: nb.inkSoft);
     // The book's copy: a new photo shows as soon as it is saved.
-    final cover = context.select<PlacesController, String?>(
-      (c) => c.places
-          .expand((p) => p.branches)
-          .where((b) => b.id == widget.branchId)
-          .firstOrNull
-          ?.cover,
+    final branch = context.select<PlacesController, Branch?>(
+      (c) => [
+        for (final p in c.places) ...[?p.savedBranch, ...p.branches],
+      ].where((b) => b.id == widget.branchId).firstOrNull,
     );
+    final cover = _hasCoverOverride
+        ? _coverOverride
+        : branch?.cover ?? widget.initialCover;
     final empty = ColoredBox(
       color: nb.mist,
       child: Icon(Icons.storefront_outlined, size: 40, color: nb.inkSoft),
@@ -441,6 +464,7 @@ class _BranchCoverFieldState extends State<BranchCoverField> {
                       errorBuilder: (_, _, _) => empty,
                     )
                   : BranchPhoto(
+                      key: const ValueKey('branch-existing-cover'),
                       branchId: widget.branchId,
                       cover: cover!,
                       fallback: empty,
@@ -475,6 +499,7 @@ class _BranchCoverFieldState extends State<BranchCoverField> {
                     : () => _run(
                         (places) =>
                             places.setBranchCover(widget.branchId, null),
+                        updateCover: true,
                       ),
                 icon: const Icon(Icons.delete_outline, size: 18),
                 label: Text(l.recipeCoverRemove),

@@ -1,5 +1,6 @@
 import '../../places/domain/market.dart';
 import '../../places/domain/place.dart';
+import '../../places/domain/rating.dart';
 import '../../places/domain/saver.dart';
 
 class OwnerStats {
@@ -323,42 +324,97 @@ enum OwnerPlaceFilter {
   final String wire;
 }
 
-/// A branch row of the owner's places list (GET /owner/places): counts, no names. [lat]/[lng] null = no pin.
-class OwnerPlace {
-  const OwnerPlace({
-    required this.branchId,
+/// One restaurant on the owner's places list. Counts summarize its branches and saves.
+class OwnerPlaceGroup {
+  const OwnerPlaceGroup({
     required this.placeId,
     required this.name,
-    this.lat,
-    this.lng,
+    this.cover,
+    this.locationSummary,
+    this.branchCount = 1,
     this.saves = 0,
     this.openReports = 0,
-    this.hidden,
-    this.closed = false,
+    this.hiddenBranches = 0,
+    this.handPinBranches = 0,
+    this.hiddenHandPinBranches = 0,
+    this.closedBranches = 0,
+    this.noPinBranches = 0,
+  });
+
+  final String placeId;
+  final String name;
+  final String? cover;
+  final String? locationSummary;
+  final int branchCount;
+  final int saves;
+  final int openReports;
+  final int hiddenBranches;
+
+  /// All owner hand pins, including ones that are public because the restaurant is widely saved.
+  final int handPinBranches;
+  final int hiddenHandPinBranches;
+  final int closedBranches;
+  final int noPinBranches;
+
+  /// Compatibility summaries for callers that previously rendered one branch row per result.
+  OwnerPlaceHidden? get hidden => hiddenHandPinBranches > 0
+      ? OwnerPlaceHidden.handPin
+      : hiddenBranches > 0
+      ? OwnerPlaceHidden.textOnly
+      : null;
+  bool get closed => closedBranches > 0;
+  double? get lat => null;
+}
+
+/// A branch row in a restaurant's owner page, or a candidate branch in a merge search.
+/// [lat]/[lng] null = no pin.
+class OwnerPlace extends OwnerPlaceGroup {
+  const OwnerPlace({
+    required this.branchId,
+    required super.placeId,
+    required super.name,
+    this.lat,
+    this.lng,
+    super.saves = 0,
+    super.openReports = 0,
+    OwnerPlaceHidden? hidden,
+    bool closed = false,
     this.label,
     this.address,
     this.city,
     this.state,
     this.pinSource,
-    this.cover,
-  });
+    this.halalCert,
+    this.rating = const RatingSummary(),
+    super.cover,
+  }) : hidden = hidden,
+       closed = closed,
+       super(
+         locationSummary: city ?? state,
+         branchCount: 1,
+         hiddenBranches: hidden == null ? 0 : 1,
+         handPinBranches:
+             hidden == OwnerPlaceHidden.handPin || pinSource == 'user' ? 1 : 0,
+         hiddenHandPinBranches: hidden == OwnerPlaceHidden.handPin ? 1 : 0,
+         closedBranches: closed ? 1 : 0,
+         noPinBranches: lat == null ? 1 : 0,
+       );
 
   final String branchId;
-  final String placeId;
-  final String name;
   final String? label;
 
-  /// The place's cover id (PlacesController.restaurantCover); null = none, or an API from before it was sent.
-  final String? cover;
   final String? address;
   final String? city;
   final String? state;
+  @override
   final double? lat;
   final double? lng;
   final String? pinSource;
-  final int saves;
-  final int openReports;
+  final HalalCert? halalCert;
+  final RatingSummary rating;
+  @override
   final OwnerPlaceHidden? hidden;
+  @override
   final bool closed;
 
   /// As the place screens' branch, for the shared edit sheet.
@@ -371,14 +427,30 @@ class OwnerPlace {
     lat: lat,
     lng: lng,
     pinSource: pinSource,
+    closed: closed,
+    halalCert: halalCert,
+    rating: rating,
+    cover: cover,
   );
 }
 
 class OwnerPlacesPage {
   const OwnerPlacesPage({required this.places, this.next});
 
-  final List<OwnerPlace> places;
+  final List<OwnerPlaceGroup> places;
   final String? next;
+}
+
+class OwnerPlaceBranchesPage {
+  const OwnerPlaceBranchesPage({
+    required this.place,
+    required this.restaurant,
+    required this.branches,
+  });
+
+  final OwnerPlaceGroup place;
+  final PlaceRestaurant restaurant;
+  final List<OwnerPlace> branches;
 }
 
 /// A saver as the owner sees them: the real name, whatever the saver chose to show others.
@@ -432,7 +504,9 @@ class OwnerPlaceDetail {
     this.pinSource,
     this.closedAt,
     this.cover,
+    this.branchCover,
     this.halalCert,
+    this.rating = const RatingSummary(),
   });
 
   final String branchId;
@@ -446,11 +520,15 @@ class OwnerPlaceDetail {
   final double? lng;
   final String? pinSource;
   final DateTime? closedAt;
+
+  /// The branch's own cover; [cover] may fall back to the restaurant's cover for display.
+  final String? branchCover;
   final String? cover;
 
   /// The restaurant as the book has it, for Edit place (any place, saved or not).
   final PlaceRestaurant restaurant;
   final HalalCert? halalCert;
+  final RatingSummary rating;
   final List<OwnerSaver> savers;
   final List<OwnerPlaceReport> reports;
   final List<MarketDay> marketDays;
@@ -469,7 +547,8 @@ class OwnerPlaceDetail {
     pinSource: pinSource,
     closed: closed,
     halalCert: halalCert,
-    cover: cover,
+    rating: rating,
+    cover: branchCover,
   );
 }
 

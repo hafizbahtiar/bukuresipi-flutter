@@ -209,7 +209,7 @@ void main() {
       await t.pumpAndSettle();
 
       expect(repo.savedBranches, ['b-1']);
-      expect(find.text('Saved to your book.'), findsOneWidget);
+      expect(find.text('Added to Saved.'), findsOneWidget);
       expect(find.text('Kedai Sederhana'), findsNothing);
     },
   );

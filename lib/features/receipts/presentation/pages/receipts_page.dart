@@ -188,6 +188,9 @@ class _Spending extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
+    final budget = context.select<AuthController, int?>(
+      (a) => a.user?.foodBudgetSen,
+    );
     return Padding(
       padding: const EdgeInsets.fromLTRB(spaceM, 8, spaceM, 8),
       child: Column(
@@ -209,7 +212,7 @@ class _Spending extends StatelessWidget {
           const SizedBox(height: 12),
           _Budget(stats: stats),
           const SizedBox(height: 12),
-          SpendChart(months: stats.months),
+          SpendChart(months: stats.months, budget: budget),
         ],
       ),
     );
@@ -226,25 +229,18 @@ class _Budget extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final auth = context.read<AuthController>();
     final messenger = ScaffoldMessenger.of(context);
-    final field = TextEditingController(
-      text: budget == null ? '' : (budget ~/ 100).toString(),
-    );
-    final ok = await showBaseDialog(
+    final entered = await showBaseTextInputSheet(
       context,
       title: l.spendingBudget,
       message: l.spendingBudgetRange,
       confirmLabel: l.save,
-      content: TextField(
-        key: const ValueKey('budget-field'),
-        controller: field,
-        autofocus: true,
-        keyboardType: TextInputType.number,
-        decoration: const InputDecoration(prefixText: 'RM '),
-      ),
+      initial: budget == null ? '' : (budget ~/ 100).toString(),
+      fieldKey: const ValueKey('budget-field'),
+      keyboardType: TextInputType.number,
+      decoration: const InputDecoration(prefixText: 'RM '),
     );
-    // Not disposed here: the dialog's closing animation still shows the field.
-    final text = field.text.trim().replaceAll(',', '');
-    if (!ok) return;
+    if (entered == null || !context.mounted) return;
+    final text = entered.trim().replaceAll(',', '');
     final ringgit = int.tryParse(text);
     if (text.isNotEmpty &&
         (ringgit == null || ringgit < 10 || ringgit > 100000)) {

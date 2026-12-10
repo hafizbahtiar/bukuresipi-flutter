@@ -5,6 +5,7 @@ import 'package:bukuresipi_flutter/features/owner/domain/owner_repository.dart';
 import 'package:bukuresipi_flutter/features/owner/presentation/pages/owner_place_page.dart';
 import 'package:bukuresipi_flutter/features/places/domain/market.dart';
 import 'package:bukuresipi_flutter/features/places/domain/place.dart';
+import 'package:bukuresipi_flutter/features/places/domain/rating.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/places_controller.dart';
 import 'package:bukuresipi_flutter/features/shares/presentation/widgets/share_image.dart';
 import 'package:bukuresipi_flutter/l10n/gen/app_localizations.dart';
@@ -91,29 +92,41 @@ void main() {
     await t.pumpAndSettle();
   }
 
-  testWidgets('tabs: Details, Saved by (real names, levels), Reports', (
-    t,
-  ) async {
-    await pump(t);
-    // The photo bar's title and the header's handwritten name; no cover = the short banner, no photo.
-    expect(find.text('Nasi Kandar Pelita'), findsNWidgets(2));
-    expect(find.byType(ShareFill), findsNothing);
-    expect(find.text('Jalan Ampang 1'), findsOneWidget);
-    expect(find.textContaining('3.157900, 101.711600'), findsOneWidget);
+  testWidgets(
+    'tabs: Details, Reviews, Saved by (real names, levels), Reports',
+    (t) async {
+      owner.placeDetail = ownerPlaceDetail(
+        rating: const RatingSummary(
+          average: 4.3,
+          count: 7,
+          mine: 5,
+          reviewCount: 2,
+        ),
+      );
+      await pump(t);
+      // The photo bar's title and the header's handwritten name; no cover = the short banner, no photo.
+      expect(find.text('Nasi Kandar Pelita'), findsNWidgets(2));
+      expect(find.byType(ShareFill), findsNothing);
+      expect(find.text('Jalan Ampang 1'), findsOneWidget);
+      expect(find.textContaining('3.157900, 101.711600'), findsOneWidget);
 
-    await tapKey(t, 'owner-place-tab-saved');
-    expect(find.text('Aishah Rahman'), findsOneWidget); // real, not masked
-    expect(find.text('Everyone'), findsOneWidget);
-    expect(find.text('anonymous'), findsOneWidget);
-    expect(find.text('Roti canai sedap'), findsOneWidget);
-    expect(find.text('Lim Wei'), findsOneWidget);
-    expect(find.text('Family'), findsOneWidget);
+      await tapKey(t, 'owner-place-tab-reviews');
+      expect(find.byKey(const ValueKey('owner-place-rating')), findsOneWidget);
 
-    await tapKey(t, 'owner-place-tab-reports');
-    expect(find.text('Address'), findsOneWidget);
-    expect(find.text('3'), findsOneWidget);
-    expect(find.text('Jalan Ampang 2'), findsOneWidget);
-  });
+      await tapKey(t, 'owner-place-tab-saved');
+      expect(find.text('Aishah Rahman'), findsOneWidget); // real, not masked
+      expect(find.text('Everyone'), findsOneWidget);
+      expect(find.text('anonymous'), findsOneWidget);
+      expect(find.text('Roti canai sedap'), findsOneWidget);
+      expect(find.text('Lim Wei'), findsOneWidget);
+      expect(find.text('Family'), findsOneWidget);
+
+      await tapKey(t, 'owner-place-tab-reports');
+      expect(find.text('Address'), findsOneWidget);
+      expect(find.text('3'), findsOneWidget);
+      expect(find.text('Jalan Ampang 2'), findsOneWidget);
+    },
+  );
 
   testWidgets('a failed read shows the error, not an empty page', (t) async {
     owner.placeError = Exception('x');
@@ -128,6 +141,7 @@ void main() {
     expect(owner.placeReads, ['b-1']);
     await tapKey(t, 'owner-place-edit');
     expect(find.byKey(const ValueKey('owner-strip')), findsOneWidget);
+    expect(find.byKey(const ValueKey('branch-existing-cover')), findsOneWidget);
     await t.enterText(find.byKey(const ValueKey('branch-label')), 'Kedai Baru');
     final save = find.byKey(const ValueKey('branch-save'));
     await t.ensureVisible(save);
@@ -168,25 +182,26 @@ void main() {
     expect(owner.placeReads.length, 2);
   });
 
-  testWidgets('market Days tab only when the server says market', (t) async {
+  testWidgets('schedule shares the Business tab and shows shop Hours', (
+    t,
+  ) async {
     await pump(t);
     await tapKey(t, 'owner-place-edit');
-    // Not a market: the tab is the shop's Hours, not market Days.
-    final tab = find.byKey(const ValueKey('branch-tab-days'));
-    expect(t.widget<Text>(tab).data, 'Hours');
+    await tapKey(t, 'branch-tab-company');
+    expect(find.text('Opening hours'), findsOneWidget);
   });
 
-  testWidgets('market Days tab shows when the server says market', (t) async {
+  testWidgets('schedule shares the Business tab and shows market Days', (
+    t,
+  ) async {
     places.schedule = (
       market: true,
       days: const [MarketDay(day: 5, opens: '17:00', closes: '23:00')],
     );
     await pump(t);
     await tapKey(t, 'owner-place-edit');
-    expect(
-      t.widget<Text>(find.byKey(const ValueKey('branch-tab-days'))).data,
-      'Days',
-    );
+    await tapKey(t, 'branch-tab-company');
+    expect(find.text('Market days'), findsOneWidget);
   });
 
   testWidgets('Edit place opens for a place that is not in the book', (
@@ -214,48 +229,46 @@ void main() {
     expect(authRepo.avatarRequests, [('u-aishah', 'av-1')]);
   });
 
-  testWidgets(
-    'Merge: the pick shows city and address, the confirmation names both',
-    (t) async {
-      owner.placePages = {
-        null: const OwnerPlacesPage(
-          places: [
-            OwnerPlace(
-              branchId: 'b-1',
-              placeId: 'r-1',
-              name: 'Nasi Kandar Pelita',
-              address: 'Jalan Ampang 1',
-              city: 'Kuala Lumpur',
-            ),
-            OwnerPlace(
-              branchId: 'b-9',
-              placeId: 'r-9',
-              name: 'Nasi Kandar Pelita',
-              address: 'Jalan Bangi 2',
-              city: 'Bangi',
-            ),
-          ],
-        ),
-      };
-      await pump(t);
-      await tapKey(t, 'more-menu');
-      await tapText(t, 'Merge with another place');
-      // The search starts with the whole name; this restaurant itself is not offered.
-      expect(owner.placeCalls.last.$1, 'Nasi Kandar Pelita');
-      expect(find.textContaining('Jalan Bangi 2'), findsOneWidget);
-      await t.tap(find.textContaining('Jalan Bangi 2'));
-      await t.pumpAndSettle();
-      await tapKey(t, 'merge-confirm');
-      // Asked first, naming both with their cities.
-      expect(places.merges, isEmpty);
-      expect(find.textContaining('(Kuala Lumpur)'), findsOneWidget);
-      expect(find.textContaining('(Bangi)'), findsOneWidget);
-      await tapText(t, 'Merge');
-      expect(places.merges.single.$1, ['r-9']);
-      expect(places.merges.single.$2, 'r-1');
-      expect(find.byType(OwnerPlacePage), findsNothing);
-    },
-  );
+  testWidgets('Merge: the pick shows city, the confirmation names both', (
+    t,
+  ) async {
+    owner.placePages = {
+      null: const OwnerPlacesPage(
+        places: [
+          OwnerPlace(
+            branchId: 'b-1',
+            placeId: 'r-1',
+            name: 'Nasi Kandar Pelita',
+            address: 'Jalan Ampang 1',
+            city: 'Kuala Lumpur',
+          ),
+          OwnerPlace(
+            branchId: 'b-9',
+            placeId: 'r-9',
+            name: 'Nasi Kandar Pelita',
+            city: 'Bangi',
+          ),
+        ],
+      ),
+    };
+    await pump(t);
+    await tapKey(t, 'more-menu');
+    await tapText(t, 'Merge with another place');
+    // The search starts with the whole name; this restaurant itself is not offered.
+    expect(owner.placeCalls.last.$1, 'Nasi Kandar Pelita');
+    expect(find.textContaining('Bangi'), findsOneWidget);
+    await t.tap(find.textContaining('Bangi'));
+    await t.pumpAndSettle();
+    await tapKey(t, 'merge-confirm');
+    // Asked first, naming both with their cities.
+    expect(places.merges, isEmpty);
+    expect(find.textContaining('(Kuala Lumpur)'), findsOneWidget);
+    expect(find.textContaining('(Bangi)'), findsOneWidget);
+    await tapText(t, 'Merge');
+    expect(places.merges.single.$1, ['r-9']);
+    expect(places.merges.single.$2, 'r-1');
+    expect(find.byType(OwnerPlacePage), findsNothing);
+  });
 
   testWidgets('delete asks first, then deletes and pops', (t) async {
     await pump(t);

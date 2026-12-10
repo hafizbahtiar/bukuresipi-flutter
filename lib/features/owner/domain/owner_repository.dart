@@ -101,12 +101,15 @@ abstract interface class OwnerRepository {
   /// A draft photo (its URL) as the cover of a catalogue dish or the owner's own recipe: the server downloads and keeps it. The dish as saved.
   Future<RecipeDetail> setDishCover(String recipeId, String url);
 
-  /// The owner's places list: 50 a page (keyset), [q] a name search, [cursor] = the previous page's `next`.
+  /// The owner's places grouped by restaurant: 50 a page (keyset), [q] searches names and branch labels.
   Future<OwnerPlacesPage> places({
     String? q,
     OwnerPlaceFilter filter = OwnerPlaceFilter.all,
     String? cursor,
   });
+
+  /// One restaurant for the owner: its counts, the book's restaurant fields and every outlet.
+  Future<OwnerPlaceBranchesPage> placeBranches(String placeId);
 
   /// One branch for the owner: who saved it (real names), open reports, cover, certificate, market days.
   Future<OwnerPlaceDetail> place(String branchId);

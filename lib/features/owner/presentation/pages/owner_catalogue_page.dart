@@ -133,6 +133,7 @@ class _OwnerCataloguePageState extends State<OwnerCataloguePage> {
     final l = AppLocalizations.of(context);
     final done = await showBaseSheet<String>(
       context,
+      floating: false,
       builder: (_) => CatalogueEditSheet(
         kind: _kind!,
         row: row,
@@ -195,6 +196,7 @@ class _OwnerCataloguePageState extends State<OwnerCataloguePage> {
     String? saved;
     final done = await showBaseSheet<String>(
       context,
+      floating: false,
       builder: (_) => CatalogueEditSheet(
         kind: kind,
         initialName: s.name,

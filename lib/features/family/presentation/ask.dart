@@ -5,11 +5,12 @@ import '../../../core/widgets/base.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/network/api_exception.dart';
+import '../../../core/theme/app_theme_constant.dart';
 import '../../../l10n/gen/app_localizations.dart';
 import '../../auth/presentation/auth_controller.dart';
 import '../../auth/presentation/auth_text.dart';
 
-/// One line of text in the notebook dialog; null = cancelled or left empty.
+/// One line of text in a form sheet; null = cancelled or left empty.
 Future<String?> askText(
   BuildContext context, {
   required String title,
@@ -20,47 +21,35 @@ Future<String?> askText(
   String? confirmLabel,
   int maxLength = 40,
 }) async {
-  final l = AppLocalizations.of(context);
-  var text = initial;
-  final ok = await showBaseDialog(
+  final entered = await showBaseTextInputSheet(
     context,
     title: title,
     message: message,
-    confirmLabel: confirmLabel ?? l.save,
-    content: _AskField(
-      initial: initial,
-      onChanged: (v) => text = v,
-      maxLength: maxLength,
-      hint: hint,
-      helper: helper,
+    initial: initial,
+    confirmLabel: confirmLabel,
+    maxLength: maxLength,
+    textCapitalization: TextCapitalization.words,
+    decoration: InputDecoration(
+      hintText: hint,
+      helperText: helper,
+      helperMaxLines: 3,
     ),
   );
-  text = text.trim();
-  return ok && text.isNotEmpty ? text : null;
+  final text = entered?.trim();
+  return text == null || text.isEmpty ? null : text;
 }
 
-/// Owns its controller: the dialog still rebuilds the field during its closing animation, after askText has its
-/// answer, so the controller must live until the field itself goes (disposing it in askText crashed there).
-class _AskField extends StatefulWidget {
-  const _AskField({
-    required this.initial,
-    required this.onChanged,
-    required this.maxLength,
-    this.hint,
-    this.helper,
-  });
+/// The profile name has a short, focused form, so it opens in a sheet instead of interrupting with a dialog.
+class _AskNameSheet extends StatefulWidget {
+  const _AskNameSheet({required this.initial});
 
   final String initial;
-  final ValueChanged<String> onChanged;
-  final int maxLength;
-  final String? hint;
-  final String? helper;
 
   @override
-  State<_AskField> createState() => _AskFieldState();
+  State<_AskNameSheet> createState() => _AskNameSheetState();
 }
 
-class _AskFieldState extends State<_AskField> {
+class _AskNameSheetState extends State<_AskNameSheet> {
   late final _controller = TextEditingController(text: widget.initial);
 
   @override
@@ -69,19 +58,55 @@ class _AskFieldState extends State<_AskField> {
     super.dispose();
   }
 
+  void _finish() {
+    final value = _controller.text.trim();
+    Navigator.pop(context, value.isEmpty ? null : value);
+  }
+
   @override
-  Widget build(BuildContext context) => TextField(
-    controller: _controller,
-    autofocus: true,
-    maxLength: widget.maxLength,
-    textCapitalization: TextCapitalization.words,
-    onChanged: widget.onChanged,
-    decoration: InputDecoration(
-      hintText: widget.hint,
-      helperText: widget.helper,
-      helperMaxLines: 3,
-    ),
-  );
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final text = Theme.of(context).textTheme;
+    return SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, spaceM),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l.nameTitle, style: text.titleLarge),
+          const SizedBox(height: spaceXs),
+          Text(l.nameAsk, style: text.bodyMedium),
+          const SizedBox(height: spaceM),
+          TextField(
+            controller: _controller,
+            autofocus: true,
+            maxLength: 40,
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _finish(),
+            decoration: InputDecoration(helperText: l.nameRule),
+          ),
+          const SizedBox(height: spaceM),
+          // The theme's FilledButton is full width (minimumSize fromHeight): in a Row it must be Expanded, or its
+          // width is infinite and layout throws. Cancel left, Save right.
+          Row(
+            children: [
+              Expanded(
+                child: TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: Text(l.cancel),
+                ),
+              ),
+              const SizedBox(width: spaceS),
+              Expanded(
+                child: FilledButton(onPressed: _finish, child: Text(l.save)),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// The server's rule for a name others see: 1-40 characters with a letter.
@@ -95,20 +120,19 @@ Future<bool> askName(BuildContext context) async {
   final l = AppLocalizations.of(context);
   final auth = context.read<AuthController>();
   final messenger = ScaffoldMessenger.of(context);
-  final name = await askText(
+  final name = await showBaseSheet<String>(
     context,
-    title: l.nameTitle,
-    message: l.nameAsk,
-    initial: auth.user?.name ?? '',
-    helper: l.nameRule,
+    floating: false,
+    builder: (_) => _AskNameSheet(initial: auth.user?.name ?? ''),
   );
-  if (name == null) return false;
-  if (!validName(name)) {
+  final value = name?.trim();
+  if (value == null || value.isEmpty) return false;
+  if (!validName(value)) {
     messenger.showSnackBar(SnackBar(content: Text(l.errName)));
     return false;
   }
   try {
-    await auth.setName(name);
+    await auth.setName(value);
     return true;
   } catch (e) {
     messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));

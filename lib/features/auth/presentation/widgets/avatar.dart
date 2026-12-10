@@ -14,6 +14,7 @@ class Avatar extends StatefulWidget {
     required this.avatar,
     required this.name,
     this.size = 40,
+    this.preloadedBytes,
   });
 
   final String userId;
@@ -22,6 +23,9 @@ class Avatar extends StatefulWidget {
   final String? avatar;
   final String? name;
   final double size;
+
+  /// Bytes already fetched by the caller, so a returning Hero can paint the same image immediately.
+  final Uint8List? preloadedBytes;
 
   @override
   State<Avatar> createState() => _AvatarState();
@@ -62,17 +66,21 @@ class _AvatarState extends State<Avatar> {
         style: nb.hand.copyWith(fontSize: widget.size * 0.55, height: 1),
       ),
     );
-    return FutureBuilder(
+    CircleAvatar picture(Uint8List bytes) => CircleAvatar(
+      radius: widget.size / 2,
+      backgroundColor: nb.mist,
+      backgroundImage: ResizeImage(
+        MemoryImage(bytes),
+        width: (widget.size * 3).round(), // decode small
+      ),
+    );
+
+    if (widget.preloadedBytes case final bytes?) return picture(bytes);
+
+    return FutureBuilder<Uint8List?>(
       future: _bytes,
       builder: (context, s) => switch (s.data) {
-        final bytes? => CircleAvatar(
-          radius: widget.size / 2,
-          backgroundColor: nb.mist,
-          backgroundImage: ResizeImage(
-            MemoryImage(bytes),
-            width: (widget.size * 3).round(), // decode small
-          ),
-        ),
+        final bytes? => picture(bytes),
         null => initial,
       },
     );

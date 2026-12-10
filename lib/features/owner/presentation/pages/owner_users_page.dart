@@ -124,6 +124,7 @@ class _OwnerUsersPageState extends State<OwnerUsersPage> {
         final messenger = ScaffoldMessenger.of(context);
         final sent = await showBaseSheet<bool>(
           context,
+          floating: false,
           builder: (_) => MessageSheet(toId: u.id, toEmail: u.email),
         );
         if (sent == true) {
@@ -163,6 +164,7 @@ class _OwnerUsersPageState extends State<OwnerUsersPage> {
     final repo = context.read<OwnerRepository>();
     final r = await showBaseSheet<({int? days, String reason})>(
       context,
+      floating: false,
       builder: (_) => BanSheet(email: u.email),
     );
     if (r == null || !mounted) return;
@@ -178,6 +180,7 @@ class _OwnerUsersPageState extends State<OwnerUsersPage> {
     final repo = context.read<OwnerRepository>();
     final r = await showBaseSheet<({String reason, bool banEmail})>(
       context,
+      floating: false,
       builder: (_) => DeleteUserSheet(email: u.email),
     );
     if (r == null || !mounted) return;
@@ -205,6 +208,7 @@ class _OwnerUsersPageState extends State<OwnerUsersPage> {
     if (ids.isEmpty) return;
     final r = await showBaseSheet<({String reason, bool banEmail})>(
       context,
+      floating: false,
       builder: (_) => DeleteUserSheet(email: l.ownerAccounts(ids.length)),
     );
     if (r == null || !mounted) return;

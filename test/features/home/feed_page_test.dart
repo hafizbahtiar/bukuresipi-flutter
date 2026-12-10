@@ -8,7 +8,8 @@ import 'package:bukuresipi_flutter/features/places/domain/place.dart'
     show HalalCert;
 import 'package:bukuresipi_flutter/features/places/domain/rating.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/pages/place_detail_page.dart'
-    show PlacePhotoFlight, placePhotoTag;
+    show PlacePhotoFlight;
+import 'package:bukuresipi_flutter/features/places/presentation/place_photo_tag.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/places_controller.dart';
 import 'package:bukuresipi_flutter/features/recipes/domain/recipe.dart';
 import 'package:bukuresipi_flutter/features/recipes/presentation/recipes_controller.dart';
@@ -549,9 +550,10 @@ void main() {
     },
   );
 
-  testWidgets('the map button opens the map', (t) async {
-    await pump(t);
-    await t.tap(find.byKey(const ValueKey('feed-map')));
+  // The map is a tab of the Home shell now; on its own the feed offers it only when empty.
+  testWidgets('an empty feed\'s map button opens the map', (t) async {
+    await pump(t, empty: true);
+    await t.tap(find.text(l.feedEmptyMap));
     await t.pumpAndSettle();
     expect(find.text('the map'), findsOneWidget);
   });

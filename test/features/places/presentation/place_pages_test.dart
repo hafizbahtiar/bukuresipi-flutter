@@ -12,6 +12,7 @@ import 'package:bukuresipi_flutter/features/places/presentation/places_controlle
 import 'package:bukuresipi_flutter/features/recipes/presentation/recipes_controller.dart';
 import 'package:bukuresipi_flutter/core/router/base_page_transitions.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/pages/place_edit_page.dart';
+import 'package:bukuresipi_flutter/features/places/presentation/place_photo_tag.dart';
 import 'package:bukuresipi_flutter/l10n/gen/app_localizations.dart';
 import 'package:flutter/material.dart';
 
@@ -26,6 +27,7 @@ import 'package:bukuresipi_flutter/features/places/presentation/widgets/visibili
 import 'package:provider/provider.dart';
 
 import 'package:bukuresipi_flutter/features/shares/domain/share.dart';
+import 'package:bukuresipi_flutter/features/shares/domain/share_repository.dart';
 import 'package:bukuresipi_flutter/features/shares/presentation/recent_shares.dart';
 
 import '../../../fakes.dart';
@@ -70,6 +72,7 @@ void main() {
     await places.load();
     final recipes = RecipesController(fakeRecipes = FakeRecipes());
     await recipes.load();
+    final shares = fakeShares = FakeShares()..recentList = shared;
     final auth = AuthController(
       FakeAuthRepository()
         ..session = true
@@ -89,13 +92,12 @@ void main() {
           ChangeNotifierProvider.value(value: places),
           ChangeNotifierProvider.value(value: recipes),
           ChangeNotifierProvider.value(value: auth),
+          Provider<ShareRepository>.value(value: shares),
           if (family != null)
             ChangeNotifierProvider<FamilyController?>.value(value: family),
           ChangeNotifierProvider(
-            create: (_) => RecentShares(
-              fakeShares = FakeShares()..recentList = shared,
-              onFinished: () async {},
-            )..load(),
+            create: (_) =>
+                RecentShares(shares, onFinished: () async {})..load(),
           ),
         ],
         child: MaterialApp(
@@ -739,6 +741,9 @@ void main() {
   testWidgets(
     'list All includes a nearby unsaved place, Mine only own saves, Family only family',
     (t) async {
+      // Every row on screen: the list builds only what shows, and the filter rows push the nearby row down.
+      t.view.physicalSize = const Size(2400, 6000);
+      addTearDown(t.view.reset);
       repo = FakePlaces()
         ..places = [
           place(id: 'a', name: 'Kedai Satu'),
@@ -776,11 +781,17 @@ void main() {
     },
   );
 
-  testWidgets('the Family chip is only for a user in a family', (t) async {
+  testWidgets('the All / Mine / Family row is only for a user in a family', (
+    t,
+  ) async {
     repo = FakePlaces()..places = [place(id: 'a')];
     await pump(t, PlacesListPage(locate: () async => null));
+    expect(find.byKey(const ValueKey('book-filters')), findsNothing);
+    final family = FamilyController(FakeFamily()..current = aFamily());
+    await family.load();
+    await pump(t, PlacesListPage(locate: () async => null), family: family);
     expect(find.byKey(const ValueKey('book-filter-mine')), findsOneWidget);
-    expect(find.byKey(const ValueKey('book-filter-family')), findsNothing);
+    expect(find.byKey(const ValueKey('book-filter-family')), findsOneWidget);
   });
 
   testWidgets('with Been there / Want to try on, no nearby row shows', (
@@ -988,7 +999,7 @@ void main() {
       repo = FakePlaces()..places = [place(id: 'a')];
       await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
       await tapKey(t, 'more-menu');
-      await t.tap(find.text('Remove from my book'));
+      await t.tap(find.text('Remove from Saved'));
       await t.pumpAndSettle();
       // Only the caller's own save; the owner has no wider delete here.
       expect(find.byKey(const ValueKey('delete-scope-mine')), findsNothing);
@@ -1020,6 +1031,58 @@ void main() {
     },
   );
 
+  testWidgets('a matching place cover flies into branch detail', (t) async {
+    repo = FakePlaces()
+      ..places = [
+        place(
+          id: 'a',
+          restaurantCover: 'same-cover',
+          branchCover: 'same-cover',
+        ),
+      ];
+    await t.binding.setSurfaceSize(const Size(800, 2400));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await pump(t, const PlaceDetailPage(id: 'a'));
+
+    final tag = placePhotoTag('a');
+    final sourceHero = find.byWidgetPredicate(
+      (widget) => widget is Hero && widget.tag == tag,
+    );
+    expect(sourceHero, findsOneWidget);
+    final sourceRect = t.getRect(sourceHero);
+
+    await t.tap(find.byKey(const ValueKey('branch-b-1')));
+    await t.pumpAndSettle();
+    expect(find.byType(BranchPage), findsOneWidget);
+    final destinationPhoto = find.byKey(const ValueKey('branch-photo'));
+    expect(destinationPhoto, findsOneWidget);
+    final destinationRect = t.getRect(destinationPhoto);
+
+    await t.pageBack();
+    await t.pumpAndSettle();
+    expect(find.byType(PlaceDetailPage), findsOneWidget);
+
+    // Observe a second push mid-flight: the branch image must be between both page positions.
+    await t.tap(find.byKey(const ValueKey('branch-b-1')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 100));
+    expect(find.byType(BranchPage), findsOneWidget);
+
+    // During flight this keyed branch image is rendered in the Navigator overlay.
+    final flightPhoto = find.byKey(const ValueKey('branch-photo'));
+    expect(flightPhoto, findsOneWidget);
+    final flightRect = t.getRect(flightPhoto);
+    expect(flightRect, isNot(sourceRect));
+    expect(flightRect, isNot(destinationRect));
+
+    await t.pumpAndSettle();
+    final destinationHero = find.byWidgetPredicate(
+      (widget) => widget is Hero && widget.tag == tag,
+    );
+    expect(destinationHero, findsOneWidget);
+    expect(find.byKey(const ValueKey('branch-photo')), findsOneWidget);
+  });
+
   testWidgets('remove asks first, then takes the place off the book', (
     t,
   ) async {
@@ -1027,7 +1090,7 @@ void main() {
     await pump(t, const PlaceDetailPage(id: 'a'));
     // In the app bar's ⋮ menu: always in reach, no scrolling.
     await tapKey(t, 'more-menu');
-    await t.tap(find.text('Remove from my book'));
+    await t.tap(find.text('Remove from Saved'));
     await t.pumpAndSettle();
     expect(repo.removed, isEmpty);
     // A user has only their own book: no scope card.
@@ -1648,6 +1711,7 @@ void main() {
     repo = FakePlaces()..places = [place(id: 'a')];
     await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
     await openBranchEdit(t);
+    await tapKey(t, 'branch-tab-find');
 
     final lat = find.byKey(const ValueKey('branch-lat'));
     final lng = find.byKey(const ValueKey('branch-lng'));
@@ -1848,8 +1912,8 @@ void main() {
       field('pin-search-query'),
       'Shop, Kuala Lumpur',
     ); // what was asked, to change and search again
-    // Back on the Branch tab, the location says the pin is new.
-    await tapKey(t, 'branch-tab-details');
+    // Back on the Location tab, the pin says it is new.
+    await tapKey(t, 'branch-tab-find');
     expect(find.text('New pin, not saved yet'), findsOneWidget);
   });
 

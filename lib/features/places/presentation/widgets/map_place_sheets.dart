@@ -42,7 +42,12 @@ class MapLabelSheet extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, spaceM),
+      padding: EdgeInsets.fromLTRB(
+        spaceM,
+        0,
+        spaceM,
+        spaceM + sheetBottomPadding(context),
+      ),
       children: [
         Text(
           label.name,
@@ -140,7 +145,12 @@ class _SearchHitSheetState extends State<SearchHitSheet> {
     final h = widget.hit;
     return ListView(
       shrinkWrap: true,
-      padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, spaceS),
+      padding: EdgeInsets.fromLTRB(
+        spaceM,
+        0,
+        spaceM,
+        spaceS + sheetBottomPadding(context),
+      ),
       children: [
         Column(
           mainAxisSize: MainAxisSize.min,
@@ -217,6 +227,7 @@ class PinSheet extends StatelessWidget {
     final b = branch;
     return ListView(
       shrinkWrap: true,
+      padding: EdgeInsets.only(bottom: sheetBottomPadding(context)),
       children: [
         Padding(
           padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, spaceXs),

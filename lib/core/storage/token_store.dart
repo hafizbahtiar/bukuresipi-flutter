@@ -50,8 +50,10 @@ class SecureTokenStore implements TokenStore {
   @override
   Future<void> save(Tokens tokens) async {
     _current = tokens;
-    await _storage.write(key: _access, value: tokens.access);
+    // Refresh first: killed between the two writes, an old access token just renews itself, while an old refresh
+    // token is refused 60 s after a rotation (a sign-out).
     await _storage.write(key: _refresh, value: tokens.refresh);
+    await _storage.write(key: _access, value: tokens.access);
   }
 
   @override

@@ -149,6 +149,7 @@ class SaverTile extends StatelessWidget {
     final l = AppLocalizations.of(context);
     return showBaseSheet<void>(
       context,
+      floating: false,
       builder: (_) => ReportReviewSheet(
         title: l.noteReportTitle,
         submitLabel: l.report,

@@ -591,7 +591,7 @@ class _BranchEditPageState extends State<BranchEditPage> {
       ),
       body: GestureDetector(
         onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-        // The owner: Branch (the form), Find (AI draft, map search), Halal. A user: the form alone.
+        // Keep the owner's tabs focused: branch info, location/search, halal, then business details.
         child: EditTabs(
           sections: [
             DetailSection(
@@ -604,6 +604,7 @@ class _BranchEditPageState extends State<BranchEditPage> {
                     BranchCoverField(
                       branchId: widget.branch.id,
                       picked: _photo,
+                      initialCover: widget.branch.cover,
                     ),
                     const SizedBox(height: spaceM),
                   ] else ...[
@@ -632,16 +633,19 @@ class _BranchEditPageState extends State<BranchEditPage> {
                     builder: (context, s) => _areaFields(l, s.data ?? const []),
                   ),
                   const SizedBox(height: spaceS),
-                  _location(l, nb, text, latError, lngError),
+                  if (!owner || widget.onSuggest == null)
+                    _location(l, nb, text, latError, lngError),
                 ]),
               ],
             ),
             if (owner && widget.onSuggest != null)
               DetailSection(
                 id: 'branch-tab-find',
-                label: l.branchTabFind,
+                label: l.branchLocation,
                 rows: [
                   tab([
+                    _location(l, nb, text, latError, lngError),
+                    const SizedBox(height: spaceM),
                     _aiCard(l, nb, text),
                     const SizedBox(height: spaceM),
                     _pinSearch(l, nb, text),
@@ -664,22 +668,18 @@ class _BranchEditPageState extends State<BranchEditPage> {
             if (owner)
               DetailSection(
                 id: 'branch-tab-company',
-                label: l.companyTab,
-                rows: [
-                  tab([BranchCompanyPanel(branch: widget.branch)]),
-                ],
-              ),
-            if (_schedule case (:final market, :final days)?)
-              DetailSection(
-                id: 'branch-tab-days',
-                label: market ? l.branchTabDays : l.branchTabHours,
+                label: l.branchTabBusiness,
                 rows: [
                   tab([
-                    MarketDaysEditor(
-                      branchId: widget.branch.id,
-                      initial: days,
-                      market: market,
-                    ),
+                    BranchCompanyPanel(branch: widget.branch),
+                    if (_schedule case (:final market, :final days)?) ...[
+                      const SizedBox(height: spaceM),
+                      MarketDaysEditor(
+                        branchId: widget.branch.id,
+                        initial: days,
+                        market: market,
+                      ),
+                    ],
                   ]),
                 ],
               ),

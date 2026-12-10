@@ -6,6 +6,7 @@ import 'package:image_editor/image_editor.dart' hide ImageSource;
 import 'package:image_picker/image_picker.dart';
 
 import '../../l10n/gen/app_localizations.dart';
+import '../theme/app_theme.dart';
 
 /// JPEG quality for every photo the app uploads (covers, profile pictures): high, the size is capped by [pickPhoto].
 const photoQuality = 97;
@@ -102,7 +103,15 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
       appBar: AppBar(
         backgroundColor: Colors.black,
         foregroundColor: Colors.white,
-        title: Text(l.photoEditTitle),
+        toolbarHeight: 76,
+        // The handwritten title, in white: its usual pandan ink would not show on the black bar.
+        title: Text(
+          l.photoEditTitle,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Notebook.of(context).hand
+              .copyWith(color: Colors.white, fontSize: 34, height: 1),
+        ),
         actions: [
           if (_saving)
             const Padding(

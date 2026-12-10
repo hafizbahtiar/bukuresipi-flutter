@@ -167,6 +167,7 @@ class _OwnerIngredientEditPageState extends State<OwnerIngredientEditPage> {
   Future<void> _addAlias(IngredientDetail d) async {
     final linked = await showBaseSheet<int>(
       context,
+      floating: false,
       builder: (_) => _AliasSheet(ingredient: d.name),
     );
     if (linked == null || !mounted) return;

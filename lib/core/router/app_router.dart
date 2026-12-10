@@ -43,7 +43,10 @@ import '../../features/owner/presentation/pages/owner_testers_page.dart';
 import '../../features/owner/presentation/pages/owner_review_reports_page.dart';
 import '../../features/owner/presentation/pages/owner_shares_page.dart';
 import '../../features/owner/presentation/pages/owner_places_page.dart';
+import '../../features/owner/presentation/pages/owner_place_group_page.dart';
 import '../../features/owner/presentation/pages/owner_place_page.dart';
+import '../../features/owner/presentation/pages/owner_place_photo_flight.dart'
+    show OwnerPlacePhotoFlight;
 import '../../features/owner/presentation/pages/owner_users_page.dart';
 import '../../features/recipes/presentation/pages/recipe_detail_page.dart';
 import '../../features/shares/presentation/share_page.dart';
@@ -54,6 +57,7 @@ import '../../features/receipts/presentation/pages/receipt_page.dart';
 import '../network/update_gate.dart';
 import '../widgets/system_pages.dart';
 import 'unfocus_on_navigation.dart';
+import 'book_page_transitions.dart';
 
 /// Screens anyone may open, signed in or not. Email links (App Links) land on /auth/* and /en/auth/*.
 bool isPublic(String path) =>
@@ -106,19 +110,23 @@ GoRouter buildRouter(
   List<GoRoute> linkRoutes(String prefix) => [
     _page(
       path: '$prefix/auth/verify',
+      book: true,
       builder: (_, s) => VerifyEmailPage(token: s.uri.queryParameters['token']),
     ),
     _page(
       path: '$prefix/auth/reset',
+      book: true,
       builder: (_, s) =>
           ResetPasswordPage(token: s.uri.queryParameters['token']),
     ),
     _page(
       path: '$prefix/auth/forgot',
+      book: true,
       builder: (_, _) => const ForgotPasswordPage(),
     ),
     _page(
       path: '$prefix/auth/delete',
+      book: true,
       builder: (_, _) => const DeleteAccountPage(),
     ),
   ];
@@ -159,13 +167,29 @@ GoRouter buildRouter(
       _page(path: '/shopping', builder: (_, _) => const ShoppingPage()),
       _page(path: '/splash', builder: (_, _) => const SplashPage()),
       _page(path: '/update', builder: (_, _) => const UpdateRequiredPage()),
-      _page(path: '/login', builder: (_, _) => const LoginPage()),
-      _page(path: '/register', builder: (_, _) => const RegisterPage()),
-      _page(path: '/forgot', builder: (_, _) => const ForgotPasswordPage()),
+      _page(path: '/login', book: true, builder: (_, _) => const LoginPage()),
+      _page(
+        path: '/register',
+        book: true,
+        builder: (_, _) => const RegisterPage(),
+      ),
+      _page(
+        path: '/forgot',
+        book: true,
+        builder: (_, _) => const ForgotPasswordPage(),
+      ),
       ...linkRoutes(''),
       ...linkRoutes('/en'),
-      _page(path: '/account', builder: (_, _) => const AccountPage()),
-      _page(path: '/settings', builder: (_, _) => const SettingsPage()),
+      GoRoute(
+        path: '/account',
+        pageBuilder: (_, state) =>
+            _standardPage(state, child: WidePage(child: const AccountPage())),
+      ),
+      GoRoute(
+        path: '/settings',
+        pageBuilder: (_, state) =>
+            _standardPage(state, child: WidePage(child: const SettingsPage())),
+      ),
       _page(path: '/usage', builder: (_, _) => const UsagePage()),
       _page(path: '/account/brands', builder: (_, _) => const BrandsPage()),
       _page(
@@ -222,10 +246,14 @@ GoRouter buildRouter(
           );
         },
       ),
-      _page(
+      GoRoute(
         path: '/branches/:id/reviews',
-        builder: (_, state) =>
-            ReviewsPage(branchId: state.pathParameters['id']!),
+        pageBuilder: (_, state) => _standardPage(
+          state,
+          child: WidePage(
+            child: ReviewsPage(branchId: state.pathParameters['id']!),
+          ),
+        ),
       ),
       _page(
         path: '/places/:id/pin/:branchId',
@@ -235,23 +263,52 @@ GoRouter buildRouter(
           branchId: state.pathParameters['branchId']!,
         ),
       ),
-      _page(
+      GoRoute(
         path: '/owner',
-        builder: (_, _) => const OwnerPage(),
+        pageBuilder: (_, state) =>
+            _standardPage(state, child: const WidePage(child: OwnerPage())),
         routes: [
           _page(
             path: 'usage',
             builder: (_, _) => const OwnerPage(usageOnly: true),
           ),
           _page(path: 'users', builder: (_, _) => const OwnerUsersPage()),
-          _page(
+          GoRoute(
             path: 'places',
-            builder: (_, _) => const OwnerPlaceListPage(),
+            pageBuilder: (_, state) => _standardPage(
+              state,
+              child: const WidePage(child: OwnerPlaceListPage()),
+            ),
             routes: [
-              _page(
+              GoRoute(
+                path: 'group/:placeId',
+                pageBuilder: (_, state) {
+                  final flight = state.extra is OwnerPlacePhotoFlight
+                      ? state.extra! as OwnerPlacePhotoFlight
+                      : null;
+                  return _standardPage(
+                    state,
+                    flight: flight != null,
+                    child: WidePage(
+                      child: OwnerPlaceGroupPage(
+                        placeId: state.pathParameters['placeId']!,
+                        initialName: flight?.name,
+                        initialCover: flight?.cover,
+                      ),
+                    ),
+                  );
+                },
+              ),
+              GoRoute(
                 path: ':branchId',
-                builder: (_, state) =>
-                    OwnerPlacePage(branchId: state.pathParameters['branchId']!),
+                pageBuilder: (_, state) => _standardPage(
+                  state,
+                  child: WidePage(
+                    child: OwnerPlacePage(
+                      branchId: state.pathParameters['branchId']!,
+                    ),
+                  ),
+                ),
               ),
             ],
           ),
@@ -298,28 +355,59 @@ GoRouter buildRouter(
 }
 
 // go_router 18 recognises MaterialApp only from package:material_ui, not this app's flutter/material one, so its
-// default pages have no transition. Building flutter MaterialPages here lets the theme's book page turn run.
+// default pages have no transition. Building flutter MaterialPages here lets the theme's standard transition run.
 /// [wide] false = the page uses the whole screen on a tablet (a map); else a readable column (WidePage).
+/// [book] true = a sign-in page (login, register, forgot password, email links): it turns like a book.
 GoRoute _page({
   required String path,
   required GoRouterWidgetBuilder builder,
   List<RouteBase> routes = const [],
   bool wide = true,
+  bool book = false,
 }) => GoRoute(
   path: path,
   routes: routes,
-  pageBuilder: (context, state) => MaterialPage<void>(
-    key: state.pageKey,
-    name: state.name ?? state.path,
-    restorationId: state.pageKey.value,
-    child: wide
+  pageBuilder: (context, state) {
+    final child = wide
         ? WidePage(child: builder(context, state))
-        : builder(context, state),
-  ),
+        : builder(context, state);
+    if (!book) {
+      return MaterialPage<void>(
+        key: state.pageKey,
+        name: state.name ?? state.path,
+        restorationId: state.pageKey.value,
+        child: child,
+      );
+    }
+    const motion = BookPageTransitionsBuilder();
+    return CustomTransitionPage<void>(
+      key: state.pageKey,
+      name: state.name ?? state.path,
+      restorationId: state.pageKey.value,
+      transitionDuration: motion.transitionDuration,
+      reverseTransitionDuration: motion.reverseTransitionDuration,
+      child: child,
+      transitionsBuilder: (context, animation, secondary, child) =>
+          motion.buildTransitions(
+            ModalRoute.of(context)! as PageRoute<void>,
+            context,
+            animation,
+            secondary,
+            child,
+          ),
+    );
+  },
 );
 
+/// The standard page (the theme's transition); a photo flight fades so the Hero stays clear.
+Page<void> _standardPage(
+  GoRouterState state, {
+  required Widget child,
+  bool flight = false,
+}) => _flight(state, flight: flight, child: child);
+
 /// [flight]: opened from a card with a photo; the photo flies into the page's header (hero) while the page fades in,
-/// since a page flip would fight it. Otherwise it opens like every page.
+/// since a slide would fight it. Otherwise it opens like every page.
 Page<void> _flightPage(
   GoRouterState state, {
   required bool flight,

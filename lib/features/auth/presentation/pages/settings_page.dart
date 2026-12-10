@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/base.dart';
 
 import 'package:go_router/go_router.dart';
@@ -8,7 +9,6 @@ import 'package:provider/provider.dart';
 import '../../../../core/utils/log.dart';
 import '../../../../core/settings/locale_controller.dart';
 import '../../../../core/settings/theme_controller.dart';
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/theme_reveal.dart';
 import '../../../../core/widgets/notebook.dart';
 import '../../../../core/widgets/pill_switch.dart';
@@ -107,213 +107,219 @@ class _SettingsPageState extends State<SettingsPage> {
     final theme = context.watch<ThemeController>();
     final user = auth.user;
     if (user == null) return const Scaffold();
-    final nb = Notebook.of(context);
+    final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
-    Icon mark(IconData icon, [Color? color]) =>
-        Icon(icon, size: 20, color: color ?? nb.inkSoft);
-    final next = Icon(Icons.chevron_right, color: nb.inkSoft);
+    Widget mark(IconData icon, [Color? color]) =>
+        BaseTile.icon(context, icon, color: color ?? colors.primary);
 
     return Scaffold(
       appBar: AppBar(toolbarHeight: 76, title: NotebookTitle(l.settingsTitle)),
-      body: NotebookPage(
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: 24),
-          children: [
-            _Section(l.settingsSecurity),
-            NotebookRow(
-              mark: mark(Icons.alternate_email),
+      body: ListView(
+        padding: const EdgeInsets.only(bottom: spaceL),
+        children: [
+          SectionHeader(l.settingsSecurity),
+          TileGroup([
+            ListTile(
+              leading: mark(Icons.alternate_email),
+              title: Text(l.changeEmailTitle),
+              subtitle: user.hasPassword
+                  ? null
+                  : Text(l.changeEmailNeedsPassword),
               // Changing the email asks for the password: a Google-only account sets one first.
               onTap: user.hasPassword
                   ? () => context.push('/account/email')
                   : null,
-              trailing: user.hasPassword ? next : null,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l.changeEmailTitle),
-                  if (!user.hasPassword)
-                    Text(
-                      l.changeEmailNeedsPassword,
-                      style: text.bodySmall?.copyWith(color: nb.inkSoft),
-                    ),
-                ],
-              ),
+              trailing: user.hasPassword ? const TileChevron() : null,
             ),
-            NotebookRow(
-              mark: mark(Icons.lock_outline),
+            ListTile(
+              leading: mark(Icons.lock_outline),
+              title: Text(
+                user.hasPassword ? l.changePasswordTitle : l.setPasswordTitle,
+              ),
+              subtitle: user.hasPassword ? null : Text(l.setPasswordHint),
               onTap: user.hasPassword
                   ? () => context.push('/account/password')
                   : _setPassword,
-              trailing: user.hasPassword ? next : null,
-              child: user.hasPassword
-                  ? Text(l.changePasswordTitle)
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(l.setPasswordTitle),
-                        Text(
-                          l.setPasswordHint,
-                          style: text.bodySmall?.copyWith(color: nb.inkSoft),
-                        ),
-                      ],
-                    ),
+              trailing: user.hasPassword ? const TileChevron() : null,
             ),
             // Linked: shown everywhere (with Unlink when there is a password). Not linked: only where Google works.
             if (user.google || context.watch<GoogleAuth?>() != null)
-              NotebookRow(
-                mark: mark(Icons.link),
+              ListTile(
+                leading: mark(Icons.link),
+                title: Text(l.googleRow),
+                subtitle: Text(
+                  user.google
+                      ? (user.hasPassword
+                            ? l.googleLinkedHint
+                            : l.googleOnlyHint)
+                      : l.googleLinkHint,
+                  style: text.bodyMedium?.copyWith(
+                    color: user.google
+                        ? colors.primary
+                        : colors.onSurfaceVariant,
+                  ),
+                ),
                 onTap: user.google && !user.hasPassword
                     ? null
                     : () => _google(user.google),
                 trailing: user.google
                     ? (user.hasPassword
-                          ? Text(
-                              l.googleUnlink,
-                              style: TextStyle(color: nb.margin),
+                          ? Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  l.googleUnlink,
+                                  style: TextStyle(color: colors.error),
+                                ),
+                                const SizedBox(width: spaceXs),
+                                const TileChevron(),
+                              ],
                             )
                           : null)
-                    : next,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(l.googleRow),
-                    Text(
-                      user.google
-                          ? (user.hasPassword
-                                ? l.googleLinkedHint
-                                : l.googleOnlyHint)
-                          : l.googleLinkHint,
-                      style: text.bodySmall?.copyWith(
-                        color: user.google ? nb.pandanDeep : nb.inkSoft,
-                      ),
-                    ),
-                  ],
-                ),
+                    : const TileChevron(),
               ),
-            NotebookRow(
-              mark: mark(Icons.fingerprint),
+            ListTile(
+              leading: mark(Icons.fingerprint),
+              title: Text(l.passkeysTitle),
+              subtitle: Text(l.passkeysRowHint),
               onTap: () => context.push('/account/passkeys'),
-              trailing: next,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(l.passkeysTitle),
-                  Text(
-                    l.passkeysRowHint,
-                    style: text.bodySmall?.copyWith(color: nb.inkSoft),
-                  ),
-                ],
-              ),
+              trailing: const TileChevron(),
             ),
-            NotebookRow(
-              mark: mark(Icons.devices_outlined),
+            ListTile(
+              leading: mark(Icons.devices_outlined),
+              title: Text(l.sessionsRow),
               onTap: () => context.push('/account/sessions'),
-              trailing: next,
-              child: Text(l.sessionsRow),
+              trailing: const TileChevron(),
             ),
-            _Section(l.settingsApp),
+          ]),
+          SectionHeader(l.settingsApp),
+          TileGroup([
             if (context.watch<PushController?>() case final push?)
-              NotebookRow(
-                mark: mark(Icons.notifications_none),
+              ListTile(
+                leading: mark(Icons.notifications_none),
+                title: Text(l.pushRow),
+                subtitle: Text(l.pushRowHint),
                 onTap: () => push.setEnabled(!push.enabled),
                 trailing: Switch(
                   value: push.enabled,
                   onChanged: push.setEnabled,
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(l.pushRow),
-                    Text(
-                      l.pushRowHint,
-                      style: text.bodySmall?.copyWith(color: nb.inkSoft),
+              ),
+            ListTile(
+              leading: mark(Icons.translate),
+              onTap: () => locale.setLang(locale.lang == 'ms' ? 'en' : 'ms'),
+              title: _PillRow(
+                label: l.language,
+                pill: PillSwitch(
+                  value: locale.lang,
+                  onChanged: locale.setLang,
+                  options: const [
+                    ('ms', Text('BM'), null),
+                    ('en', Text('EN'), null),
+                  ],
+                ),
+              ),
+            ),
+            ListTile(
+              leading: mark(Icons.contrast),
+              title: _PillRow(
+                label: l.theme,
+                pill: PillSwitch(
+                  key: _themePill,
+                  value: theme.mode,
+                  onChanged: _setTheme,
+                  options: [
+                    (
+                      ThemeMode.light,
+                      const Icon(Icons.light_mode_outlined, size: 18),
+                      l.themeLight,
+                    ),
+                    (
+                      ThemeMode.dark,
+                      const Icon(Icons.dark_mode_outlined, size: 18),
+                      l.themeDark,
+                    ),
+                    (
+                      ThemeMode.system,
+                      const Icon(Icons.phone_android, size: 18),
+                      l.themeSystem,
                     ),
                   ],
                 ),
               ),
-            NotebookRow(
-              mark: mark(Icons.translate),
-              onTap: () => locale.setLang(locale.lang == 'ms' ? 'en' : 'ms'),
-              trailing: PillSwitch(
-                value: locale.lang,
-                onChanged: locale.setLang,
-                options: const [
-                  ('ms', Text('BM'), null),
-                  ('en', Text('EN'), null),
-                ],
-              ),
-              child: Text(l.language),
             ),
-            NotebookRow(
-              mark: mark(Icons.contrast),
-              trailing: PillSwitch(
-                key: _themePill,
-                value: theme.mode,
-                onChanged: _setTheme,
-                options: [
-                  (
-                    ThemeMode.light,
-                    const Icon(Icons.light_mode_outlined, size: 18),
-                    l.themeLight,
-                  ),
-                  (
-                    ThemeMode.dark,
-                    const Icon(Icons.dark_mode_outlined, size: 18),
-                    l.themeDark,
-                  ),
-                  (
-                    ThemeMode.system,
-                    const Icon(Icons.phone_android, size: 18),
-                    l.themeSystem,
-                  ),
-                ],
-              ),
-              child: Text(l.theme),
-            ),
-            _Section(l.settingsAbout),
-            NotebookRow(
-              mark: mark(Icons.info_outline),
+          ]),
+          SectionHeader(l.settingsAbout),
+          TileGroup([
+            ListTile(
+              leading: mark(Icons.info_outline),
+              title: Text(l.aboutTitle),
               onTap: () => context.push('/about'),
-              trailing: next,
-              child: Text(l.aboutTitle),
+              trailing: const TileChevron(),
             ),
-            NotebookRow(
-              mark: mark(Icons.favorite_outline),
+            ListTile(
+              leading: mark(Icons.favorite_outline),
+              title: Text(l.creditsTitle),
               onTap: () => context.push('/credits'),
-              child: Text(l.creditsTitle),
             ),
             if (!user.isOwner)
-              NotebookRow(
-                mark: mark(Icons.delete_forever_outlined, nb.margin),
+              ListTile(
+                leading: mark(Icons.delete_forever_outlined, colors.error),
+                title: Text(
+                  l.deleteAccountTitle,
+                  style: TextStyle(color: colors.error),
+                ),
                 onTap: () => context.push('/auth/delete'),
-                trailing: next,
-                child: Text(l.deleteAccountTitle),
+                trailing: const TileChevron(),
               ),
-          ],
-        ),
+          ]),
+          const SizedBox(height: spaceS),
+          TileGroup([
+            ListTile(
+              key: const ValueKey('settings-sign-out'),
+              leading: mark(Icons.logout, colors.error),
+              title: Text(
+                l.signOut,
+                style: TextStyle(
+                  color: colors.error,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+              onTap: () async {
+                final yes = await showBaseDialog(
+                  context,
+                  title: l.signOutTitle,
+                  message: l.signOutConfirm,
+                  tone: DialogTone.danger,
+                  confirmLabel: l.signOut,
+                );
+                if (yes) await auth.logout();
+              },
+            ),
+          ]),
+        ],
       ),
     );
   }
 }
 
-/// A small heading between groups of rows.
-class _Section extends StatelessWidget {
-  const _Section(this.label);
+/// A settings row's label and its [PillSwitch] as one unit: side by side when both fit, the pill under the label on
+/// a narrow phone (a theme pill is ~130 px: beside it, "Appearance" would be cut at 320 px). Never squeezed.
+class _PillRow extends StatelessWidget {
+  const _PillRow({required this.label, required this.pill});
 
   final String label;
+  final Widget pill;
 
   @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(notebookGutter + 10, 20, 20, 4),
-    child: Text(
-      label,
-      style: Theme.of(context).textTheme.labelLarge?.copyWith(
-        color: Notebook.of(context).inkSoft,
-        fontWeight: FontWeight.w700,
-      ),
+  Widget build(BuildContext context) => SizedBox(
+    width: double.infinity, // the ListTile's whole title width, so the pill can sit at the end
+    child: OverflowBar(
+      spacing: spaceM,
+      overflowSpacing: spaceS,
+      alignment: MainAxisAlignment.spaceBetween,
+      overflowAlignment: OverflowBarAlignment.start,
+      children: [Text(label), pill],
     ),
   );
 }
-
-/// BM / EN, the chosen one marked with a kunyit highlighter stroke.
-/// A small inline choice: each option is (value, what it shows, its name for screen readers when it shows an icon).
