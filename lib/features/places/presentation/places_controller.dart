@@ -264,6 +264,14 @@ class PlacesController extends ChangeNotifier {
   Future<BranchSuggestion> suggestBranch(String branchId) =>
       _repo.suggestBranch(branchId);
 
+  /// Owner only. Searches and ranks photos without running the branch draft.
+  Future<List<String>> searchBranchCoverPhotos(String branchId) =>
+      _repo.searchBranchCoverPhotos(branchId);
+
+  /// Owner only. Searches and ranks photos for the main place only.
+  Future<List<String>> searchRestaurantCoverPhotos(String placeId) =>
+      _repo.searchRestaurantCoverPhotos(placeId);
+
   Future<List<AreaState>>? _areas;
 
   /// The states and towns, asked once per app run (they change only with a server migration); a failure asks again.

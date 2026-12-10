@@ -42,6 +42,9 @@ class _PlaceEditPageState extends State<PlaceEditPage> {
   /// The cover picked here; applied by Save (null = unchanged).
   CoverChoice? _cover;
 
+  /// An AI photo URL, selected for review and applied with the rest of the form on Save.
+  String? _coverAiUrl;
+
   Future<void> _pickCategory() async {
     final l = AppLocalizations.of(context);
     final picked = await showBasePicker<String>(
@@ -105,13 +108,29 @@ class _PlaceEditPageState extends State<PlaceEditPage> {
         // Cuisine is for food: another category clears it.
         cuisine: cuisine.isEmpty || !_food ? null : cuisine,
       );
-      switch (_cover) {
-        case (cover: _, path: final path?):
-          await places.uploadRestaurantCover(widget.restaurant.id, path);
-        case (cover: final cover, path: null):
-          await places.setRestaurantCover(widget.restaurant.id, cover);
-        case null:
+      try {
+        if (_coverAiUrl != null) {
+          await places.setRestaurantCoverUrl(
+            widget.restaurant.id,
+            _coverAiUrl!,
+          );
+        } else {
+          switch (_cover) {
+            case (cover: _, path: final path?):
+              await places.uploadRestaurantCover(widget.restaurant.id, path);
+            case (cover: final cover, path: null):
+              await places.setRestaurantCover(widget.restaurant.id, cover);
+            case null:
+          }
+        }
+      } catch (_) {
+        if (!mounted) return;
+        // The place details were saved. Close now so Save cannot submit them twice.
+        messenger.showSnackBar(SnackBar(content: Text(l.placeCoverSaveFailed)));
+        nav.pop();
+        return;
       }
+      if (!mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(l.placeSaved)));
       nav.pop();
     } catch (e) {
@@ -184,7 +203,12 @@ class _PlaceEditPageState extends State<PlaceEditPage> {
                     PlaceCoverField(
                       restaurantId: widget.restaurant.id,
                       choice: _cover,
+                      aiUrl: _coverAiUrl,
                       onChanged: (c) => setState(() => _cover = c),
+                      onAiUrlChanged: (url) => setState(() {
+                        _coverAiUrl = url;
+                        if (url != null) _cover = null;
+                      }),
                     ),
                     const SizedBox(height: spaceM),
                     InfoCard(

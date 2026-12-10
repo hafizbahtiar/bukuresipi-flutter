@@ -7,6 +7,7 @@ import 'package:provider/provider.dart';
 
 import '../../../auth/presentation/auth_text.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/widgets/ai_button.dart';
 import '../../../../core/widgets/base.dart' show showBaseSheet;
 import '../../../../core/theme/app_theme_constant.dart';
 import '../../../shares/presentation/widgets/share_image.dart';
@@ -32,6 +33,149 @@ class CoverPickerSheet extends StatefulWidget {
 /// What the owner picked; nothing is saved until the page's Save. [cover] = a candidate id, [path] = a photo of
 /// their own; both null = no cover.
 typedef CoverChoice = ({String? cover, String? path});
+
+/// Owner: searches and ranks web photos only. Picking one returns its URL; the caller decides when to save it.
+class AiCoverSearchSheet extends StatefulWidget {
+  const AiCoverSearchSheet({super.key, required this.search});
+
+  final Future<List<String>> Function() search;
+
+  @override
+  State<AiCoverSearchSheet> createState() => _AiCoverSearchSheetState();
+}
+
+class _AiCoverSearchSheetState extends State<AiCoverSearchSheet> {
+  bool _loading = false;
+  bool _searched = false;
+  Object? _error;
+  List<String> _photos = const [];
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _search();
+    });
+  }
+
+  Future<void> _search() async {
+    if (_loading) return;
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+    try {
+      final photos = await widget.search();
+      if (!mounted) return;
+      setState(() {
+        _photos = photos.take(5).toList();
+        _searched = true;
+      });
+    } catch (e) {
+      if (mounted) setState(() => _error = e);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final nb = Notebook.of(context);
+    final navigator = Navigator.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, spaceS),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(l.coverAiSearch, style: Theme.of(context).textTheme.titleMedium),
+          const SizedBox(height: spaceS),
+          Text(
+            l.coverAiSearchHelp,
+            style: Theme.of(context).textTheme.bodySmall,
+          ),
+          const SizedBox(height: spaceS),
+          if (_loading)
+            const LinearProgressIndicator()
+          else if (_error case final error?)
+            Text(errorText(l, error), style: TextStyle(color: nb.inkSoft))
+          else if (_searched && _photos.isEmpty)
+            Text(l.coverAiSearchNone, style: TextStyle(color: nb.inkSoft))
+          else if (_photos.isNotEmpty)
+            Flexible(
+              child: GridView.builder(
+                shrinkWrap: true,
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 2,
+                  mainAxisSpacing: spaceS,
+                  crossAxisSpacing: spaceS,
+                  childAspectRatio: 4 / 3,
+                ),
+                itemCount: _photos.length,
+                itemBuilder: (context, index) {
+                  final url = _photos[index];
+                  return Semantics(
+                    button: true,
+                    label: l.coverAiUsePhoto(index + 1),
+                    child: Material(
+                      color: nb.mist,
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(10),
+                        side: BorderSide(color: nb.line),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        key: ValueKey('ai-cover-photo-$index'),
+                        onTap: () => navigator.pop<String>(url),
+                        child: Image.network(
+                          url,
+                          fit: BoxFit.cover,
+                          cacheWidth: 480,
+                          loadingBuilder: (context, child, progress) {
+                            if (progress == null) return child;
+                            final total = progress.expectedTotalBytes;
+                            return Center(
+                              child: SizedBox.square(
+                                dimension: 24,
+                                child: CircularProgressIndicator(
+                                  key: ValueKey(
+                                    'ai-cover-photo-loading-$index',
+                                  ),
+                                  strokeWidth: 2,
+                                  value: total == null
+                                      ? null
+                                      : progress.cumulativeBytesLoaded / total,
+                                ),
+                              ),
+                            );
+                          },
+                          errorBuilder: (_, _, _) => Icon(
+                            Icons.broken_image_outlined,
+                            color: nb.inkSoft,
+                          ),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          const SizedBox(height: spaceS),
+          if (!_loading && (_searched || _error != null))
+            Align(
+              alignment: Alignment.centerRight,
+              child: AiButton(
+                key: const ValueKey('cover-ai-search-again'),
+                label: l.coverAiSearchAgain,
+                onPressed: _loading ? null : _search,
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
 
 class _CoverPickerSheetState extends State<CoverPickerSheet> {
   late final _candidates = context.read<PlacesController>().coverCandidates(
@@ -204,11 +348,15 @@ class PlaceCoverField extends StatelessWidget {
     required this.restaurantId,
     required this.choice,
     required this.onChanged,
+    this.aiUrl,
+    this.onAiUrlChanged,
   });
 
   final String restaurantId;
   final CoverChoice? choice;
   final ValueChanged<CoverChoice> onChanged;
+  final String? aiUrl;
+  final ValueChanged<String?>? onAiUrlChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -225,7 +373,9 @@ class PlaceCoverField extends StatelessWidget {
     );
     final c = choice;
     // What shows: the pending choice, else what is saved.
-    final none = c == null
+    final none = aiUrl != null
+        ? false
+        : c == null
         ? photoId == null
         : c.cover == null && c.path == null;
     final change = TextButton.icon(
@@ -236,12 +386,34 @@ class PlaceCoverField extends StatelessWidget {
           builder: (_) =>
               CoverPickerSheet(placeId: restaurantId, selected: choice),
         );
-        if (picked != null) onChanged(picked);
+        if (picked != null) {
+          onChanged(picked);
+          onAiUrlChanged?.call(null);
+        }
       },
       icon: const Icon(Icons.image_outlined, size: 18),
       label: Text(none ? l.coverAdd : l.coverChange),
     );
-    final note = c == null
+    final aiSearch = AiButton(
+      key: const ValueKey('place-cover-ai-search'),
+      label: l.coverAiSearch,
+      onPressed: onAiUrlChanged == null
+          ? null
+          : () async {
+              final url = await showBaseSheet<String>(
+                context,
+                builder: (_) => AiCoverSearchSheet(
+                  search: () => context
+                      .read<PlacesController>()
+                      .searchRestaurantCoverPhotos(restaurantId),
+                ),
+              );
+              if (url != null && context.mounted) onAiUrlChanged?.call(url);
+            },
+    );
+    final hasPendingPhoto =
+        aiUrl != null || (c != null && (c.cover != null || c.path != null));
+    final note = !hasPendingPhoto
         ? null
         : Padding(
             padding: const EdgeInsets.only(top: spaceXs),
@@ -279,6 +451,7 @@ class PlaceCoverField extends StatelessWidget {
             ),
           ),
           ?note,
+          Align(alignment: Alignment.centerLeft, child: aiSearch),
         ],
       );
     }
@@ -290,20 +463,25 @@ class PlaceCoverField extends StatelessWidget {
           borderRadius: BorderRadius.circular(12),
           child: AspectRatio(
             aspectRatio: 16 / 9,
-            child: switch ((c, photoId)) {
-              ((cover: _, path: final path?), _) => Image.file(
+            child: switch ((c, aiUrl, photoId)) {
+              (null, final url?, _) => Image.network(
+                url,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => empty,
+              ),
+              ((cover: _, path: final path?), _, _) => Image.file(
                 File(path),
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => empty,
               ),
-              ((cover: final id?, path: _), _) => _Candidate(
+              ((cover: final id?, path: _), _, _) => _Candidate(
                 key: ValueKey('place-cover-pick-$id'),
                 placeId: restaurantId,
                 cover: id,
                 selected: false,
                 onTap: null,
               ),
-              (null, final id?) => ShareFill(
+              (null, null, final id?) => ShareFill(
                 id: id,
                 placeId: cover == null ? null : restaurantId,
                 fallbackShareId: cover == null ? null : place?.shareId,
@@ -315,7 +493,11 @@ class PlaceCoverField extends StatelessWidget {
           ),
         ),
         ?note,
-        Align(alignment: Alignment.centerLeft, child: change),
+        Wrap(
+          spacing: spaceS,
+          runSpacing: spaceXs,
+          children: [change, aiSearch],
+        ),
       ],
     );
   }
@@ -364,18 +546,24 @@ class _BranchPhotoState extends State<BranchPhoto> {
 }
 
 /// Owner, Edit branch: this outlet's own photo (its shop front), or the AI draft's photo [picked] as it will be after
-/// Save; take one, pick one from the gallery, or remove it (each saved at once). Edit place can take it as the cover.
+/// Save; take one, pick one from the gallery, or remove the pending/saved photo. Edit place can use it as the cover.
 class BranchCoverField extends StatefulWidget {
   const BranchCoverField({
     super.key,
     required this.branchId,
+    required this.onPhotoPicked,
     this.picked,
     this.initialCover,
+    this.searchPhotos,
+    this.photoPicker,
   });
 
   final String branchId;
   final String? picked;
   final String? initialCover;
+  final Future<List<String>> Function()? searchPhotos;
+  final ValueChanged<String?> onPhotoPicked;
+  final Future<String?> Function(BuildContext, ImageSource)? photoPicker;
 
   @override
   State<BranchCoverField> createState() => _BranchCoverFieldState();
@@ -390,6 +578,7 @@ class _BranchCoverFieldState extends State<BranchCoverField> {
     Future<void> Function(PlacesController) work, {
     bool updateCover = false,
     String? cover,
+    VoidCallback? onSuccess,
   }) async {
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
@@ -403,6 +592,7 @@ class _BranchCoverFieldState extends State<BranchCoverField> {
           _coverOverride = cover;
         });
       }
+      if (mounted) onSuccess?.call();
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
     } finally {
@@ -412,17 +602,43 @@ class _BranchCoverFieldState extends State<BranchCoverField> {
 
   Future<void> _upload(ImageSource source) async {
     final l = AppLocalizations.of(context);
-    final path = await pickPhoto(
-      context,
-      source: source,
-      ratios: [('4:3', 4 / 3), ('1:1', 1), (l.photoFree, null)],
-    );
+    final path = widget.photoPicker == null
+        ? await pickPhoto(
+            context,
+            source: source,
+            ratios: [('4:3', 4 / 3), ('1:1', 1), (l.photoFree, null)],
+          )
+        : await widget.photoPicker!(context, source);
     if (path == null || !mounted) return;
     await _run(
       (places) => places.uploadBranchCover(widget.branchId, path),
       updateCover: true,
       cover: 'upload-${DateTime.now().microsecondsSinceEpoch}',
+      onSuccess: () => widget.onPhotoPicked(null),
     );
+  }
+
+  Future<void> _remove(String? cover, String? picked) async {
+    // First remove the pending choice; a second tap can remove the saved photo.
+    if (picked != null) {
+      widget.onPhotoPicked(null);
+      return;
+    }
+    if (cover == null) return;
+    await _run(
+      (places) => places.setBranchCover(widget.branchId, null),
+      updateCover: true,
+    );
+  }
+
+  Future<void> _findAiPhoto() async {
+    final search = widget.searchPhotos;
+    if (search == null) return;
+    final url = await showBaseSheet<String>(
+      context,
+      builder: (_) => AiCoverSearchSheet(search: search),
+    );
+    if (url != null && mounted) widget.onPhotoPicked(url);
   }
 
   @override
@@ -491,16 +707,16 @@ class _BranchCoverFieldState extends State<BranchCoverField> {
               icon: const Icon(Icons.photo_library_outlined, size: 18),
               label: Text(l.coverGallery),
             ),
-            if (cover != null)
+            if (widget.searchPhotos != null)
+              AiButton(
+                key: const ValueKey('branch-cover-ai-search'),
+                label: l.coverAiSearch,
+                onPressed: _busy ? null : _findAiPhoto,
+              ),
+            if (cover != null || picked != null)
               TextButton.icon(
                 key: const ValueKey('branch-cover-remove'),
-                onPressed: _busy
-                    ? null
-                    : () => _run(
-                        (places) =>
-                            places.setBranchCover(widget.branchId, null),
-                        updateCover: true,
-                      ),
+                onPressed: _busy ? null : () => _remove(cover, picked),
                 icon: const Icon(Icons.delete_outline, size: 18),
                 label: Text(l.recipeCoverRemove),
               ),

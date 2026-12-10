@@ -210,6 +210,31 @@ class FakePlaces implements PlacesRepository {
   Object? setScheduleError;
   final setSchedules = <(String, List<MarketDay>)>[];
 
+  List<String> branchCoverPhotoResults = const [];
+  List<String> restaurantCoverPhotoResults = const [];
+  Object? branchCoverPhotoSearchError;
+  Object? restaurantCoverPhotoSearchError;
+  final branchCoverPhotoSearches = <String>[];
+  final restaurantCoverPhotoSearches = <String>[];
+
+  @override
+  Future<List<String>> searchBranchCoverPhotos(String branchId) async {
+    branchCoverPhotoSearches.add(branchId);
+    if (branchCoverPhotoSearchError != null) {
+      throw branchCoverPhotoSearchError!;
+    }
+    return branchCoverPhotoResults;
+  }
+
+  @override
+  Future<List<String>> searchRestaurantCoverPhotos(String placeId) async {
+    restaurantCoverPhotoSearches.add(placeId);
+    if (restaurantCoverPhotoSearchError != null) {
+      throw restaurantCoverPhotoSearchError!;
+    }
+    return restaurantCoverPhotoResults;
+  }
+
   @override
   Future<List<Market>> markets(double lat, double lng, double km) async {
     if (marketError != null) throw marketError!;
@@ -264,14 +289,17 @@ class FakePlaces implements PlacesRepository {
 
   /// Branch cover calls: (branch, url, `file:PATH` for an upload, or null).
   final branchCovers = <(String, String?)>[];
+  Object? branchCoverUploadError;
 
   @override
   Future<void> setBranchCover(String branchId, String? url) async =>
       branchCovers.add((branchId, url));
 
   @override
-  Future<void> uploadBranchCover(String branchId, String path) async =>
-      branchCovers.add((branchId, 'file:$path'));
+  Future<void> uploadBranchCover(String branchId, String path) async {
+    if (branchCoverUploadError != null) throw branchCoverUploadError!;
+    branchCovers.add((branchId, 'file:$path'));
+  }
 
   @override
   Future<({List<String> covers, String? current})> coverCandidates(
@@ -366,10 +394,13 @@ class FakePlaces implements PlacesRepository {
 
   /// [setRestaurantCoverUrl] calls: (restaurant, photo url).
   final coverUrls = <(String, String)>[];
+  Object? coverUrlError;
 
   @override
-  Future<void> setRestaurantCoverUrl(String placeId, String url) async =>
-      coverUrls.add((placeId, url));
+  Future<void> setRestaurantCoverUrl(String placeId, String url) async {
+    coverUrls.add((placeId, url));
+    if (coverUrlError != null) throw coverUrlError!;
+  }
 
   @override
   Future<Place> savePoi(
@@ -523,6 +554,7 @@ class FakePlaces implements PlacesRepository {
 
   /// [updatePlace] calls: (restaurant, name, category, subcategory, cuisine).
   final restaurantUpdates = <(String, String, String, String?, String?)>[];
+  Object? restaurantUpdateError;
 
   @override
   Future<void> updatePlace(
@@ -531,8 +563,10 @@ class FakePlaces implements PlacesRepository {
     required String category,
     String? subcategory,
     String? cuisine,
-  }) async =>
-      restaurantUpdates.add((placeId, name, category, subcategory, cuisine));
+  }) async {
+    if (restaurantUpdateError != null) throw restaurantUpdateError!;
+    restaurantUpdates.add((placeId, name, category, subcategory, cuisine));
+  }
 
   @override
   Future<void> updateBranch(

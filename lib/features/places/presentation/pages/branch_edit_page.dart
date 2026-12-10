@@ -605,6 +605,10 @@ class _BranchEditPageState extends State<BranchEditPage> {
                       branchId: widget.branch.id,
                       picked: _photo,
                       initialCover: widget.branch.cover,
+                      searchPhotos: () => context
+                          .read<PlacesController>()
+                          .searchBranchCoverPhotos(widget.branch.id),
+                      onPhotoPicked: (url) => setState(() => _photo = url),
                     ),
                     const SizedBox(height: spaceM),
                   ] else ...[

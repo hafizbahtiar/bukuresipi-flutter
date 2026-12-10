@@ -245,6 +245,22 @@ class PlacesRepositoryImpl implements PlacesRepository {
   });
 
   @override
+  Future<List<String>> searchBranchCoverPhotos(String branchId) =>
+      _coverPhotos('/places/branches/$branchId/cover-search');
+
+  @override
+  Future<List<String>> searchRestaurantCoverPhotos(String placeId) =>
+      _coverPhotos('/places/restaurants/$placeId/cover-search');
+
+  Future<List<String>> _coverPhotos(String path) => apiCall(() async {
+    final j = (await _dio.post<Map<String, dynamic>>(
+      path,
+      options: Options(receiveTimeout: const Duration(seconds: 120)),
+    )).data!;
+    return ((j['photos'] as List?) ?? const []).cast<String>();
+  });
+
+  @override
   Future<void> addSiblingBranch(
     String branchId, {
     String? address,

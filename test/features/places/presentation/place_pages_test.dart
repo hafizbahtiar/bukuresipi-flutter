@@ -9,6 +9,7 @@ import 'package:bukuresipi_flutter/features/places/presentation/pages/branch_pag
 import 'package:bukuresipi_flutter/features/places/presentation/pages/place_detail_page.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/pages/places_list_page.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/places_controller.dart';
+import 'package:bukuresipi_flutter/features/places/presentation/widgets/cover_picker_sheet.dart';
 import 'package:bukuresipi_flutter/features/recipes/presentation/recipes_controller.dart';
 import 'package:bukuresipi_flutter/core/router/base_page_transitions.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/pages/place_edit_page.dart';
@@ -20,6 +21,7 @@ import 'dart:async';
 
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/widgets/merge_sheet.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/widgets/nearby_sheet.dart';
@@ -1387,6 +1389,237 @@ void main() {
     },
   );
 
+  testWidgets(
+    'Edit branch photo search starts on open; Remove discards a draft before deleting the saved photo',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(800, 2400));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      repo = FakePlaces()
+        ..places = [place(id: 'a', branchCover: 'saved-cover')]
+        ..branchCoverPhotoResults = ['https://example.test/ai-cover.jpg'];
+      await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
+      await openBranchEdit(t);
+
+      await tapKey(t, 'branch-cover-ai-search');
+      expect(repo.branchCoverPhotoSearches, ['b-1']);
+      expect(find.byKey(const ValueKey('cover-ai-search')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('cover-ai-search-again')),
+        findsOneWidget,
+      );
+      await tapKey(t, 'cover-ai-search-again');
+      expect(repo.branchCoverPhotoSearches, ['b-1', 'b-1']);
+      await tapKey(t, 'ai-cover-photo-0');
+      expect(find.byKey(const ValueKey('branch-cover-draft')), findsOneWidget);
+
+      await tapKey(t, 'branch-cover-remove');
+      expect(repo.branchCovers, isEmpty);
+      expect(find.byKey(const ValueKey('branch-cover-draft')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('branch-existing-cover')),
+        findsOneWidget,
+      );
+
+      // A second Remove now targets the saved cover.
+      await tapKey(t, 'branch-cover-remove');
+      expect(repo.branchCovers, [('b-1', null)]);
+    },
+  );
+
+  testWidgets(
+    'Edit branch can remove an AI draft with no saved cover and Save will not restore it',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(800, 2400));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      repo = FakePlaces()
+        ..places = [place(id: 'a')]
+        ..branchCoverPhotoResults = ['https://example.test/ai-cover.jpg'];
+      await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
+      await openBranchEdit(t);
+      await tapKey(t, 'branch-cover-ai-search');
+      await tapKey(t, 'ai-cover-photo-0');
+      await tapKey(t, 'branch-cover-remove');
+
+      expect(find.byKey(const ValueKey('branch-cover-draft')), findsNothing);
+      expect(find.byKey(const ValueKey('branch-cover-remove')), findsNothing);
+      expect(repo.branchCovers, isEmpty);
+      await tapKey(t, 'branch-save');
+      expect(repo.branchCovers, isEmpty);
+    },
+  );
+
+  testWidgets(
+    'Edit place photo search starts on open, labels results distinctly, and saves only on Save',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      repo = FakePlaces()
+        ..places = [place(id: 'a')]
+        ..restaurantCoverPhotoResults = [
+          'https://example.test/cover-1.jpg',
+          'https://example.test/cover-2.jpg',
+        ];
+      await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
+      await openPlaceEdit(t);
+      await tapKey(t, 'place-cover-ai-search');
+
+      expect(repo.restaurantCoverPhotoSearches, ['r-a']);
+      expect(find.byKey(const ValueKey('cover-ai-search')), findsNothing);
+      expect(
+        find.byKey(const ValueKey('cover-ai-search-again')),
+        findsOneWidget,
+      );
+      final semantics = t.ensureSemantics();
+      try {
+        final firstPhoto = find.bySemanticsLabel('Use photo 1');
+        final secondPhoto = find.bySemanticsLabel('Use photo 2');
+        expect(firstPhoto, findsOneWidget);
+        expect(secondPhoto, findsOneWidget);
+        final firstPhotoNode = t.getSemantics(firstPhoto);
+        expect(firstPhotoNode.label, 'Use photo 1');
+        expect(
+          firstPhotoNode.getSemanticsData().flagsCollection.isButton,
+          isTrue,
+        );
+      } finally {
+        semantics.dispose();
+      }
+
+      final firstTile = find.byKey(const ValueKey('ai-cover-photo-0'));
+      final firstImage = find.descendant(
+        of: firstTile,
+        matching: find.byType(Image),
+      );
+      final image = t.widget<Image>(firstImage);
+      final loading = image.loadingBuilder!(
+        t.element(firstImage),
+        const SizedBox.shrink(),
+        const ImageChunkEvent(
+          cumulativeBytesLoaded: 25,
+          expectedTotalBytes: 50,
+        ),
+      );
+      expect(loading, isA<Center>());
+      final ring =
+          ((loading as Center).child as SizedBox).child
+              as CircularProgressIndicator;
+      expect(ring.key, const ValueKey('ai-cover-photo-loading-0'));
+      expect(ring.value, 0.5);
+
+      await tapKey(t, 'ai-cover-photo-0');
+      expect(repo.coverUrls, isEmpty);
+      expect(find.byKey(const ValueKey('place-cover-pending')), findsOneWidget);
+      await tapKey(t, 'place-save');
+      expect(repo.coverUrls, [('r-a', 'https://example.test/cover-1.jpg')]);
+    },
+  );
+
+  testWidgets('AI cover search shows an error and empty result with a retry', (
+    t,
+  ) async {
+    await t.binding.setSurfaceSize(const Size(390, 844));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    repo = FakePlaces()
+      ..places = [place(id: 'a')]
+      ..restaurantCoverPhotoSearchError = StateError('offline');
+    await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
+    await openPlaceEdit(t);
+    await tapKey(t, 'place-cover-ai-search');
+
+    expect(repo.restaurantCoverPhotoSearches, ['r-a']);
+    expect(find.byKey(const ValueKey('cover-ai-search-again')), findsOneWidget);
+    final l = AppLocalizations.of(
+      t.element(find.byKey(const ValueKey('cover-ai-search-again'))),
+    );
+    expect(find.text(l.errUnknown), findsOneWidget);
+
+    repo.restaurantCoverPhotoSearchError = null;
+    await tapKey(t, 'cover-ai-search-again');
+    expect(repo.restaurantCoverPhotoSearches, ['r-a', 'r-a']);
+    expect(
+      find.text(
+        "AI couldn't verify a suitable photo. Try again later or use your own photo.",
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('cover-ai-search-again')), findsOneWidget);
+  });
+
+  testWidgets(
+    'Edit place closes after a cover-save failure so retry cannot resubmit saved details',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(800, 2400));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      repo = FakePlaces()
+        ..places = [place(id: 'a')]
+        ..restaurantCoverPhotoResults = ['https://example.test/cover.jpg']
+        ..coverUrlError = StateError('cover failed');
+      await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
+      await openPlaceEdit(t);
+      await t.enterText(find.byKey(const ValueKey('place-name')), 'New name');
+      await tapKey(t, 'place-cover-ai-search');
+      await tapKey(t, 'ai-cover-photo-0');
+      await tapKey(t, 'place-save');
+
+      expect(repo.restaurantUpdates, hasLength(1));
+      expect(repo.coverUrls, [('r-a', 'https://example.test/cover.jpg')]);
+      expect(find.byKey(const ValueKey('place-save')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'Edit place stays open when detail saving fails, then retries the update',
+    (t) async {
+      await t.binding.setSurfaceSize(const Size(390, 844));
+      addTearDown(() => t.binding.setSurfaceSize(null));
+      repo = FakePlaces()
+        ..places = [place(id: 'a')]
+        ..restaurantUpdateError = StateError('update failed');
+      await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
+      await openPlaceEdit(t);
+      await t.enterText(find.byKey(const ValueKey('place-name')), 'New name');
+
+      await tapKey(t, 'place-save');
+      expect(find.byKey(const ValueKey('place-save')), findsOneWidget);
+      expect(repo.restaurantUpdates, isEmpty);
+
+      repo.restaurantUpdateError = null;
+      await tapKey(t, 'place-save');
+      expect(repo.restaurantUpdates, hasLength(1));
+      expect(repo.restaurantUpdates.single.$2, 'New name');
+      expect(find.byKey(const ValueKey('place-save')), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'a cancelled or failed branch photo upload preserves the AI draft; success replaces it',
+    (t) async {
+      String? selectedPath;
+      repo = FakePlaces()
+        ..places = [place(id: 'a')]
+        ..branchCoverUploadError = StateError('upload failed');
+      await pump(
+        t,
+        _BranchCoverHarness(photoPicker: (_, _) async => selectedPath),
+        role: 'owner',
+      );
+
+      await tapKey(t, 'branch-cover-gallery'); // user cancelled the picker
+      expect(find.byKey(const ValueKey('branch-cover-draft')), findsOneWidget);
+      expect(repo.branchCovers, isEmpty);
+
+      selectedPath = '/tmp/shop-front.jpg';
+      await tapKey(t, 'branch-cover-gallery'); // upload failed
+      expect(find.byKey(const ValueKey('branch-cover-draft')), findsOneWidget);
+      expect(repo.branchCovers, isEmpty);
+
+      repo.branchCoverUploadError = null;
+      await tapKey(t, 'branch-cover-gallery'); // upload succeeded
+      expect(repo.branchCovers, [('b-1', 'file:/tmp/shop-front.jpg')]);
+      expect(find.byKey(const ValueKey('branch-cover-draft')), findsNothing);
+    },
+  );
+
   testWidgets('a branch opens in view mode; the pencil switches to edit', (
     t,
   ) async {
@@ -2329,4 +2562,27 @@ Future<void> openPlaceEdit(WidgetTester t) async {
     ),
   );
   await t.pumpAndSettle();
+}
+
+class _BranchCoverHarness extends StatefulWidget {
+  const _BranchCoverHarness({required this.photoPicker});
+
+  final Future<String?> Function(BuildContext, ImageSource) photoPicker;
+
+  @override
+  State<_BranchCoverHarness> createState() => _BranchCoverHarnessState();
+}
+
+class _BranchCoverHarnessState extends State<_BranchCoverHarness> {
+  String? _picked = 'https://example.test/ai-cover.jpg';
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    body: BranchCoverField(
+      branchId: 'b-1',
+      picked: _picked,
+      photoPicker: widget.photoPicker,
+      onPhotoPicked: (url) => setState(() => _picked = url),
+    ),
+  );
 }

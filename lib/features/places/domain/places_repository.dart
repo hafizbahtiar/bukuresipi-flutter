@@ -80,6 +80,12 @@ abstract interface class PlacesRepository {
   /// Owner only: an AI/map draft for a branch. It never saves; the owner applies it.
   Future<BranchSuggestion> suggestBranch(String branchId);
 
+  /// Owner only: web photos matched to one outlet, with no branch draft or edits.
+  Future<List<String>> searchBranchCoverPhotos(String branchId);
+
+  /// Owner only: web photos matched to the main place, with no place edits.
+  Future<List<String>> searchRestaurantCoverPhotos(String placeId);
+
   /// The 16 states with their towns, A-Z (the branch form's dropdowns).
   Future<List<AreaState>> areas();
 

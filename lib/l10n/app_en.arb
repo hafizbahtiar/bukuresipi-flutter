@@ -2065,6 +2065,8 @@
   "@recipeCoverRemove": {},
   "placeCoverFailed": "Branch saved, but the cover photo didn't save. Pick it again from the draft.",
   "@placeCoverFailed": {},
+  "placeCoverSaveFailed": "Place details were saved, but the cover photo wasn't. Select it again when you edit the place.",
+  "@placeCoverSaveFailed": {},
   "jakimDraftRow": "{address} · valid until {date}",
   "@jakimDraftRow": {
     "placeholders": {
@@ -2187,7 +2189,7 @@
   "@coverEmpty": {},
   "@coverNone": {},
   "@coverChange": {},
-  "coverAfterSave": "The AI draft's photo: it becomes the cover when you save.",
+  "coverAfterSave": "Selected photo: it becomes the cover when you save.",
   "@coverAfterSave": {},
   "@coverTitle": {},
   "coverCamera": "Take photo",
@@ -2198,6 +2200,22 @@
   "branchCoverNote": "The outlet's own photo (its shop front). Edit place can use it as the place's cover.",
   "@branchCoverNote": {},
   "@coverGallery": {},
+  "coverAiSearch": "Find photos with AI",
+  "@coverAiSearch": {},
+  "coverAiSearchAgain": "Search again",
+  "@coverAiSearchAgain": {},
+  "coverAiSearchHelp": "Search the web for photos of this place. AI checks their relevance. Choose one to review; it is applied only when you save.",
+  "@coverAiSearchHelp": {},
+  "coverAiSearchNone": "AI couldn't verify a suitable photo. Try again later or use your own photo.",
+  "@coverAiSearchNone": {},
+  "coverAiUsePhoto": "Use photo {number}",
+  "@coverAiUsePhoto": {
+    "placeholders": {
+      "number": {
+        "type": "int"
+      }
+    }
+  },
   "coverSaved": "Cover saved for everyone",
   "@coverSaved": {},
   "mapsLinkLabel": "Google Maps link",

@@ -76,6 +76,8 @@ Days/Hours tab, shown for a market only once the server says so, live inside it)
 `restaurant`, any place), Check branches, Change cover, Merge (`MergeSheet`), Delete branch. After an edit the page
 reads again; after a merge or delete it pops to the list. User place pages (book, map sheets, branch pages) show the owner exactly
 what any user sees and save with `scope: 'self'`: no owner tool is on them.
+Edit place and Edit branch also have a separate AI photo search: it searches and ranks cover photos only, changes no other
+fields, and leaves the selected URL pending until Save.
 
 Ingredients (owner): Owner > Bahan dan nama lain (`owner_ingredient_list_page.dart`, also the gaps page's ⋮) lists
 every ingredient; its page (`owner_ingredient_page.dart`, `/owner/ingredient/:id`) only shows (tabs: other names,
