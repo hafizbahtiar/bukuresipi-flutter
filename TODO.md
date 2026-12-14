@@ -33,6 +33,12 @@ corrections. Device checks above are still open.
 - [x] Harden the hidden WebView and clear state on sign-out or account switch (V-APP-01).
 - [x] Pin the phone host and sign-in fixture SHA-256 in both repos.
 - [x] Allow pending removal, hide it during processing and quietly refresh on a 404.
+- [x] R4 (2026-12-14): a removed share stays hidden when an older poll lands after the removal
+  (`recent_shares.dart` keeps the session's removed ids; cleared on sign-out or account switch; not on a failed
+  removal or a 404 claim). Tests: stale and overlapping polls, failed removal, 404, `clear()`, old-account removal.
+- [x] Remove tests (2026-12-14): Cancel sends nothing, a failed removal shows the error and stays retryable, a plain
+  pending share (no quota wait) is removable; 320 and 1280 px at text scale 1.6. Backend follow-ups: see
+  `bukuresipi-hono/TODO.md`.
 
 ## Security and reliability follow-up
 

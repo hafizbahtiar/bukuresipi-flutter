@@ -44,6 +44,7 @@ clears app-wide WebView cookies at read start. New cookies remain until the next
 `bindShareSession` queues cookie and storage cleanup after the active read on logout/account switch.
 Keep `test/features/shares/phone-read.json` and its test SHA-256 identical to the backend's.
 Reading rows offer Remove only while pending (including quota waits). Confirm as for failed shares.
+A removed id stays hidden from later polls in that session (`RecentShares`; cleared on sign-out).
 A claim racing removal returns 404. Reload quietly.
 
 Receipt e-invoice QR (`features/receipts/data/receipt_qr.dart`): the photo is read quietly with ML Kit at upload;

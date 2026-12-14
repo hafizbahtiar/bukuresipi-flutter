@@ -26,6 +26,9 @@ class RecentShares extends ChangeNotifier {
   /// Reads a post's caption on the phone again on [retry]; null = never (tests).
   final CaptionReader? captions;
   final _retrying = <String>{};
+
+  /// Removed in this session: a poll that started before the removal may still carry them.
+  final _dismissed = <String>{};
   List<Share> _shares = const [];
   Timer? _next;
   int _generation = 0;
@@ -57,7 +60,10 @@ class RecentShares extends ChangeNotifier {
       if (generation != _generation) {
         return; // signed out meanwhile: no data, no next poll
       }
-      _shares = shares;
+      _shares = [
+        for (final s in shares)
+          if (!_dismissed.contains(s.id)) s,
+      ];
       // `flutter run` console: each share's state, once per change (polling repeats the same list).
       final now = [
         for (final s in _shares)
@@ -127,6 +133,7 @@ class RecentShares extends ChangeNotifier {
       return;
     }
     if (generation != _generation) return;
+    _dismissed.add(id);
     _shares = _shares.where((s) => s.id != id).toList();
     notifyListeners();
   }
@@ -135,6 +142,7 @@ class RecentShares extends ChangeNotifier {
     _generation++;
     _next?.cancel();
     _fresh.clear();
+    _dismissed.clear();
     _shares = const [];
     notifyListeners();
   }
