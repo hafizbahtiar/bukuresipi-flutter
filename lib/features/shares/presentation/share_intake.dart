@@ -74,23 +74,81 @@ String? firstLink(String text) {
   return m?.group(0)!.replaceFirst(RegExp(r'''[.,;:!?)\]]+$'''), '');
 }
 
+/// When a caption that could not be sent is sent again: the API waits about 2 minutes for it (3 tries a minute
+/// apart), so these all land inside that.
+const captionRetryAfter = [
+  Duration(seconds: 5),
+  Duration(seconds: 15),
+  Duration(seconds: 30),
+];
+
+// Both entry points share one reader. Serialise only WebViews, never network backoff.
+final _reads = Expando<Future<void>>();
+
+/// Invalidate old work immediately. Clean up after its WebView is disposed and before any new one opens.
+void bindShareSession(
+  AuthController auth,
+  CaptionReader reader, {
+  required VoidCallback clearRecent,
+  required Future<void> Function() clearBrowser,
+}) {
+  var account = auth.user?.id;
+  auth.addListener(() {
+    final next = auth.user?.id;
+    final ended = account != null && account != next;
+    account = next;
+    if (!ended) return;
+    clearRecent();
+    _reads[reader] = (_reads[reader] ?? Future<void>.value()).then((_) async {
+      try {
+        await clearBrowser();
+      } catch (_) {
+        log('share: browser cleanup failed');
+      }
+    });
+  });
+}
+
 /// Reads the post's caption on the phone (up to ~12 s) and sends it to share [id]. Nothing waits on it: a failure
-/// only means the API reads the post without it (and says "couldn't read" if it can't either). Never throws.
+/// only means the API reads the post without it (and says "couldn't read" if it can't either). No connection, or
+/// the API busy or down: sent again after each of [retryAfter]; a refusal (4xx) is final. Never throws.
 Future<void> sendPhoneCaption(
   CaptionReader captions,
   ShareRepository repo,
   String id,
-  String url,
-) async {
-  final caption = await captions.read(url).catchError((_) => null);
+  String url, {
+  List<Duration> retryAfter = captionRetryAfter,
+  bool Function()? active,
+}) async {
+  String? result;
+  final read = (_reads[captions] ?? Future<void>.value()).then((_) async {
+    if (active?.call() == false) return;
+    try {
+      result = await captions.read(url);
+    } catch (_) {
+      // A reader may also throw synchronously, before returning a Future.
+    }
+  });
+  _reads[captions] = read;
+  await read;
+  final caption = result;
   log('share: caption read on the phone, ${caption?.length ?? 0} chars');
   if (caption == null || caption.trim().isEmpty) return;
-  await repo
-      .addCaption(id, caption.trim())
-      .catchError(
-        (Object e) =>
-            log('share: caption not sent, ${ApiException.from(e).code}'),
-      );
+  for (var i = 0; active?.call() != false; i++) {
+    try {
+      await repo.addCaption(id, caption.trim());
+      return;
+    } catch (e) {
+      final err = ApiException.from(e);
+      final passing =
+          (err.status == null && err.code == ApiException.network) ||
+          err.code == 'rate_limited' ||
+          ((err.status ?? 0) >= 500 && err.status! < 600);
+      log('share: caption not sent (try ${i + 1}), ${err.code}');
+      if (!passing || i >= retryAfter.length) return;
+      await Future<void>.delayed(retryAfter[i]);
+    }
+  }
 }
 
 /// Takes what the user shares into the app and sends it to the API once they are signed in.
@@ -115,6 +173,9 @@ class ShareIntake extends ChangeNotifier {
   /// What is being sent (or waits for sign-in): the share screen names it.
   Incoming? get current => _sending || _queue.isEmpty ? _last : _queue.first;
   bool _sending = false;
+  bool _disposed = false;
+  int _generation = 0;
+  String? _account;
 
   static const _ownHosts = {'bukuresipi.com', 'www.bukuresipi.com'};
 
@@ -127,7 +188,9 @@ class ShareIntake extends ChangeNotifier {
 
   Future<void> start() async {
     _auth.addListener(_maybeSend);
-    _fromPhone(await _source.initial());
+    final initial = await _source.initial();
+    if (_disposed) return;
+    _fromPhone(initial);
     _sub = _source.stream.listen(_fromPhone);
   }
 
@@ -201,11 +264,20 @@ class ShareIntake extends ChangeNotifier {
   void dismiss() => _set(const ShareIdle());
 
   Future<void> _maybeSend() async {
-    if (_queue.isEmpty || _sending) return;
+    if (_account != _auth.user?.id) {
+      _account = _auth.user?.id;
+      _generation++;
+    }
+    if (_disposed || _queue.isEmpty || _sending) return;
     if (_auth.status != AuthStatus.signedIn) {
       if (_state is! ShareWaitingForLogin) _set(const ShareWaitingForLogin());
       return;
     }
+    final generation = _generation;
+    bool active() =>
+        !_disposed &&
+        generation == _generation &&
+        _auth.status == AuthStatus.signedIn;
     _sending = true;
     final item = _queue.removeAt(0);
     _last = item;
@@ -219,14 +291,16 @@ class ShareIntake extends ChangeNotifier {
         final sent = await _repo.submitLink(item.value!);
         id = sent.id;
         if (_readOnPhone(item.value!) && !sent.done) {
-          // One page load at a time: several shares in a row must not open several WebViews together.
-          final url = item.value!;
-          _captionQueue = _captionQueue.then((_) => _sendCaption(id, url));
+          unawaited(
+            sendPhoneCaption(_captions, _repo, id, item.value!, active: active),
+          );
         }
       }
       log('share: accepted, id $id');
+      if (!active()) return;
       _set(ShareAccepted(id), show: true);
     } catch (e) {
+      if (!active()) return;
       log('share: refused, ${ApiException.from(e).code}');
       _set(ShareFailed(ApiException.from(e).code), show: true);
     } finally {
@@ -238,13 +312,9 @@ class ShareIntake extends ChangeNotifier {
     }
   }
 
-  Future<void> _captionQueue = Future.value();
-
-  Future<void> _sendCaption(String id, String url) =>
-      sendPhoneCaption(_captions, _repo, id, url);
-
   @override
   void dispose() {
+    _disposed = true;
     _auth.removeListener(_maybeSend);
     _sub?.cancel();
     super.dispose();

@@ -2319,6 +2319,24 @@ void main() {
     },
   );
 
+  testWidgets('waiting for quota or a caption never shows a retry count', (t) async {
+    repo = FakePlaces();
+    shared = [
+      const Share(id: 's', status: 'pending', kind: 'unknown', attempts: 2, error: 'quota'),
+      const Share(id: 'ig', status: 'pending', kind: 'unknown', attempts: 2,
+        error: 'unreadable', url: 'https://instagram.com/p/abc/'),
+    ];
+    await pump(t, const PlacesListPage());
+    await t.pump(const Duration(milliseconds: 400));
+    await t.tap(find.byKey(const ValueKey('reading-summary')));
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('Waiting for the caption from your phone'), findsOneWidget);
+    expect(find.text('Busy right now. We’ll retry automatically.'), findsOneWidget);
+    expect(find.textContaining('Trying again ('), findsNothing);
+    shared = [];
+  });
+
   testWidgets(
     'a post with no runs left offers no "Try again", only a screenshot',
     (t) async {
@@ -2340,6 +2358,14 @@ void main() {
       ];
       await pump(t, const PlacesListPage());
       await t.pump(const Duration(milliseconds: 400)); // the rows slide in
+      expect(
+        find.text('Something went wrong while reading it. Try again.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('We couldn’t read this share after several attempts.'),
+        findsOneWidget,
+      );
       final retry = find.ancestor(
         of: find.text('Try again'),
         matching: find.byWidgetPredicate((w) => w is TextButton),

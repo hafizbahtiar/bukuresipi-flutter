@@ -248,7 +248,11 @@ class ReadingShareRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final nb = Notebook.of(context);
-    final stage = share.retrying
+    final stage = share.error == 'quota'
+        ? l.shareStageQuota
+        : share.waitingForCaption
+        ? l.shareStageCaption
+        : share.retrying
         ? l.shareStageRetry(share.visibleTry.attempt, share.visibleTry.tries)
         : share.status == 'processing'
         ? l.shareStageReading
@@ -275,12 +279,60 @@ class ReadingShareRow extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               const SizedBox(width: 220, child: HighlightSweep(lineHeight: 6)),
+              if (share.status == 'pending') _PendingRemove(id: share.id),
             ],
           ),
         ),
       ),
     );
   }
+}
+
+Future<bool> _confirmDismiss(BuildContext context) {
+  final l = AppLocalizations.of(context);
+  return showBaseDialog(
+    context,
+    message: l.shareDismissConfirm,
+    tone: DialogTone.danger,
+    confirmLabel: l.remove,
+  );
+}
+
+class _PendingRemove extends StatefulWidget {
+  const _PendingRemove({required this.id});
+
+  final String id;
+
+  @override
+  State<_PendingRemove> createState() => _PendingRemoveState();
+}
+
+class _PendingRemoveState extends State<_PendingRemove> {
+  bool _busy = false;
+
+  Future<void> _remove() async {
+    final id = widget.id;
+    if (!await _confirmDismiss(context) || !mounted || widget.id != id) return;
+    setState(() => _busy = true);
+    try {
+      await context.read<RecentShares>().dismiss(id);
+    } catch (e) {
+      if (mounted) {
+        final l = AppLocalizations.of(context);
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(errorText(l, e))));
+      }
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) => TextButton.icon(
+    onPressed: _busy ? null : _remove,
+    icon: const Icon(Icons.delete_outline, size: 18),
+    label: Text(AppLocalizations.of(context).remove),
+  );
 }
 
 /// A share that ended without a recipe or place: why, in plain words, then retry (when it can help) or remove.
@@ -311,14 +363,10 @@ class _ShareProblemRowState extends State<ShareProblemRow> {
   }
 
   Future<void> _dismiss() async {
-    final l = AppLocalizations.of(context);
-    final ok = await showBaseDialog(
-      context,
-      message: l.shareDismissConfirm,
-      tone: DialogTone.danger,
-      confirmLabel: l.remove,
-    );
-    if (ok) await _run((s) => s.dismiss(widget.share.id));
+    final id = widget.share.id;
+    if (await _confirmDismiss(context) && mounted && widget.share.id == id) {
+      await _run((s) => s.dismiss(id));
+    }
   }
 
   /// The post as a screenshot instead: read as a new share, and this one goes.
@@ -337,6 +385,8 @@ class _ShareProblemRowState extends State<ShareProblemRow> {
     final s = widget.share;
     final why = s.nothingFound
         ? l.shareNothingFound
+        : !s.canRetry
+        ? l.shareNoRetries
         : switch (s.reason) {
             final r when r.contains('unreadable') => l.shareWhyUnreadable,
             'quota' => l.shareWhyBusy,

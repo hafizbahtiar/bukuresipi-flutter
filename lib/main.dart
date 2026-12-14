@@ -107,9 +107,12 @@ Future<void> main() async {
       await recipes.load();
     },
   );
-  auth.addListener(() {
-    if (auth.status == AuthStatus.signedOut) recent.clear();
-  });
+  bindShareSession(
+    auth,
+    captions,
+    clearRecent: recent.clear,
+    clearBrowser: captions.clearSession,
+  );
   final shares = ShareIntake(
     PluginIncomingShares(),
     shareRepo,

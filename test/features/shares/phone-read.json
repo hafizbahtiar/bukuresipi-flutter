@@ -1,0 +1,4 @@
+{
+  "hosts": ["tiktok.com", "facebook.com", "fb.watch", "fb.com", "threads.net", "threads.com", "instagram.com"],
+  "loginPaths": ["/login", "/login.php", "/accounts/login", "/challenge", "/checkpoint", "/privacy/consent", "/cookie/consent", "/i/flow/login"]
+}

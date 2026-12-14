@@ -39,6 +39,13 @@ Share intake (`features/shares/presentation/share_intake.dart`): shared text sen
 `invalid_url` shows `errInvalidUrl` ("cannot be read", no reason given: until 2026-12-13 it said "starts with https"):
 when a link is refused, look at the server's check (length, host), not the app.
 
+Caption WebView: incognito, no cache, DOM storage, third-party cookies, file or content access. Android incognito
+clears app-wide WebView cookies at read start. New cookies remain until the next read or cleanup.
+`bindShareSession` queues cookie and storage cleanup after the active read on logout/account switch.
+Keep `test/features/shares/phone-read.json` and its test SHA-256 identical to the backend's.
+Reading rows offer Remove only while pending (including quota waits). Confirm as for failed shares.
+A claim racing removal returns 404. Reload quietly.
+
 Receipt e-invoice QR (`features/receipts/data/receipt_qr.dart`): the photo is read quietly with ML Kit at upload;
 missed = the receipt's Scan button opens Google's live code scanner (Play services, no camera permission; channel
 `bukuresipi/qr` in `MainActivity`), a phone without it takes a close-up photo. A link's site is shown before opening;

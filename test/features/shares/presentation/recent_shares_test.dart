@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bukuresipi_flutter/features/shares/domain/share.dart';
 import 'package:bukuresipi_flutter/features/shares/presentation/recent_shares.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +15,43 @@ Share s(String id, String status, {List<String> gaps = const []}) => Share(
 );
 
 void main() {
+  for (final clear in [true, false]) {
+    test(
+      'two quick retries coalesce and a late read stops on ${clear ? "clear" : "dispose"}',
+      () async {
+        final repo = FakeShares()
+          ..recentList = [
+            const Share(
+              id: 'a',
+              status: 'failed',
+              kind: 'unknown',
+              url: 'https://instagram.com/p/a/',
+            ),
+          ];
+        final reader = FakeCaptions()
+          ..gate = Completer<void>()
+          ..caption = 'Nasi';
+        final recent = RecentShares(
+          repo,
+          onFinished: () async {},
+          captions: reader,
+        );
+        await recent.load();
+        await Future.wait([recent.retry('a'), recent.retry('a')]);
+        expect(repo.retried, ['a']);
+        expect(reader.asked, hasLength(1));
+        if (clear) {
+          recent.clear();
+        } else {
+          recent.dispose();
+        }
+        reader.gate!.complete();
+        await Future<void>.delayed(Duration.zero);
+        expect(repo.added, isEmpty);
+      },
+    );
+  }
+
   test('shares still being read and failed ones are listed; a share that finishes reloads the book', () async {
     final repo = FakeShares()
       ..recentList = [s('a', 'processing'), s('b', 'failed'), s('c', 'done')];

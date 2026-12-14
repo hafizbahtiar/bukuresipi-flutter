@@ -49,13 +49,18 @@ class Share {
   ({int attempt, int tries}) get visibleTry {
     final round = attempts == 0 ? 0 : (attempts - 1) % triesPerRound + 1;
     final waits = _waitsForPhone ? 1 : 0;
-    return (attempt: round - waits, tries: triesPerRound - waits);
+    return (
+      attempt: (round - waits).clamp(0, triesPerRound),
+      tries: triesPerRound - waits,
+    );
   }
 
-  /// Being tried again after a failed try. Not while it waits for the phone's caption (pending, "unreadable").
+  bool get waitingForCaption =>
+      _waitsForPhone && status == 'pending' && error == 'unreadable';
+
+  // A pending row still carries the previous attempt number until the next claim.
   bool get retrying =>
-      visibleTry.attempt > 1 &&
-      !(_waitsForPhone && status == 'pending' && error == 'unreadable');
+      status == 'processing' && error != 'quota' && visibleTry.attempt > 1;
 
   bool get isFinished => status == 'done' || status == 'failed';
 
@@ -63,7 +68,11 @@ class Share {
   /// Why it stopped: the server's error code, else its gaps ("unreadable").
   String get reason => error ?? gaps.join(', ');
 
-  bool get couldNotRead => status == 'failed' || gaps.contains('unreadable');
+  bool get couldNotRead =>
+      status == 'failed' ||
+      (status == 'done' &&
+          (gaps.contains('unreadable') ||
+              gaps.contains('recipe_import_not_built')));
 
   /// Read fine, but the post holds neither a recipe nor a place to eat.
   bool get nothingFound =>

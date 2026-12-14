@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 
@@ -41,8 +42,14 @@ class WebViewCaptionReader implements CaptionReader {
 
   /// Facebook and Threads: the page's og:description is the whole caption. Straight to it: their pages carry many
   /// large JSON blobs, and walking them looking for TikTok's `desc` is wasted work.
-  static const metaScript = r'''
+  static final metaScript =
+      '''
 (() => {
+  const canonical = document.querySelector('meta[property="og:url"]')?.content;
+  if (canonical) {
+    const path = new URL(canonical, location.href).pathname.toLowerCase();
+    if (${jsonEncode(loginPaths)}.some(p => path === p || path.startsWith(p + '/'))) return null;
+  }
   const meta = document.querySelector('meta[property="og:description"]')?.content
       || document.querySelector('meta[name="description"]')?.content;
   return meta && meta.trim() ? meta.trim() : null;
@@ -51,14 +58,43 @@ class WebViewCaptionReader implements CaptionReader {
 
   /// Pages of the site that are not the post: their description is the site's ("Log in or sign up..."), not the
   /// caption. Read past them (the post loads after a redirect) or not at all.
-  static bool notThePost(Uri at) => const [
+  static const loginPaths = [
     '/login',
+    '/login.php',
     '/accounts/login',
     '/challenge',
     '/checkpoint',
     '/privacy/consent',
     '/cookie/consent',
-  ].any(at.path.startsWith);
+    '/i/flow/login',
+  ];
+
+  static bool notThePost(Uri at) {
+    final actual = at.path.toLowerCase();
+    return loginPaths.any(
+      (path) => actual == path || actual.startsWith('$path/'),
+    );
+  }
+
+  static InAppWebViewSettings get settings => InAppWebViewSettings(
+    incognito: true,
+    cacheEnabled: false,
+    domStorageEnabled: false,
+    allowFileAccess: false,
+    allowContentAccess: false,
+    thirdPartyCookiesEnabled: false,
+    mediaPlaybackRequiresUserGesture: true,
+    blockNetworkImage: true,
+    useShouldOverrideUrlLoading: true,
+  );
+
+  // Android's cookie and WebStorage stores are app-wide, including the plugin's incognito cleanup.
+  Future<void> clearSession() async {
+    await Future.wait([
+      CookieManager.instance().deleteAllCookies().then<void>((_) {}),
+      WebStorageManager.instance().deleteAllData(),
+    ]);
+  }
 
   /// Where the hidden page may go: https on a site read here (a share link's redirect stays on these). Anything else
   /// is cancelled, so a redirect elsewhere never loads in a page the user cannot see.
@@ -67,17 +103,15 @@ class WebViewCaptionReader implements CaptionReader {
 
   @override
   Future<String?> read(String url) async {
-    final site = phoneReadSite(Uri.tryParse(url)?.host ?? '');
+    final uri = Uri.tryParse(url);
+    if (!mayLoad(uri)) return null;
+    final site = phoneReadSite(uri!.host);
     if (site == null) return null;
     final done = Completer<String?>();
     InAppWebViewController? web;
     final view = HeadlessInAppWebView(
       initialUrlRequest: URLRequest(url: WebUri(url)),
-      initialSettings: InAppWebViewSettings(
-        mediaPlaybackRequiresUserGesture: true,
-        blockNetworkImage: true,
-        useShouldOverrideUrlLoading: true,
-      ),
+      initialSettings: settings,
       onWebViewCreated: (c) => web = c,
       // TikTok's page jumps to snssdk1180:// ("open in the TikTok app"); a WebView cannot open that and shows an
       // error page instead of the post. The page itself stays on [mayLoad]; its frames (players, embeds) only on https.
@@ -114,7 +148,7 @@ class WebViewCaptionReader implements CaptionReader {
       await view.run();
       return await done.future.timeout(_timeout, onTimeout: () => null);
     } catch (e) {
-      log('caption: could not read ($e)');
+      log('caption: could not read');
       return null;
     } finally {
       poll.cancel();

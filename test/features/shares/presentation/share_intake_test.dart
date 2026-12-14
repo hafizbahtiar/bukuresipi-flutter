@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:bukuresipi_flutter/core/network/api_exception.dart';
+import 'package:bukuresipi_flutter/features/auth/domain/user.dart';
 import 'package:bukuresipi_flutter/features/auth/presentation/auth_controller.dart';
 import 'package:bukuresipi_flutter/features/shares/domain/caption_reader.dart';
 import 'package:bukuresipi_flutter/features/shares/domain/share.dart';
@@ -59,8 +60,15 @@ class FakeShares implements ShareRepository {
   /// (share id, caption) sent after the link.
   final added = <(String, String)>[];
   @override
-  Future<void> addCaption(String id, String caption) async =>
-      added.add((id, caption));
+  Future<void> addCaption(String id, String caption) async {
+    captionCalls++;
+    if (captionErrors.isNotEmpty) throw captionErrors.removeAt(0);
+    added.add((id, caption));
+  }
+
+  /// Thrown by the next addCaption calls, one each, in order.
+  final captionErrors = <Object>[];
+  int captionCalls = 0;
 
   @override
   Future<void> dismiss(String id) async => dismissed.add(id);
@@ -87,6 +95,11 @@ class FakeCaptions implements CaptionReader {
     await gate?.future;
     return caption;
   }
+}
+
+class ThrowingReader implements CaptionReader {
+  @override
+  Future<String?> read(String url) => throw StateError('unavailable');
 }
 
 class FakeIncoming implements IncomingShares {
@@ -327,4 +340,152 @@ void main() {
       expect(shares.added, isEmpty);
     },
   );
+
+  for (final logout in [true, false]) {
+    test('a pending read stops on ${logout ? "logout" : "dispose"}', () async {
+      final intake = await start();
+      captions
+        ..caption = 'Nasi lemak'
+        ..gate = Completer<void>();
+      await share([const Incoming.text('https://instagram.com/p/a/')]);
+      expect(captions.asked, hasLength(1));
+      if (logout) {
+        await auth.logout();
+      } else {
+        intake.dispose();
+      }
+      captions.gate!.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(shares.captionCalls, 0);
+    });
+  }
+
+  test('logout and direct account changes clear browser data after any active read', () async {
+    final intake = await start();
+    final events = <String>[];
+    bindShareSession(
+      auth,
+      captions,
+      clearRecent: () => events.add('recent'),
+      clearBrowser: () async {
+        events.add('browser');
+      },
+    );
+    await auth.restore();
+    expect(events, isEmpty);
+    captions
+      ..caption = 'private'
+      ..gate = Completer<void>();
+    await share([const Incoming.text('https://instagram.com/p/a/')]);
+    authRepo.meResult = const User(
+      id: 'second',
+      email: 'b@example.org',
+      name: null,
+      role: 'user',
+      lang: 'en',
+      emailVerified: true,
+    );
+    await auth.restore();
+    expect(events, ['recent']);
+    captions.gate!.complete();
+    await Future<void>.delayed(Duration.zero);
+    expect(events, ['recent', 'browser']);
+    expect(shares.captionCalls, 0);
+    await auth.logout();
+    await Future<void>.delayed(Duration.zero);
+    expect(events, ['recent', 'browser', 'recent', 'browser']);
+    intake.dispose();
+  });
+
+  group('sendPhoneCaption', () {
+    const now = [Duration.zero, Duration.zero, Duration.zero];
+    const url = 'https://www.tiktok.com/@a/video/1';
+
+    test('a synchronous WebView error is best effort', () async {
+      final repo = FakeShares();
+      await sendPhoneCaption(ThrowingReader(), repo, 's', url);
+      expect(repo.captionCalls, 0);
+    });
+
+    testWidgets('backoff releases the reader and cancellation stops retries', (
+      t,
+    ) async {
+      final reader = FakeCaptions()..caption = 'Nasi';
+      final repo = FakeShares()
+        ..captionErrors.add(const ApiException('rate_limited', status: 429));
+      var active = true;
+      final first = sendPhoneCaption(
+        reader,
+        repo,
+        'a',
+        url,
+        active: () => active,
+      );
+      await t.pump();
+      final next = sendPhoneCaption(reader, repo, 'b', url);
+      await t.pump();
+      await next;
+      expect(repo.added, [('b', 'Nasi')]);
+      active = false;
+      await t.pump(const Duration(seconds: 5));
+      await first;
+      expect(repo.captionCalls, 2);
+    });
+
+    testWidgets('429 and 5xx wait 5, 15 and 30 seconds, then stop', (t) async {
+      final repo = FakeShares()
+        ..captionErrors.addAll([
+          const ApiException('rate_limited', status: 429),
+          const ApiException('busy', status: 503),
+          const ApiException(ApiException.network),
+        ]);
+      final done = sendPhoneCaption(
+        FakeCaptions()..caption = 'Nasi',
+        repo,
+        'a',
+        url,
+      );
+      await t.pump();
+      var calls = 1;
+      for (final seconds in [5, 15, 30]) {
+        await t.pump(Duration(seconds: seconds - 1));
+        expect(repo.captionCalls, calls);
+        await t.pump(const Duration(seconds: 1));
+        expect(repo.captionCalls, ++calls);
+      }
+      await done;
+      expect(repo.added, [('a', 'Nasi')]);
+    });
+
+    test(
+      'no connection or the API down: the caption is sent again until it lands',
+      () async {
+        final repo = FakeShares()
+          ..captionErrors.addAll([
+            const ApiException(ApiException.network),
+            const ApiException('internal', status: 500),
+          ]);
+        final captions = FakeCaptions()..caption = 'Nasi lemak';
+        await sendPhoneCaption(captions, repo, 's1', url, retryAfter: now);
+        expect(repo.captionCalls, 3);
+        expect(repo.added, [('s1', 'Nasi lemak')]);
+      },
+    );
+
+    test('a refusal is not sent again; a connection that never comes back stops after the last wait', () async {
+      final captions = FakeCaptions()..caption = 'Nasi lemak';
+      final refused = FakeShares()
+        ..captionErrors.add(const ApiException('not_found', status: 404));
+      await sendPhoneCaption(captions, refused, 's1', url, retryAfter: now);
+      expect(refused.captionCalls, 1);
+
+      final offline = FakeShares()
+        ..captionErrors.addAll(
+          List.filled(10, const ApiException(ApiException.network)),
+        );
+      await sendPhoneCaption(captions, offline, 's1', url, retryAfter: now);
+      expect(offline.captionCalls, 4); // the first send + one per wait
+      expect(offline.added, isEmpty);
+    });
+  });
 }

@@ -8,12 +8,20 @@ abstract interface class CaptionReader {
 /// caption. Facebook, Threads and Instagram: they answer the API's datacenter address with an error or a sign-in page
 /// (a share came back "unreadable" while the same link read fine from a home connection), and the phone is a real
 /// browser on the user's own connection. The API uses the phone's caption only when its own read fails or is empty.
-/// Keep in step with the API's PHONE_READ (bukuresipi-hono shares/pipeline.ts).
+/// Keep in step with readers.ts PHONE_HOSTS / LOGIN_PATHS and both phone-read.json fixtures.
+const phoneReadHosts = {
+  'tiktok.com': 'tiktok',
+  'facebook.com': 'facebook',
+  'fb.watch': 'facebook',
+  'fb.com': 'facebook',
+  'threads.net': 'threads',
+  'threads.com': 'threads',
+  'instagram.com': 'instagram',
+};
+
 String? phoneReadSite(String host) {
-  bool on(String domain) => host == domain || host.endsWith('.$domain');
-  if (on('tiktok.com')) return 'tiktok';
-  if (on('facebook.com') || on('fb.watch') || on('fb.com')) return 'facebook';
-  if (on('threads.net') || on('threads.com')) return 'threads';
-  if (on('instagram.com')) return 'instagram';
+  for (final entry in phoneReadHosts.entries) {
+    if (host == entry.key || host.endsWith('.${entry.key}')) return entry.value;
+  }
   return null;
 }

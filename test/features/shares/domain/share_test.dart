@@ -16,6 +16,28 @@ Share at(
 );
 
 void main() {
+  test('no negative attempts, quota retries or hidden legacy retry', () {
+    const url = 'https://www.instagram.com/p/a/';
+    expect(at(3, status: 'pending').retrying, isFalse);
+    expect(
+      at(2, status: 'pending', error: 'unreadable', url: url).waitingForCaption,
+      isTrue,
+    );
+    expect(at(0, url: url).visibleTry.attempt, 0);
+    expect(at(2, error: 'quota', status: 'pending').retrying, isFalse);
+    expect(at(6, status: 'failed').retrying, isFalse);
+    expect(at(4, url: url).retrying, isFalse);
+    expect(at(5, url: url).visibleTry, (attempt: 1, tries: 2));
+    expect(at(6, url: url).visibleTry, (attempt: 2, tries: 2));
+    const legacy = Share(
+      id: 's',
+      status: 'done',
+      kind: 'recipe',
+      gaps: ['recipe_import_not_built'],
+    );
+    expect(legacy.couldNotRead, isTrue);
+    expect(legacy.nothingFound, isFalse);
+  });
   test(
     'tries are counted per round of 3, so a retried share never shows "4 of 3"',
     () {

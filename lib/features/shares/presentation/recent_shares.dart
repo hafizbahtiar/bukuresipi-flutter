@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 
+import '../../../core/network/api_exception.dart';
 import '../../../core/utils/log.dart';
 import '../domain/caption_reader.dart';
 import '../domain/share.dart';
@@ -24,7 +25,7 @@ class RecentShares extends ChangeNotifier {
 
   /// Reads a post's caption on the phone again on [retry]; null = never (tests).
   final CaptionReader? captions;
-  Future<void> _captionQueue = Future.value();
+  final _retrying = <String>{};
   List<Share> _shares = const [];
   Timer? _next;
   int _generation = 0;
@@ -80,6 +81,7 @@ class RecentShares extends ChangeNotifier {
       _unfresh?.cancel();
       _unfresh = Timer(const Duration(seconds: 6), _fresh.clear);
       await onFinished();
+      if (generation != _generation) return;
     }
     // A read takes seconds. One still going after two minutes (waiting on a meter, the phone offline) is asked 6x less.
     if (reading.any((s) => !wasReading.contains(s.id))) _polls = 0;
@@ -94,23 +96,37 @@ class RecentShares extends ChangeNotifier {
   /// TikTok, Facebook, Threads and Instagram: the API waits for the caption the phone reads, so read it again here (as a new
   /// share does): without it the retry only waits and fails again.
   Future<void> retry(String id) async {
-    await _repo.retry(id);
-    final url = _shares.where((s) => s.id == id).firstOrNull?.url;
-    final captions = this.captions;
-    if (captions != null &&
-        url != null &&
-        phoneReadSite(Uri.tryParse(url)?.host ?? '') != null) {
-      // One page load at a time, as in ShareIntake.
-      _captionQueue = _captionQueue.then(
-        (_) => sendPhoneCaption(captions, _repo, id, url),
-      );
+    if (!_retrying.add(id)) return;
+    final generation = _generation;
+    bool active() => generation == _generation;
+    try {
+      final url = _shares.where((s) => s.id == id).firstOrNull?.url;
+      await _repo.retry(id);
+      if (!active()) return;
+      final captions = this.captions;
+      if (captions != null &&
+          url != null &&
+          phoneReadSite(Uri.tryParse(url)?.host ?? '') != null) {
+        unawaited(sendPhoneCaption(captions, _repo, id, url, active: active));
+      }
+      await load();
+    } finally {
+      _retrying.remove(id);
     }
-    await load();
   }
 
   /// Throws ApiException; the row shows it.
   Future<void> dismiss(String id) async {
-    await _repo.dismiss(id);
+    final generation = _generation;
+    try {
+      await _repo.dismiss(id);
+    } on ApiException catch (e) {
+      // The worker may have claimed a pending share while confirmation was open.
+      if (e.status != 404 && e.code != 'not_found') rethrow;
+      if (generation == _generation) await load();
+      return;
+    }
+    if (generation != _generation) return;
     _shares = _shares.where((s) => s.id != id).toList();
     notifyListeners();
   }
@@ -125,6 +141,7 @@ class RecentShares extends ChangeNotifier {
 
   @override
   void dispose() {
+    _generation++;
     _next?.cancel();
     _unfresh?.cancel();
     super.dispose();

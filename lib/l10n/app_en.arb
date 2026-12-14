@@ -1424,6 +1424,12 @@
       }
     }
   },
+  "shareNoRetries": "We couldn’t read this share after several attempts.",
+  "@shareNoRetries": {},
+  "shareStageQuota": "Busy right now. We’ll retry automatically.",
+  "@shareStageQuota": {},
+  "shareStageCaption": "Waiting for the caption from your phone",
+  "@shareStageCaption": {},
   "shareStageQueued": "In the queue, starting soon",
   "@shareStageQueued": {},
   "shareStageReading": "Reading the caption and the page",

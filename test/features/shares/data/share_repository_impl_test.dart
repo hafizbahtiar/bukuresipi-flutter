@@ -79,6 +79,35 @@ void main() {
     expect(adapter.requests, isEmpty);
   });
 
+  test(
+    'recent link and retry eligibility survive decoding, including older rows',
+    () async {
+      const url = 'https://www.instagram.com/p/abc/';
+      final repo = make(
+        (_) => (
+          200,
+          {
+            'shares': [
+              {
+                'id': 'a',
+                'status': 'failed',
+                'kind': 'unknown',
+                'url': url,
+                'canRetry': false,
+              },
+              {'id': 'b', 'status': 'failed', 'kind': 'unknown'},
+            ],
+          },
+        ),
+      );
+      final shares = await repo.recent();
+      expect(shares.first.url, url);
+      expect(shares.first.canRetry, isFalse);
+      expect(shares.last.url, isNull);
+      expect(shares.last.canRetry, isTrue);
+    },
+  );
+
   test('status is read into a Share', () async {
     final repo = make(
       (_) => (
