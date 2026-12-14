@@ -2319,6 +2319,53 @@ void main() {
     },
   );
 
+  testWidgets(
+    'a post with no runs left offers no "Try again", only a screenshot',
+    (t) async {
+      repo = FakePlaces();
+      shared = [
+        const Share(
+          id: 's1',
+          status: 'failed',
+          kind: 'unknown',
+          error: 'ai_failed',
+        ),
+        const Share(
+          id: 's2',
+          status: 'failed',
+          kind: 'unknown',
+          error: 'ai_failed',
+          canRetry: false,
+        ),
+      ];
+      await pump(t, const PlacesListPage());
+      await t.pump(const Duration(milliseconds: 400)); // the rows slide in
+      final retry = find.ancestor(
+        of: find.text('Try again'),
+        matching: find.byWidgetPredicate((w) => w is TextButton),
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('problem-s1')),
+          matching: retry,
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('problem-s2')),
+          matching: retry,
+        ),
+        findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('problem-screenshot-s2')),
+        findsOneWidget,
+      );
+      shared = [];
+    },
+  );
+
   testWidgets('two posts being read fold into one line; a tap shows each', (
     t,
   ) async {

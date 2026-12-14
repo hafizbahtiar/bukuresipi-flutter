@@ -1,3 +1,5 @@
+import 'caption_reader.dart';
+
 /// A post the user shared, as the API reads it. [status]: pending | processing | done | failed.
 /// [kind]: unknown | restaurant | recipe | other.
 class Share {
@@ -11,6 +13,8 @@ class Share {
     this.error,
     this.platform,
     this.attempts = 0,
+    this.url,
+    this.canRetry = true,
   });
 
   final String id;
@@ -26,6 +30,32 @@ class Share {
 
   /// Read attempts so far (the server tries up to 3 times).
   final int attempts;
+
+  /// The shared link; null = a screenshot. A retry reads its caption on the phone again (see [phoneReadSite]).
+  final String? url;
+
+  /// The API would take a retry (failed or unreadable, runs left). An older API sends none: true, as before.
+  final bool canRetry;
+
+  /// Tries the API makes in a round; a retry starts another (bukuresipi-hono pipeline.ts MAX_ATTEMPTS).
+  static const triesPerRound = 3;
+
+  /// TikTok, Facebook, Threads, Instagram: the round's first try only waits for the caption the phone reads.
+  bool get _waitsForPhone =>
+      url != null && phoneReadSite(Uri.tryParse(url!)?.host ?? '') != null;
+
+  /// The try the user sees, counted in this round, not since the share was made (a retry would show "4 of 3"); a
+  /// phone-read share's wait for its caption is not counted. [tries]: how many there are in the round.
+  ({int attempt, int tries}) get visibleTry {
+    final round = attempts == 0 ? 0 : (attempts - 1) % triesPerRound + 1;
+    final waits = _waitsForPhone ? 1 : 0;
+    return (attempt: round - waits, tries: triesPerRound - waits);
+  }
+
+  /// Being tried again after a failed try. Not while it waits for the phone's caption (pending, "unreadable").
+  bool get retrying =>
+      visibleTry.attempt > 1 &&
+      !(_waitsForPhone && status == 'pending' && error == 'unreadable');
 
   bool get isFinished => status == 'done' || status == 'failed';
 

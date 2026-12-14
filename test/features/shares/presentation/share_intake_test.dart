@@ -48,8 +48,13 @@ class FakeShares implements ShareRepository {
   final retried = <String>[];
   final dismissed = <String>[];
 
+  Object? retryError;
+
   @override
-  Future<void> retry(String id) async => retried.add(id);
+  Future<void> retry(String id) async {
+    if (retryError != null) throw retryError!;
+    retried.add(id);
+  }
 
   /// (share id, caption) sent after the link.
   final added = <(String, String)>[];
@@ -268,6 +273,8 @@ void main() {
     expect(shares.added, hasLength(3));
     expect(phoneReadSite('notfacebook.com'), isNull);
     expect(phoneReadSite('m.facebook.com'), 'facebook');
+    expect(phoneReadSite('www.instagram.com'), 'instagram');
+    expect(phoneReadSite('notinstagram.com'), isNull);
   });
 
   test(

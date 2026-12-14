@@ -98,8 +98,10 @@ Future<void> main() async {
   });
   final ShareRepository shareRepo = ShareRepositoryImpl(api.dio);
   final ReceiptsRepository receiptsRepo = ReceiptsRepositoryImpl(api.dio);
+  final captions = WebViewCaptionReader();
   final recent = RecentShares(
     shareRepo,
+    captions: captions,
     onFinished: () async {
       await places.load();
       await recipes.load();
@@ -112,7 +114,7 @@ Future<void> main() async {
     PluginIncomingShares(),
     shareRepo,
     auth,
-    WebViewCaptionReader(),
+    captions,
   ); // started by the app, once the router exists
 
   // Android only until iOS has its Firebase file: pushes, Analytics and crash reports share the one Firebase app.

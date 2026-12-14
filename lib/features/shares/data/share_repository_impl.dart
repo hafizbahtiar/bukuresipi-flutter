@@ -159,5 +159,7 @@ class ShareRepositoryImpl implements ShareRepository {
     error: j['error'] as String?,
     platform: j['platform'] as String?,
     attempts: (j['attempts'] as num?)?.toInt() ?? 0,
+    url: j['url'] as String?,
+    canRetry: j['canRetry'] as bool? ?? true,
   );
 }

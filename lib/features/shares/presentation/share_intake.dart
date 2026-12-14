@@ -74,6 +74,25 @@ String? firstLink(String text) {
   return m?.group(0)!.replaceFirst(RegExp(r'''[.,;:!?)\]]+$'''), '');
 }
 
+/// Reads the post's caption on the phone (up to ~12 s) and sends it to share [id]. Nothing waits on it: a failure
+/// only means the API reads the post without it (and says "couldn't read" if it can't either). Never throws.
+Future<void> sendPhoneCaption(
+  CaptionReader captions,
+  ShareRepository repo,
+  String id,
+  String url,
+) async {
+  final caption = await captions.read(url).catchError((_) => null);
+  log('share: caption read on the phone, ${caption?.length ?? 0} chars');
+  if (caption == null || caption.trim().isEmpty) return;
+  await repo
+      .addCaption(id, caption.trim())
+      .catchError(
+        (Object e) =>
+            log('share: caption not sent, ${ApiException.from(e).code}'),
+      );
+}
+
 /// Takes what the user shares into the app and sends it to the API once they are signed in.
 class ShareIntake extends ChangeNotifier {
   ShareIntake(this._source, this._repo, this._auth, this._captions);
@@ -221,19 +240,8 @@ class ShareIntake extends ChangeNotifier {
 
   Future<void> _captionQueue = Future.value();
 
-  /// Reads the post's caption on the phone (up to ~12 s) and sends it. Nothing waits on it: a failure only means the
-  /// API reads the post without it (and says "couldn't read" if it can't either).
-  Future<void> _sendCaption(String id, String url) async {
-    final caption = await _captions.read(url).catchError((_) => null);
-    log('share: caption read on the phone, ${caption?.length ?? 0} chars');
-    if (caption == null || caption.trim().isEmpty) return;
-    await _repo
-        .addCaption(id, caption.trim())
-        .catchError(
-          (Object e) =>
-              log('share: caption not sent, ${ApiException.from(e).code}'),
-        );
-  }
+  Future<void> _sendCaption(String id, String url) =>
+      sendPhoneCaption(_captions, _repo, id, url);
 
   @override
   void dispose() {

@@ -1,6 +1,13 @@
 // Renders real Bukuresipi widgets with local sample data for design review.
 // Run: flutter test store/capture/capture_test.dart
 import 'dart:io';
+
+import 'package:bukuresipi_flutter/features/auth/domain/user.dart';
+import 'package:bukuresipi_flutter/features/places/presentation/pages/places_map_page.dart';
+import 'package:bukuresipi_flutter/features/places/presentation/widgets/map_sheet.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:maplibre_gl/maplibre_gl.dart';
+
 import 'dart:ui' as ui;
 
 import 'package:bukuresipi_flutter/core/theme/app_theme.dart';
@@ -43,6 +50,81 @@ import '../../test/features/recipes/recipes_fixtures.dart';
 import '../../test/features/shares/presentation/share_intake_test.dart'
     show FakeShares;
 import '../../test/features/shopping/shopping_fixtures.dart';
+
+// Only substitute the native street tiles, markers and GPS. Flutter draws
+// the live map page, search, controls, nearby sheet and navigation.
+class _StreetMap extends MapLibrePlatform {
+  _StreetMap(this.bytes);
+  final Uint8List bytes;
+  bool started = false;
+
+  @override
+  Widget buildView(
+    Object params,
+    void Function(int) created,
+    Object? gestures,
+  ) {
+    if (!started) {
+      started = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) => created(1));
+    }
+    return Image.memory(
+      bytes,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+    );
+  }
+
+  @override
+  Future<void> initPlatform(int id) async {
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => onMapStyleLoadedPlatform(null),
+    );
+  }
+
+  @override
+  Future<CameraPosition?> queryCameraPosition() async => malaysiaCamera;
+
+  @override
+  Future<CameraPosition?> updateMapOptions(
+    Map<String, dynamic> optionsUpdate,
+  ) async => null;
+
+  @override
+  Future<bool?> animateCamera(
+    CameraUpdate cameraUpdate, {
+    Duration? duration,
+  }) async => true;
+
+  // No native layer or annotation writes in the static capture.
+  @override
+  dynamic noSuchMethod(Invocation invocation) => Future<void>.value();
+}
+
+class _SampleGPS extends GeolocatorPlatform {
+  @override
+  Future<LocationPermission> checkPermission() async =>
+      LocationPermission.whileInUse;
+  @override
+  Future<Position> getCurrentPosition({
+    LocationSettings? locationSettings,
+  }) async => Position(
+    latitude: 3.155,
+    longitude: 101.705,
+    timestamp: DateTime(2026),
+    accuracy: 1,
+    altitude: 0,
+    altitudeAccuracy: 0,
+    heading: 0,
+    headingAccuracy: 0,
+    speed: 0,
+    speedAccuracy: 0,
+  );
+  @override
+  Stream<Position> getPositionStream({LocationSettings? locationSettings}) =>
+      const Stream.empty();
+}
 
 class SampleRecipes extends FakeRecipes {
   SampleRecipes(this.ayam, this.telur);
@@ -189,6 +271,16 @@ void main() {
               ? ['Chicken', 'Onion', 'Tomato']
               : ['Ayam', 'Bawang', 'Tomato'],
         });
+        final originalMap = MapLibrePlatform.createInstance;
+        final originalGPS = GeolocatorPlatform.instance;
+        addTearDown(() {
+          MapLibrePlatform.createInstance = originalMap;
+          GeolocatorPlatform.instance = originalGPS;
+        });
+        final streets = File('store/screens/assets/streets-$device.png')
+            .readAsBytesSync();
+        MapLibrePlatform.createInstance = () => _StreetMap(streets);
+        GeolocatorPlatform.instance = _SampleGPS();
         final photo = File('store/screens/assets/sample-ayam.png')
             .readAsBytesSync();
         final telur = File('store/screens/assets/sample-telur.png')
@@ -344,9 +436,27 @@ void main() {
               lat: 3.16,
               lng: 101.71,
               distanceM: 800,
-              saved: false,
+              saved: true,
               cuisine: 'Melayu',
               cover: 'sample-kedai',
+            ),
+            const NearbyBranch(
+              branchId: 'warung',
+              placeId: 'r-warung',
+              name: 'Warung Seri Pagi',
+              lat: 3.164,
+              lng: 101.712,
+              distanceM: 1200,
+              saved: true,
+            ),
+            const NearbyBranch(
+              branchId: 'sate',
+              placeId: 'r-sate',
+              name: 'Sate Taman Seri',
+              lat: 3.170,
+              lng: 101.717,
+              distanceM: 2100,
+              saved: false,
             ),
           ];
         final shoppingRepo = FakeShopping()
@@ -379,14 +489,37 @@ void main() {
         final shopping = ShoppingController(shoppingRepo);
         final shares = FakeShares();
         final recent = RecentShares(shares, onFinished: () async {});
+        final auth = AuthController(
+          FakeAuthRepository()
+            ..session = true
+            ..meResult = User(
+              id: 'sample',
+              email: 'sample@example.com',
+              name: 'Aina',
+              role: 'user',
+              lang: lang,
+              emailVerified: true,
+              foodBudgetSen: 10000,
+            ),
+        );
+        await auth.restore();
+        addTearDown(auth.dispose);
+        final now = DateTime.now().toUtc().add(const Duration(hours: 8));
+        String month(int ago) => DateTime.utc(
+          now.year,
+          now.month - ago,
+        ).toIso8601String().substring(0, 7);
         final receipts = FakeReceipts()
-          ..stats_ = const ReceiptStats(
-            totalSen: 14750,
-            visits: 4,
+          ..stats_ = ReceiptStats(
+            totalSen: 60250,
+            visits: 19,
             months: [
-              (month: '2026-09', visits: 1, totalSen: 2810),
-              (month: '2026-10', visits: 1, totalSen: 3940),
-              (month: '2026-11', visits: 2, totalSen: 8000),
+              (month: month(5), visits: 3, totalSen: 9420),
+              (month: month(4), visits: 4, totalSen: 12400),
+              (month: month(3), visits: 2, totalSen: 6800),
+              (month: month(2), visits: 3, totalSen: 9560),
+              (month: month(1), visits: 4, totalSen: 14070),
+              (month: month(0), visits: 3, totalSen: 8000),
             ],
             places: [],
           )
@@ -394,6 +527,7 @@ void main() {
             receipt(
               id: 'demo',
               status: 'saved',
+              visitedAt: DateTime(now.year, now.month, 1, 12, 40),
               totalSen: 3280,
               place: (
                 placeId: 'cafe',
@@ -406,6 +540,7 @@ void main() {
             receipt(
               id: 'demo',
               status: 'saved',
+              visitedAt: DateTime(now.year, now.month, 1, 12, 40),
               totalSen: 3280,
               place: (
                 placeId: 'cafe',
@@ -450,9 +585,7 @@ void main() {
                   ChangeNotifierProvider.value(value: recipes),
                   ChangeNotifierProvider.value(value: shopping),
                   ChangeNotifierProvider.value(value: recent),
-                  ChangeNotifierProvider(
-                    create: (_) => AuthController(FakeAuthRepository()),
-                  ),
+                  ChangeNotifierProvider.value(value: auth),
                   ChangeNotifierProvider(
                     create: (_) => UpdateGate(playHasUpdate: () async => false),
                   ),
@@ -485,6 +618,18 @@ void main() {
             () async => Future<void>.delayed(const Duration(milliseconds: 250)),
           );
           await t.pump(const Duration(milliseconds: 500));
+          if (name == '08-map') {
+            if (phone) {
+              t
+                  .widget<MapSheet>(find.byType(MapSheet))
+                  .controller
+                  .jumpTo(MapSheet.half);
+              await t.pump();
+            }
+            expect(find.text('Kedai Kopi Kita'), findsOneWidget);
+            expect(find.byType(CircularProgressIndicator), findsNothing);
+            expect(find.byIcon(Icons.refresh), findsNothing);
+          }
           if (pantry) {
             await t.tap(find.byKey(const ValueKey('pantry-find')));
             await t.pump();
@@ -503,6 +648,10 @@ void main() {
           });
         }
 
+        await render(
+          '08-map',
+          navShell(const PlacesMapPage(active: true), selected: 1),
+        );
         await render(
           '01-home',
           navShell(FeedPage(locate: () async => (lat: 3.15, lng: 101.70))),

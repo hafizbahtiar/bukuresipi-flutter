@@ -1,17 +1,12 @@
 # Store screenshots — capture plan
 
-**Dikemas kini:** 2026-12-09  
-**Status:** Konsep banner dan paparan contoh sudah dijana semula selepas kemas kini navigasi. Capture akhir daripada app pada peranti belum dirakam.
+**Dikemas kini pada 14 Disember 2026**
 
-## Keadaan sekarang
+Buka [galeri](preview.html) untuk melihat lapan banner bagi setiap gabungan telefon, tablet, Bahasa Melayu dan Inggeris. Fail telefon berada di `ms/` dan `en/`. Fail tablet berada di `concepts/tablet/ms/` dan `concepts/tablet/en/`. Folder `raw/` menyimpan arkib lama.
 
-Set screenshot sedia ada masih menunjukkan navigasi lama (`Buku`, `Resipi`, `Peta`, `Belanja`, `Akaun`). Kebanyakan fail raw bernombor cuma 485 px lebar kerana pernah dihantar melalui WhatsApp. Ia tidak menggambarkan app semasa dan jangan digunakan semula sebagai screenshot kedai. Kekalkan sebagai arkib sehingga capture baharu tersedia.
+Jalankan `./store/screens.sh` dari root projek Flutter dengan Brave atau Chromium yang ditetapkan melalui `BROWSER`. Skrip menyediakan latar jalan, menjalankan ujian tangkapan Flutter, kemudian menjana banner dan grafik utama. Fail tanpa kapsyen di `raw-generated/` menggunakan saiz 1170 × 2532 untuk telefon dan 1920 × 1200 untuk tablet.
 
-Set konsep dalam [`preview.html`](preview.html) kini menunjukkan susunan Utama, Peta, tambah, Resit dan Akaun. Paparan Simpanan tiada tab bar, manakala konsep Peta menunjukkan Peta sebagai tab aktif bersama pintasan Simpanan.
-
-Paparan resipi, Simpanan, Home, tempat, pantry, belanja dan resit dijana daripada widget Flutter dengan repositori dan data contoh. Rangka navigasi dan tema disediakan khusus untuk preview. Peta pula dilukis dalam HTML berdasarkan kod; nama lokasi, gambar makanan dan gambar kedai ialah contoh. Gambar contoh dijana dengan AI. Oleh itu set ini **untuk semakan konsep**, bukan tangkapan terus daripada peranti dan belum sedia dimuat naik sebagai screenshot listing.
-
-Sumber boleh dijana semula dengan `./store/capture/render.sh` dari root repo; perlu Flutter dan Brave/Chromium (`BROWSER` boleh mengatasi laluan default). Skrip menghasilkan `raw-generated/<phone|tablet>/<ms|en>/`, lapan banner peranti dan dua feature graphic di `concepts/`. Ia tidak menggunakan akaun atau API produksi. Teks pada paksi carta dalam preview widget tab resit mungkin berupa blok kerana font lalai Flutter test; banner resit menggunakan paparan detail resit sebagai ganti.
+Semua halaman menggunakan widget Flutter dengan tema pratonton, data tempatan serta gambar contoh yang dijana dengan AI. Peta menggunakan GPS, jalan dan pin simulasi. Flutter melukis bar carian, kawalan, senarai berdekatan dan navigasi. Set ini belum dirakam pada peranti fizikal.
 
 ## Sasaran peranti dan bahasa
 
@@ -32,14 +27,14 @@ Susun tiga nilai utama dahulu—simpan, cari, guna semula—kemudian tunjuk ciri
 
 | # | Capture | Kandungan yang perlu nampak | Kapsyen ringkas (MS / EN) |
 |---:|---|---|---|
-| 1 | `01-home` | Home feed: resipi komuniti dan tempat makan berdekatan; nav baharu | `Idea masak dan tempat makan` / `Recipes and places to try` |
-| 2 | `02-saved` | Halaman Simpanan dengan resipi dan tempat dalam satu senarai; filter jelas | `Simpan, senang cari semula` / `Save it. Find it later.` |
-| 3 | `03-peta` | Peta dengan pin simpanan dan sheet tempat, tanpa dialog permission | `Tempat simpanan di peta` / `Your saved places on a map` |
-| 4 | `04-resipi` | Detail resipi dengan bahan, sukatan dan pautan sumber | `Resipi dengan bahan dan sumber` / `Recipes with ingredients and sources` |
-| 5 | `05-pantry` | Cari hidangan berdasarkan bahan yang ada dan tunjuk bahan yang kurang | `Masak ikut bahan di dapur` / `Cook with what you have` |
-| 6 | `06-senarai-belanja` | Senarai belanja daripada resipi; jika sesuai, tunjuk konteks keluarga | `Bahan terus ke senarai belanja` / `Ingredients to your shopping list` |
-| 7 | `07-tempat` | Detail tempat/cawangan dengan nota, rating atau ulasan | `Simpan tempat untuk dicuba` / `Keep places you want to try` |
-| 8 | `08-resit` | Rekod lawatan/perbelanjaan atau catatan makanan; anggaran kalori dilabel sebagai anggaran | `Jejak makan dan perbelanjaan` / `Keep meal and spending records` |
+| 1 | `01-home` | Home feed: resipi komuniti dan tempat makan berdekatan; nav baharu | `Hari ini, nak makan apa?` / `What’s on the menu?` |
+| 2 | `02-saved` | Halaman Simpanan dengan resipi dan tempat dalam satu senarai; filter jelas | `Simpan sekali, cari bila perlu` / `Save it now, find it later` |
+| 3 | `08-map` | Peta dengan pin simpanan dan sheet tempat, tanpa dialog permission | `Sedap di mana pula?` / `Hungry? Look nearby` |
+| 4 | `03-recipe` | Detail resipi dengan bahan, sukatan dan bilangan hidangan | `Masak untuk berapa orang?` / `Cooking for two or four?` |
+| 5 | `04-pantry` | Cari hidangan berdasarkan bahan yang ada dan tunjuk bahan yang kurang | `Apa yang ada di dapur?` / `What’s in the kitchen?` |
+| 6 | `05-shopping` | Senarai belanja daripada resipi; jika sesuai, tunjuk konteks keluarga | `Dari resipi ke senarai belanja` / `From recipe to shopping list` |
+| 7 | `06-place` | Detail tempat/cawangan dengan nota, rating atau ulasan | `Kedai pilihan, senang dicari` / `Find your favourite spot` |
+| 8 | `07-receipts` | Bajet bulanan, graf perbelanjaan dan resit terkini | `Berapa belanja makan bulan ini?` / `How much did you spend?` |
 
 Screenshot mesti menggambarkan fungsi dalam imej. Jangan tulis claim yang tidak kelihatan atau belum tepat; khususnya bacaan resipi belum tentu lengkap dan kalori ialah anggaran.
 

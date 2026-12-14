@@ -6,7 +6,7 @@ import '../../../core/utils/log.dart';
 import '../domain/caption_reader.dart';
 
 /// Opens the post in an invisible WebView on the phone (the user's own connection, a real browser) and reads the
-/// caption from the page: TikTok's page data, else (Facebook, Threads) the page's og:description, which there is the
+/// caption from the page: TikTok's page data, else (Facebook, Threads, Instagram) the page's og:description, which there is the
 /// whole caption. shortcut: depends on the sites' markup; when it changes this returns null and the share falls back
 /// to "unreadable, try a screenshot". Update [script] then.
 class WebViewCaptionReader implements CaptionReader {
@@ -53,6 +53,8 @@ class WebViewCaptionReader implements CaptionReader {
   /// caption. Read past them (the post loads after a redirect) or not at all.
   static bool notThePost(Uri at) => const [
     '/login',
+    '/accounts/login',
+    '/challenge',
     '/checkpoint',
     '/privacy/consent',
     '/cookie/consent',

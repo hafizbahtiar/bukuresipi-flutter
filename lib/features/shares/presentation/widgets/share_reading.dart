@@ -248,8 +248,8 @@ class ReadingShareRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final nb = Notebook.of(context);
-    final stage = share.attempts > 1
-        ? l.shareStageRetry(share.attempts, 3)
+    final stage = share.retrying
+        ? l.shareStageRetry(share.visibleTry.attempt, share.visibleTry.tries)
         : share.status == 'processing'
         ? l.shareStageReading
         : l.shareStageQueued;
@@ -371,7 +371,7 @@ class _ShareProblemRowState extends State<ShareProblemRow> {
               Wrap(
                 spacing: 4,
                 children: [
-                  if (!s.nothingFound)
+                  if (!s.nothingFound && s.canRetry)
                     TextButton.icon(
                       onPressed: _busy
                           ? null

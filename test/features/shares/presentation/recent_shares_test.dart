@@ -2,7 +2,7 @@ import 'package:bukuresipi_flutter/features/shares/domain/share.dart';
 import 'package:bukuresipi_flutter/features/shares/presentation/recent_shares.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'share_intake_test.dart' show FakeShares;
+import 'share_intake_test.dart' show FakeCaptions, FakeShares;
 
 Share s(String id, String status, {List<String> gaps = const []}) => Share(
   id: id,
@@ -75,6 +75,57 @@ void main() {
     await recent.dismiss('a');
     expect(repo.dismissed, ['a']);
     expect(recent.failed, isEmpty);
+    recent.dispose();
+  });
+
+  test('retrying a TikTok, Facebook or Threads share reads its caption on the phone again and sends it', () async {
+    const tiktok = 'https://www.tiktok.com/@makan/video/1';
+    const web = 'https://example.com/resepi';
+    final repo = FakeShares()
+      ..recentList = [
+        Share(id: 'a', status: 'failed', kind: 'unknown', url: tiktok),
+        Share(id: 'b', status: 'failed', kind: 'unknown', url: web),
+        const Share(id: 'c', status: 'failed', kind: 'unknown'),
+      ];
+    final captions = FakeCaptions()..caption = '  Nasi lemak Kg Baru  ';
+    final recent = RecentShares(
+      repo,
+      onFinished: () async {},
+      captions: captions,
+    );
+    await recent.load();
+
+    await recent.retry('a');
+    await recent.retry('b'); // the API reads other sites itself
+    await recent.retry('c'); // a screenshot has no link
+    await pumpEventQueue();
+    expect(repo.retried, ['a', 'b', 'c']);
+    expect(captions.asked, [tiktok]);
+    expect(repo.added, [('a', 'Nasi lemak Kg Baru')]);
+    recent.dispose();
+  });
+
+  test('a refused retry reads no caption', () async {
+    final repo = FakeShares()
+      ..recentList = [
+        Share(
+          id: 'a',
+          status: 'failed',
+          kind: 'unknown',
+          url: 'https://www.facebook.com/share/r/x',
+        ),
+      ]
+      ..retryError = Exception('not_found');
+    final captions = FakeCaptions()..caption = 'x';
+    final recent = RecentShares(
+      repo,
+      onFinished: () async {},
+      captions: captions,
+    );
+    await recent.load();
+    await expectLater(recent.retry('a'), throwsException);
+    await pumpEventQueue();
+    expect(captions.asked, isEmpty);
     recent.dispose();
   });
 

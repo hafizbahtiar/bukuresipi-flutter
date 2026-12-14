@@ -3,8 +3,10 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 
 import '../../../core/utils/log.dart';
+import '../domain/caption_reader.dart';
 import '../domain/share.dart';
 import '../domain/share_repository.dart';
+import 'share_intake.dart' show sendPhoneCaption;
 
 /// Shares from the last day, for the book: the ones still being read, and the ones that could not be read. While any
 /// is being read it looks again every [every]; when one finishes, [onFinished] reloads the book.
@@ -13,11 +15,16 @@ class RecentShares extends ChangeNotifier {
     this._repo, {
     required this.onFinished,
     this.every = const Duration(seconds: 5),
+    this.captions,
   });
 
   final ShareRepository _repo;
   final Future<void> Function() onFinished;
   final Duration every;
+
+  /// Reads a post's caption on the phone again on [retry]; null = never (tests).
+  final CaptionReader? captions;
+  Future<void> _captionQueue = Future.value();
   List<Share> _shares = const [];
   Timer? _next;
   int _generation = 0;
@@ -84,8 +91,20 @@ class RecentShares extends ChangeNotifier {
   }
 
   /// Throws ApiException; the row shows it.
+  /// TikTok, Facebook, Threads and Instagram: the API waits for the caption the phone reads, so read it again here (as a new
+  /// share does): without it the retry only waits and fails again.
   Future<void> retry(String id) async {
     await _repo.retry(id);
+    final url = _shares.where((s) => s.id == id).firstOrNull?.url;
+    final captions = this.captions;
+    if (captions != null &&
+        url != null &&
+        phoneReadSite(Uri.tryParse(url)?.host ?? '') != null) {
+      // One page load at a time, as in ShareIntake.
+      _captionQueue = _captionQueue.then(
+        (_) => sendPhoneCaption(captions, _repo, id, url),
+      );
+    }
     await load();
   }
 

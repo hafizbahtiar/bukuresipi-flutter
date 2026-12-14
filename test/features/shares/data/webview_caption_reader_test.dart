@@ -9,6 +9,7 @@ void main() {
       'https://fb.watch/x/',
       'https://m.facebook.com/share/r/abc/',
       'https://www.threads.com/@a/post/1',
+      'https://www.instagram.com/reel/ABC/',
     ]) {
       expect(WebViewCaptionReader.mayLoad(Uri.parse(u)), isTrue, reason: u);
     }
@@ -18,6 +19,7 @@ void main() {
       'https://evil.example/',
       'https://tiktok.com.evil.example/',
       'https://notfacebook.com/',
+      'https://instagram.com.evil.example/',
     ]) {
       expect(WebViewCaptionReader.mayLoad(Uri.parse(u)), isFalse, reason: u);
     }
@@ -31,6 +33,8 @@ void main() {
       '/checkpoint/123',
       '/privacy/consent/x',
       '/cookie/consent',
+      '/accounts/login/?next=%2Freel%2FABC%2F',
+      '/challenge/',
     ]) {
       expect(
         WebViewCaptionReader.notThePost(Uri.parse('https://m.facebook.com$p')),
