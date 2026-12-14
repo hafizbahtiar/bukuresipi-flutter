@@ -34,6 +34,8 @@ void main() {
         ),
       );
       await t.pumpAndSettle();
+      await expectLater(t, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
       final light = t.getCenter(find.text('Light'));
       final system = t.getCenter(find.text('System'));
 

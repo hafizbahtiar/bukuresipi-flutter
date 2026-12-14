@@ -7,6 +7,7 @@ import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/services.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/glass_bar.dart';
 
 /// One tab of [FloatingNav]: its icons and name (the tooltip and screen-reader label; no text shows on the bar).
@@ -182,107 +183,151 @@ class _FloatingNavState extends State<FloatingNav>
       _chipTo(_slotOf(widget.selected).toDouble());
     }
 
+    final minLength = _slots * kMinInteractiveDimension + 2 * GlassBar.inset;
+    final spare = MediaQuery.sizeOf(context).width - minLength;
+    final gutter = (spare / 2).clamp(0.0, spaceL);
     return SafeArea(
       top: vertical,
       right: !vertical,
       minimum: vertical
           ? const EdgeInsets.all(12)
-          : const EdgeInsets.fromLTRB(24, 0, 24, 12),
-      child: ScaleTransition(
-        key: const ValueKey('nav-bar-scale'),
-        scale: _scale,
-        alignment: vertical ? Alignment.centerLeft : Alignment.bottomCenter,
-        // The spring only changes the transform: the bar (icons, shadow) is not repainted each frame of it.
-        child: RepaintBoundary(
-          // Standing, a slot is as tall as the phone bar is (shorter on a phone on its side, which has less height).
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              maxHeight: vertical
-                  ? _slots * GlassBar.height + 4
-                  : double.infinity,
-            ),
-            child: GlassBar(
-              vertical: vertical,
-              child: LayoutBuilder(
-                builder: (context, box) {
-                  final w = (vertical ? box.maxHeight : box.maxWidth) / _slots;
-                  final slots = [
-                    for (var s = 0; s < _slots; s++)
-                      SizedBox(
-                        width: vertical ? null : w,
-                        height: vertical ? w : null,
-                        child: s == _mid
-                            ? _AddButton(
-                                label: widget.addLabel,
-                                onTap: widget.onAdd,
-                              )
-                            : _Tab(
-                                key: ValueKey('nav-tab-${_tabOf(s)}'),
-                                item: widget.items[_tabOf(s)],
-                                selected: _tabOf(s) == widget.selected,
-                                lit: s == lit,
-                                still: still,
-                                // Also the tab already open: its page goes back to the top.
-                                onTap: () => widget.onSelected(_tabOf(s)),
-                              ),
+          : EdgeInsets.fromLTRB(gutter, 0, gutter, 12),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          // When the keyboard leaves too little room, swipe the rail itself.
+          final scrollRail = vertical && box.maxHeight < minLength;
+          final length = vertical
+              ? box.maxHeight.clamp(
+                  minLength,
+                  _slots * GlassBar.height + spaceXs,
+                )
+              : box.maxWidth;
+          final w = (length - 2 * GlassBar.inset) / _slots;
+          final dragRail = vertical && !scrollRail;
+          final slots = [
+            for (var s = 0; s < _slots; s++)
+              Expanded(
+                child: s == _mid
+                    ? const _AddIcon()
+                    : _TabIcon(
+                        item: widget.items[_tabOf(s)],
+                        lit: s == lit,
+                        still: still,
                       ),
-                  ];
-                  return GestureDetector(
-                    // From the touch, not from where the drag was recognised: the chip stays under the finger.
-                    dragStartBehavior: DragStartBehavior.down,
-                    // Only the chip is dragged: a drag that starts on another tab, or on "+", moves nothing.
-                    onHorizontalDragStart: vertical
-                        ? null
-                        : (d) => dragStart(d, w),
-                    onHorizontalDragUpdate: vertical
-                        ? null
-                        : (d) => dragUpdate(d, w),
-                    onHorizontalDragEnd: vertical ? null : _dragEnd,
-                    onHorizontalDragCancel: vertical ? null : dragCancel,
-                    onVerticalDragStart: vertical
-                        ? (d) => dragStart(d, w)
-                        : null,
-                    onVerticalDragUpdate: vertical
-                        ? (d) => dragUpdate(d, w)
-                        : null,
-                    onVerticalDragEnd: vertical ? _dragEnd : null,
-                    onVerticalDragCancel: vertical ? dragCancel : null,
-                    child: Stack(
-                      children: [
-                        // The chip, painted on its own layer from [_flow]: no rebuild, layout or repaint of the
-                        // bar and its icons while it moves.
-                        Positioned.fill(
-                          child: RepaintBoundary(
-                            child: CustomPaint(
-                              key: const ValueKey('nav-chip'),
-                              painter: _ChipPainter(
-                                _flow,
-                                slots: _slots,
-                                vertical: vertical,
-                                fill: dark
-                                    ? Color.alphaBlend(
-                                        nb.pandan.withValues(alpha: 0.24),
-                                        nb.mist,
-                                      )
-                                    : nb.mist,
-                                border: nb.pandan.withValues(
-                                  alpha: dark ? 0.55 : 0.25,
+              ),
+          ];
+          // Only the glass, icons and selected chip shrink while scrolling.
+          // Tooltips, focus, drag coordinates and tap targets keep their full slots.
+          final bar = SizedBox(
+            height: vertical ? length : GlassBar.height,
+            width: vertical ? GlassBar.height : length,
+            child: GestureDetector(
+              // From the touch, not from where the drag was recognised: the chip stays under the finger.
+              dragStartBehavior: DragStartBehavior.down,
+              // Only the chip is dragged: a drag that starts on another tab, or on "+", moves nothing.
+              onHorizontalDragStart: vertical ? null : (d) => dragStart(d, w),
+              onHorizontalDragUpdate: vertical ? null : (d) => dragUpdate(d, w),
+              onHorizontalDragEnd: vertical ? null : _dragEnd,
+              onHorizontalDragCancel: vertical ? null : dragCancel,
+              onVerticalDragStart: dragRail ? (d) => dragStart(d, w) : null,
+              onVerticalDragUpdate: dragRail ? (d) => dragUpdate(d, w) : null,
+              onVerticalDragEnd: dragRail ? _dragEnd : null,
+              onVerticalDragCancel: dragRail ? dragCancel : null,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ExcludeSemantics(
+                    child: IgnorePointer(
+                      child: ScaleTransition(
+                        key: const ValueKey('nav-bar-scale'),
+                        scale: _scale,
+                        alignment: vertical
+                            ? Alignment.centerLeft
+                            : Alignment.bottomCenter,
+                        child: RepaintBoundary(
+                          child: GlassBar(
+                            vertical: vertical,
+                            child: Stack(
+                              children: [
+                                // The chip, painted on its own layer from [_flow]: no rebuild, layout or repaint of the
+                                // bar and its icons while it moves.
+                                Positioned.fill(
+                                  child: RepaintBoundary(
+                                    child: CustomPaint(
+                                      key: const ValueKey('nav-chip'),
+                                      painter: _ChipPainter(
+                                        _flow,
+                                        slots: _slots,
+                                        vertical: vertical,
+                                        fill: dark
+                                            ? Color.alphaBlend(
+                                                nb.pandan.withValues(
+                                                  alpha: 0.24,
+                                                ),
+                                                nb.mist,
+                                              )
+                                            : nb.mist,
+                                        border: nb.pandan.withValues(
+                                          alpha: dark ? 0.55 : 0.25,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
                                 ),
-                              ),
+                                vertical
+                                    ? Column(children: slots)
+                                    : Row(children: slots),
+                              ],
                             ),
                           ),
                         ),
-                        vertical
-                            ? Column(children: slots)
-                            : Row(children: slots),
-                      ],
+                      ),
                     ),
-                  );
-                },
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.all(GlassBar.inset),
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: Flex(
+                        direction: vertical ? Axis.vertical : Axis.horizontal,
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          for (var s = 0; s < _slots; s++)
+                            Expanded(
+                              child: Semantics(
+                                button: true,
+                                selected: s == _mid
+                                    ? null
+                                    : _tabOf(s) == widget.selected,
+                                child: Tooltip(
+                                  message: s == _mid
+                                      ? widget.addLabel
+                                      : widget.items[_tabOf(s)].label,
+                                  child: InkResponse(
+                                    key: s == _mid
+                                        ? const ValueKey('nav-add')
+                                        : ValueKey('nav-tab-${_tabOf(s)}'),
+                                    radius: 22,
+                                    onTap: s == _mid
+                                        ? widget.onAdd
+                                        : () => widget.onSelected(_tabOf(s)),
+                                    child: const SizedBox.expand(),
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
-          ),
-        ),
+          );
+          return scrollRail
+              ? SingleChildScrollView(primary: false, child: bar)
+              : bar;
+        },
       ),
     );
   }
@@ -454,95 +499,62 @@ class _ChipPainter extends CustomPainter {
       old.border != border;
 }
 
-class _Tab extends StatelessWidget {
-  const _Tab({
-    super.key,
-    required this.item,
-    required this.selected,
-    required this.lit,
-    required this.still,
-    required this.onTap,
-  });
-
+class _TabIcon extends StatelessWidget {
+  const _TabIcon({required this.item, required this.lit, required this.still});
   final NavItem item;
-  final bool selected;
   final bool lit;
   final bool still;
-  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
     final nb = Notebook.of(context);
-    return Semantics(
-      button: true,
-      selected: selected,
-      child: Tooltip(
-        message: item.label,
-        child: InkResponse(
-          onTap: onTap,
-          radius: 22,
-          child: Center(
-            child: TweenAnimationBuilder<Color?>(
-              tween: ColorTween(end: lit ? nb.pandanDeep : nb.inkSoft),
-              duration: still ? Duration.zero : _motion,
-              curve: _curve,
-              builder: (_, color, _) => AnimatedScale(
-                scale: lit ? 1.1 : 1,
-                duration: still ? Duration.zero : _motion,
-                curve: _curve,
-                child: switch (item.picture) {
-                  final picture? => Container(
-                    width: 26,
-                    height: 26,
-                    padding: const EdgeInsets.all(2),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      border: Border.all(color: color!, width: lit ? 2 : 1),
-                    ),
-                    child: picture,
-                  ),
-                  null => Icon(
-                    lit ? item.selectedIcon : item.icon,
-                    size: 22,
-                    color: color,
-                  ),
-                },
+    return Center(
+      child: TweenAnimationBuilder<Color?>(
+        tween: ColorTween(end: lit ? nb.pandanDeep : nb.inkSoft),
+        duration: still ? Duration.zero : _motion,
+        curve: _curve,
+        builder: (_, color, _) => AnimatedScale(
+          scale: lit ? 1.1 : 1,
+          duration: still ? Duration.zero : _motion,
+          curve: _curve,
+          child: switch (item.picture) {
+            final picture? => Container(
+              width: 26,
+              height: 26,
+              padding: const EdgeInsets.all(2),
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(color: color!, width: lit ? 2 : 1),
               ),
+              child: picture,
             ),
-          ),
+            null => Icon(
+              lit ? item.selectedIcon : item.icon,
+              size: 22,
+              color: color,
+            ),
+          },
         ),
       ),
     );
   }
 }
 
-/// "+": a round pandan button, so it never reads as a tab.
-class _AddButton extends StatelessWidget {
-  const _AddButton({required this.label, required this.onTap});
-
-  final String label;
-  final VoidCallback onTap;
+class _AddIcon extends StatelessWidget {
+  const _AddIcon();
 
   @override
   Widget build(BuildContext context) {
     final nb = Notebook.of(context);
     return Center(
-      child: Tooltip(
-        message: label,
-        child: Material(
-          key: const ValueKey('nav-add'),
-          color: nb.pandan,
-          shape: const CircleBorder(),
-          elevation: 2,
-          shadowColor: nb.ink.withValues(alpha: 0.3),
-          child: InkWell(
-            customBorder: const CircleBorder(),
-            onTap: onTap,
-            child: SizedBox.square(
-              dimension: 38,
-              child: Icon(Icons.add, color: nb.paper, size: 22),
-            ),
-          ),
+      child: Material(
+        color: nb.pandan,
+        shape: const CircleBorder(),
+        elevation: 2,
+        shadowColor: nb.ink.withValues(alpha: 0.3),
+        child: SizedBox.square(
+          dimension: 38,
+          child: Icon(Icons.add, color: nb.paper, size: 22),
         ),
       ),
     );

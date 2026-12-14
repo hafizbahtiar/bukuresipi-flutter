@@ -33,10 +33,18 @@ class AboutPage extends StatelessWidget {
       mark: Icon(icon, size: 20, color: nb.pandan),
       child: Text(body),
     );
-    Widget link(IconData icon, String label, VoidCallback onTap) => NotebookRow(
+    Widget link(
+      IconData icon,
+      String label,
+      VoidCallback onTap, {
+      bool external = true,
+    }) => NotebookRow(
       mark: Icon(icon, size: 20, color: nb.inkSoft),
       onTap: onTap,
-      trailing: Icon(Icons.chevron_right, color: nb.inkSoft),
+      trailing: Icon(
+        external ? Icons.open_in_new : Icons.chevron_right,
+        color: nb.inkSoft,
+      ),
       child: Text(label),
     );
 
@@ -54,6 +62,15 @@ class AboutPage extends StatelessWidget {
                   Text(
                     'Bukuresipi',
                     style: nb.hand.copyWith(fontSize: 30, color: nb.ink),
+                  ),
+                  FutureBuilder<String>(
+                    future: version == null
+                        ? _installed()
+                        : Future.value(version),
+                    builder: (context, s) => Text(
+                      l.aboutVersion(s.data ?? '…'),
+                      style: TextStyle(color: nb.inkSoft),
+                    ),
                   ),
                   Text(
                     l.aboutTagline,
@@ -78,7 +95,9 @@ class AboutPage extends StatelessWidget {
               Icons.favorite_outline,
               l.creditsTitle,
               () => context.push('/credits'),
+              external: false,
             ),
+            NotebookHeading(l.aboutLegal),
             link(
               Icons.privacy_tip_outlined,
               l.aboutPrivacy,
@@ -97,12 +116,9 @@ class AboutPage extends StatelessWidget {
             ),
             NotebookRow(
               mark: Icon(Icons.info_outline, size: 20, color: nb.inkSoft),
-              child: FutureBuilder<String>(
-                future: version == null ? _installed() : Future.value(version),
-                builder: (context, s) => Text(
-                  '${l.aboutVersion(s.data ?? '…')}\n© ${DateTime.now().year} Tri Digital Niaga',
-                  style: TextStyle(color: nb.inkSoft),
-                ),
+              child: Text(
+                '© ${DateTime.now().year} Tri Digital Niaga',
+                style: TextStyle(color: nb.inkSoft),
               ),
             ),
           ],

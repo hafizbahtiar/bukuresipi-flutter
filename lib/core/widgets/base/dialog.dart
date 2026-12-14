@@ -78,7 +78,7 @@ Future<bool> showBaseDialog(
                   fontWeight: FontWeight.w700,
                 ),
                 backgroundColor: accent,
-                foregroundColor: danger ? scheme.onError : Colors.white,
+                foregroundColor: danger ? scheme.onError : scheme.onPrimary,
               ),
               onPressed: () => Navigator.pop(context, true),
               child: Text(confirmLabel ?? l.ok),

@@ -1,3 +1,4 @@
+import 'package:bukuresipi_flutter/core/theme/app_theme_constant.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/widgets/map_sheet.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,6 +32,7 @@ class _HostState extends State<_Host> {
       Positioned.fill(
         child: MapSheet(
           controller: controller,
+          sidePanel: mapPanelWidth(MediaQuery.sizeOf(context).width) > 0,
           peek: 80,
           top: 100,
           shown: shown,
@@ -114,6 +116,10 @@ void main() {
     expect(find.text('Title'), findsOneWidget);
 
     // The X goes back to the list.
+    expect(
+      t.getSize(find.byKey(const ValueKey('map-sheet-close'))),
+      const Size.square(kMinInteractiveDimension),
+    );
     await t.tap(find.byKey(const ValueKey('map-sheet-close')));
     await t.pumpAndSettle();
     expect(closed, [null]);
@@ -161,13 +167,24 @@ void main() {
     },
   );
 
-  testWidgets('on a wide screen (a phone on its side) a pick opens it full', (
+  test('map decisions use the space left after rail and safe edges', () {
+    expect(mapPanelWidth(720), 0);
+    expect(mapPanelWidth(759), 0);
+    expect(mapPanelWidth(760), 320);
+    expect(mapPanelWidth(1000), 360);
+    expect(mapPanelWidth(1200), 400);
+  });
+  testWidgets('a side panel stays full and a fold restores a half sheet', (
     t,
   ) async {
     final host = await pump(t, [], size: const Size(800, 400));
+    expect(sheetHeight(t), moreOrLessEquals(300, epsilon: 1));
     host.pick();
     await t.pumpAndSettle();
     expect(sheetHeight(t), moreOrLessEquals(300, epsilon: 1)); // 400 - top 100
+    t.view.physicalSize = const Size(720, 800);
+    await t.pumpAndSettle();
+    expect(sheetHeight(t), moreOrLessEquals(400, epsilon: 1));
   });
 
   testWidgets(

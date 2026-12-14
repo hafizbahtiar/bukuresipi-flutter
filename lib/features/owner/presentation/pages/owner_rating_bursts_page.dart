@@ -55,6 +55,7 @@ class _OwnerRatingBurstsPageState extends State<OwnerRatingBurstsPage> {
     final repo = context.read<OwnerRepository>();
     final ok = await showBaseDialog(
       context,
+      title: r.email,
       message: l.ownerRatingDeleteConfirm,
       tone: DialogTone.danger,
       confirmLabel: l.ownerRatingDelete,
@@ -107,7 +108,19 @@ class _OwnerRatingBurstsPageState extends State<OwnerRatingBurstsPage> {
                             size: 18,
                             color: nb.margin,
                           ),
-                          child: Text(l.ownerRatingBurstNew(b.newAccounts)),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l.ownerNeedsReview,
+                                style: TextStyle(
+                                  color: nb.errorInk,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              Text(l.ownerRatingBurstNew(b.newAccounts)),
+                            ],
+                          ),
                         ),
                         for (final r in b.ratings)
                           _RatingRow(rating: r, onDelete: () => _delete(r)),
@@ -153,7 +166,7 @@ class _RatingRow extends StatelessWidget {
             ].join(' · '),
             style: text.bodySmall?.copyWith(color: nb.inkSoft),
           ),
-          Row(
+          Wrap(
             children: [
               for (var n = 1; n <= 5; n++)
                 Icon(
@@ -168,7 +181,7 @@ class _RatingRow extends StatelessWidget {
                   padding: const EdgeInsets.only(left: 8),
                   child: Text(
                     l.ownerReviewHidden,
-                    style: text.bodySmall?.copyWith(color: nb.margin),
+                    style: text.bodySmall?.copyWith(color: nb.errorInk),
                   ),
                 ),
             ],

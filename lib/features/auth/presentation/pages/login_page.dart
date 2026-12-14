@@ -97,8 +97,8 @@ class _LoginPageState extends State<LoginPage> {
                     style: TextButton.styleFrom(
                       foregroundColor: Notebook.light.pandanDeep,
                       padding: EdgeInsets.zero,
-                      minimumSize: const Size(0, 32),
-                      visualDensity: VisualDensity.compact,
+                      minimumSize: const Size(0, kMinInteractiveDimension),
+                      visualDensity: VisualDensity.standard,
                       textStyle: TextStyle(
                         fontFamily: family,
                         fontSize: 12.5,
@@ -195,10 +195,10 @@ class _CoverFieldState extends State<_CoverField> {
           ),
           cursorColor: Notebook.light.pandan,
           decoration: InputDecoration(
-            isDense: true,
+            isDense: false,
             filled: false,
             errorMaxLines: 2,
-            contentPadding: const EdgeInsets.only(top: 6, bottom: 8),
+            contentPadding: EdgeInsets.zero,
             border: UnderlineInputBorder(borderSide: underline),
             enabledBorder: UnderlineInputBorder(borderSide: underline),
             focusedBorder: UnderlineInputBorder(
@@ -220,7 +220,7 @@ class _CoverFieldState extends State<_CoverField> {
                       size: 20,
                       color: Notebook.light.inkSoft,
                     ),
-                    visualDensity: VisualDensity.compact,
+                    visualDensity: VisualDensity.standard,
                     onPressed: () => setState(() => _hidden = !_hidden),
                   )
                 : null,

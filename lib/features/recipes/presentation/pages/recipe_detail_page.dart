@@ -22,6 +22,7 @@ import '../../domain/recipe.dart';
 import '../../../shopping/presentation/shopping_controller.dart';
 import '../../../shopping/presentation/widgets/products_sheet.dart';
 import '../recipes_controller.dart';
+import '../widgets/add_to_list_sheet.dart';
 import '../widgets/ingredient_picker.dart';
 import '../widgets/line_pick.dart';
 import '../widgets/recipe_variants.dart';
@@ -81,6 +82,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
   RecipeDetail? _recipe;
   Object? _error;
   bool _loading = true;
+  bool _adding = false;
 
   /// "Serves" turned up or down on this page (not saved); null = as the recipe says.
   int? _people;
@@ -204,67 +206,70 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
   }
 
   Future<void> _addToList(RecipeDetail recipe) async {
+    if (_adding) return;
+    setState(() => _adding = true);
+    try {
+      await _chooseAndAdd(recipe);
+    } finally {
+      if (mounted) setState(() => _adding = false);
+    }
+  }
+
+  Future<void> _chooseAndAdd(RecipeDetail recipe) async {
     final l = AppLocalizations.of(context);
     final shopping = context.read<ShoppingController>();
     final inFamily = context.read<FamilyController?>()?.inFamily ?? false;
-    // In a family: which list, asked the first time, then remembered.
-    var family = false;
-    if (inFamily) {
-      final picked =
-          shopping.lastRecipeList ??
-          await showBasePicker<bool>(
-            context,
-            title: l.shoppingWhichList,
-            search: false,
-            options: const [false, true],
-            selected: null,
-            label: (family) => family ? l.shoppingFamily : l.shoppingMine,
-          );
-      if (picked == null) return;
-      family = picked;
-    }
-    // Optional lines: asked every time (it depends on what is being cooked). Closing the sheet adds nothing.
     final optional = recipe.ingredients.where((i) => i.optional).length;
-    var skipOptional = false;
-    if (optional > 0) {
-      if (!mounted) return;
-      final skip = await showBasePicker<bool>(
+    // What can I cook? list on this phone: asked about only when it has something.
+    final (:have, :staples) = await pantryIngredients();
+    if (!mounted) return;
+    // Nothing to ask (no family list to pick, no optional lines, no kitchen list): one tap adds.
+    var choice = (
+      family: shopping.lastRecipeList ?? false,
+      skipOptional: false,
+      skipHave: false,
+    );
+    if ((inFamily && shopping.lastRecipeList == null) ||
+        optional > 0 ||
+        have.isNotEmpty) {
+      final picked = await showBaseSheet<AddToListChoice>(
         context,
-        title: l.shoppingOptionalTitle(optional),
-        search: false,
-        options: const [true, false],
-        selected: null,
-        label: (skip) => skip ? l.shoppingOptionalSkip : l.shoppingOptionalAll,
+        builder: (_) => AddToListSheet(
+          inFamily: inFamily,
+          family: choice.family,
+          optional: optional,
+          have: have,
+        ),
       );
-      if (skip == null) return;
-      skipOptional = skip;
-    }
-    // What can I cook? list on this phone: asked only when it has something.
-    var (:have, :staples) = await pantryIngredients();
-    if (have.isNotEmpty) {
-      if (!mounted) return;
-      final skip = await showBasePicker<bool>(
-        context,
-        title: l.shoppingHaveTitle,
-        search: false,
-        options: const [true, false],
-        selected: null,
-        label: (skip) => skip ? l.shoppingHaveSkip : l.shoppingHaveAll,
-      );
-      if (skip == null) return;
-      if (!skip) have = const [];
+      // Closing the sheet adds nothing.
+      if (picked == null) return;
+      choice = picked;
     }
     try {
       final added = await shopping.addRecipe(
         recipe.id,
-        family: family,
-        skipOptional: skipOptional,
-        have: have,
+        family: inFamily && choice.family,
+        skipOptional: choice.skipOptional,
+        have: choice.skipHave ? have : const [],
         staples: staples,
         // Only a changed "Serves N": the list then has the amounts the page shows.
         servings: _people == recipe.servings ? null : _people,
       );
-      _snack(added == 0 ? l.shoppingAlreadyAdded : l.shoppingAdded(added));
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            added == 0 ? l.shoppingAlreadyAdded : l.shoppingAdded(added),
+          ),
+          action: SnackBarAction(
+            label: l.shoppingOpenList,
+            onPressed: () {
+              shopping.show(family: inFamily && choice.family);
+              if (mounted) context.push('/shopping');
+            },
+          ),
+        ),
+      );
     } catch (e) {
       _snack(errorText(l, e));
     }
@@ -492,15 +497,9 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
         !recipe.canEdit &&
         recipe.visibility == RecipeVisibility.public &&
         recipe.owner != null;
-    // Use first (cook, shop), then make it yours (copy, edit), then report; danger last, set apart by a line.
+    // Use first (cook), then make it yours (copy, edit), then report; danger last, set apart by a line.
     final more = MoreMenu(
       actions: [
-        if (recipe.ingredients.isNotEmpty)
-          MenuAction(
-            icon: Icons.add_shopping_cart,
-            label: l.shoppingAddRecipe,
-            onTap: () => _addToList(recipe),
-          ),
         if (source case final url?)
           MenuAction(
             icon: Icons.open_in_new,
@@ -655,6 +654,17 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
                 icon: const Icon(Icons.add_circle_outline),
               ),
             ],
+          ),
+        ),
+      // Shopping for it sits with what it buys, above the lines (a long list would push it off screen).
+      if (recipe.ingredients.isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(spaceM, spaceXs, spaceM, spaceS),
+          child: FilledButton.icon(
+            key: const ValueKey('recipe-add-to-list'),
+            icon: const Icon(Icons.add_shopping_cart),
+            label: Text(l.shoppingAddRecipe),
+            onPressed: _adding ? null : () => _addToList(recipe),
           ),
         ),
       for (final (index, i) in recipe.ingredients.indexed)

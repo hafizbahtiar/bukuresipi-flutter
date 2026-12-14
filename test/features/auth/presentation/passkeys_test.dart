@@ -195,6 +195,10 @@ void main() {
       await t.tap(find.byKey(const ValueKey('passkey-add')));
       await t.pumpAndSettle();
       expect(api.added, isEmpty);
+      expect(
+        Focus.of(t.element(find.text('Create a passkey'))).hasFocus,
+        isTrue,
+      );
 
       await t.pumpWidget(
         Provider<PasskeyAuth?>.value(

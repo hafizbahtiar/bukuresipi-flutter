@@ -32,6 +32,7 @@ class _OwnerMessagesPageState extends State<OwnerMessagesPage> {
   Object? _error;
   bool _loading = true;
   Timer? _poll;
+  int _request = 0;
 
   @override
   void initState() {
@@ -46,22 +47,32 @@ class _OwnerMessagesPageState extends State<OwnerMessagesPage> {
   }
 
   Future<void> _load({bool quiet = false}) async {
+    final request = ++_request;
     _poll?.cancel();
     if (!quiet) setState(() => _loading = true);
     try {
       final s = await context.read<OwnerRepository>().sentMessages();
-      if (!mounted) return;
+      if (!mounted || request != _request) return;
+      final updates = {for (final row in s) row.id: row};
       setState(() {
-        _sent = s;
+        _sent = quiet
+            ? [
+                for (final row in _sent ?? const <SentMessage>[])
+                  ?updates.remove(row.id),
+                ...updates.values,
+              ]
+            : s;
         _error = null;
       });
       if (s.any((m) => m.pending)) {
         _poll = Timer(const Duration(seconds: 5), () => _load(quiet: true));
       }
     } catch (e) {
-      if (mounted && !quiet) setState(() => _error = e);
+      if (mounted && request == _request && !quiet) setState(() => _error = e);
     } finally {
-      if (mounted && !quiet) setState(() => _loading = false);
+      if (mounted && request == _request && !quiet) {
+        setState(() => _loading = false);
+      }
     }
   }
 
@@ -94,7 +105,7 @@ class _OwnerMessagesPageState extends State<OwnerMessagesPage> {
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
     }
-    await _load(quiet: true);
+    if (mounted) await _load();
   }
 
   String _when(SentMessage m) =>

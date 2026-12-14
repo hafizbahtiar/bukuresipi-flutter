@@ -118,6 +118,28 @@ class _OwnerTestersPageState extends State<OwnerTestersPage> {
                     physics: const AlwaysScrollableScrollPhysics(),
                     padding: const EdgeInsets.only(bottom: 24),
                     children: [
+                      if (testers.isNotEmpty)
+                        NotebookRow(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                l.ownerInvitePending(
+                                  testers
+                                      .where((t) => t.invitedAt == null)
+                                      .length,
+                                ),
+                                style: text.titleMedium,
+                              ),
+                              Text(
+                                l.ownerInviteSteps,
+                                style: text.bodySmall?.copyWith(
+                                  color: nb.inkSoft,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
                       if (testers.isEmpty)
                         NotebookRow(
                           minHeight: 110,
@@ -127,15 +149,6 @@ class _OwnerTestersPageState extends State<OwnerTestersPage> {
                       for (final t in testers)
                         NotebookRow(
                           onTap: t.invitedAt == null ? null : () => _invite(t),
-                          trailing: t.invitedAt == null
-                              ? FilledButton.tonal(
-                                  style: FilledButton.styleFrom(
-                                    minimumSize: const Size(0, 36),
-                                  ),
-                                  onPressed: () => _invite(t),
-                                  child: Text(l.ownerTesterDone),
-                                )
-                              : _EmailStatus(status: t.emailStatus),
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
@@ -153,6 +166,15 @@ class _OwnerTestersPageState extends State<OwnerTestersPage> {
                                   color: nb.inkSoft,
                                 ),
                               ),
+                              t.invitedAt == null
+                                  ? FilledButton.tonal(
+                                      style: FilledButton.styleFrom(
+                                        minimumSize: const Size(0, 36),
+                                      ),
+                                      onPressed: () => _invite(t),
+                                      child: Text(l.ownerTesterDone),
+                                    )
+                                  : _EmailStatus(status: t.emailStatus),
                             ],
                           ),
                         ),

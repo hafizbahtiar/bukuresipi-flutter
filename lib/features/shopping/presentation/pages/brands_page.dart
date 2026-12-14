@@ -115,10 +115,13 @@ class _BrandsPageState extends State<BrandsPage> {
             NotebookRow(
               mark: mark(Icons.flag_outlined),
               onTap: canSwitch ? () => _setLocalFirst(!on) : null,
-              trailing: Switch(
-                key: const ValueKey('brands-local-first'),
-                value: on,
-                onChanged: canSwitch ? _setLocalFirst : null,
+              trailing: Semantics(
+                label: l.brandsLocalFirst,
+                child: Switch(
+                  key: const ValueKey('brands-local-first'),
+                  value: on,
+                  onChanged: canSwitch ? _setLocalFirst : null,
+                ),
               ),
               child: lines(l.brandsLocalFirst, l.brandsLocalFirstHint),
             ),

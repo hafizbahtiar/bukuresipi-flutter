@@ -62,7 +62,7 @@ class _SpendChartState extends State<SpendChart>
   Widget build(BuildContext context) {
     final months = widget.months;
     final nb = Notebook.of(context);
-    final now = DateTime.now();
+    final now = DateTime.now().toUtc().add(const Duration(hours: 8));
     final last = [
       for (var i = 11; i >= 0; i--) DateTime(now.year, now.month - i),
     ];
@@ -76,28 +76,37 @@ class _SpendChartState extends State<SpendChart>
     _peak = peak;
     _scaleTop = scaleTop;
     final from = _fromValues;
-    return SizedBox(
-      key: const ValueKey('spend-chart'),
-      height: 132,
-      child: CustomPaint(
-        painter: _SpendPainter(
-          t: CurvedAnimation(parent: _morph, curve: Curves.easeInOutCubic),
-          nb: nb,
-          fromValues: from != null && from.length == values.length
-              ? from
-              : values,
-          fromScale: from == null ? scaleTop : _fromScale,
-          fromPeak: from == null ? peak : _fromPeak,
-          values: values,
-          labels: [for (final m in last) DateFormat.MMM(locale).format(m)],
-          current: last.length - 1,
-          scaleTop: scaleTop,
-          peak: peak,
-          budget: widget.budget,
-          budgetLabel: widget.budget == null ? null : rm(widget.budget!),
-          textScaler: MediaQuery.textScalerOf(context),
+    final labels = [for (final m in last) DateFormat.MMM(locale).format(m)];
+    return Semantics(
+      label: [
+        for (final (i, value) in values.indexed)
+          '${labels[i]} ${last[i].year} ${rm(value)}',
+      ].join(', '),
+      child: SizedBox(
+        key: const ValueKey('spend-chart'),
+        height: 132,
+        child: CustomPaint(
+          painter: _SpendPainter(
+            labelStyle:
+                Theme.of(context).textTheme.labelSmall ?? const TextStyle(),
+            t: CurvedAnimation(parent: _morph, curve: Curves.easeInOutCubic),
+            nb: nb,
+            fromValues: from != null && from.length == values.length
+                ? from
+                : values,
+            fromScale: from == null ? scaleTop : _fromScale,
+            fromPeak: from == null ? peak : _fromPeak,
+            values: values,
+            labels: labels,
+            current: last.length - 1,
+            scaleTop: scaleTop,
+            peak: peak,
+            budget: widget.budget,
+            budgetLabel: widget.budget == null ? null : rm(widget.budget!),
+            textScaler: MediaQuery.textScalerOf(context),
+          ),
+          child: const SizedBox.expand(),
         ),
-        child: const SizedBox.expand(),
       ),
     );
   }
@@ -115,6 +124,7 @@ class _SpendPainter extends CustomPainter {
     required this.nb,
     required this.values,
     required this.labels,
+    required this.labelStyle,
     required this.current,
     required this.fromScale,
     required this.fromPeak,
@@ -130,6 +140,7 @@ class _SpendPainter extends CustomPainter {
   final Notebook nb;
   final List<int> values;
   final List<String> labels;
+  final TextStyle labelStyle;
   final int current;
   final double fromScale;
   final double fromPeak;
@@ -147,7 +158,8 @@ class _SpendPainter extends CustomPainter {
     if (values.isEmpty) return;
     final k = t.value;
     double lerp(num a, num b) => a + (b - a) * k;
-    final bottom = size.height - _labelHeight;
+    final bottom =
+        size.height - math.max(_labelHeight, textScaler.scale(12) + 6);
     final plot = bottom - _topPad;
     final shownScale = lerp(fromScale, scaleTop);
     final shownPeak = lerp(fromPeak, peak);
@@ -167,6 +179,10 @@ class _SpendPainter extends CustomPainter {
       FontWeight.w500,
     );
     final slot = size.width / values.length;
+    final widest = labels
+        .map((s) => _text(s, nb.ink, FontWeight.w700).width)
+        .reduce(math.max);
+    final interval = ((widest + 4) / slot).ceil().clamp(1, values.length);
     final barWidth = (slot * 0.62).clamp(2.0, 22.0);
     for (var i = 0; i < values.length; i++) {
       final value = lerp(fromValues[i], values[i]);
@@ -183,6 +199,7 @@ class _SpendPainter extends CustomPainter {
         ),
         paint,
       );
+      if ((current - i) % interval != 0) continue;
       final label = _text(
         labels[i],
         i == current ? nb.ink : nb.inkSoft,
@@ -190,7 +207,13 @@ class _SpendPainter extends CustomPainter {
       );
       label.paint(
         canvas,
-        Offset(slot * i + (slot - label.width) / 2, bottom + 4),
+        Offset(
+          (slot * i + (slot - label.width) / 2).clamp(
+            0.0,
+            math.max(0.0, size.width - label.width),
+          ),
+          bottom + 4,
+        ),
       );
     }
     if (budget != null && budgetLabel != null) {
@@ -215,7 +238,11 @@ class _SpendPainter extends CustomPainter {
   TextPainter _text(String text, Color color, FontWeight weight) => TextPainter(
     text: TextSpan(
       text: text,
-      style: TextStyle(color: color, fontSize: 9, fontWeight: weight),
+      style: labelStyle.copyWith(
+        color: color,
+        fontSize: 10,
+        fontWeight: weight,
+      ),
     ),
     textDirection: TextDirection.ltr,
     textScaler: textScaler,
@@ -242,6 +269,7 @@ class _SpendPainter extends CustomPainter {
       old.nb != nb ||
       old.budget != budget ||
       old.budgetLabel != budgetLabel ||
+      old.labelStyle != labelStyle ||
       old.textScaler != textScaler ||
       !_same(old.values, values) ||
       !_same(old.labels, labels);

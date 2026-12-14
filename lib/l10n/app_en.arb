@@ -58,7 +58,19 @@
   "@requestNewLink": {},
   "accountTitle": "Account",
   "@accountTitle": {},
-  "accountProfileSection": "Profile",
+  "accountEditName": "Edit name",
+  "@accountEditName": {},
+  "spendingLimitLabel": "Budget {amount}",
+  "@spendingLimitLabel": {
+    "placeholders": {
+      "amount": {
+        "type": "String"
+      }
+    }
+  },
+  "recentReceipts": "Recent receipts",
+  "@recentReceipts": {},
+  "accountProfileSection": "My collection",
   "@accountProfileSection": {},
   "accountManagementSection": "Management",
   "@accountManagementSection": {},
@@ -180,7 +192,7 @@
   "@shareWaitingLogin": {},
   "errNoLink": "There is no link in what you shared. Share the post itself, or a screenshot of it.",
   "@errNoLink": {},
-  "errInvalidUrl": "This link cannot be read. Share a post link that starts with https.",
+  "errInvalidUrl": "This link cannot be read. Share the post again, or share a screenshot of it.",
   "@errInvalidUrl": {},
   "errStoryLink": "Stories disappear, so they cannot be saved. Share a post or reel instead.",
   "@errStoryLink": {},
@@ -587,6 +599,16 @@
   "@ownerUsers": {},
   "ownerFunctions": "Functions",
   "@ownerFunctions": {},
+  "ownerNeedsReview": "Needs review",
+  "@ownerNeedsReview": {},
+  "ownerOperations": "Operations",
+  "@ownerOperations": {},
+  "ownerReviewsFailed": "Could not load review reports.",
+  "@ownerReviewsFailed": {},
+  "ownerNearLimit": "Near the limit",
+  "@ownerNearLimit": {},
+  "ownerOtherServices": "Other services",
+  "@ownerOtherServices": {},
   "ownerActivitySection": "Activity",
   "@ownerActivitySection": {},
   "ownerPlacesReviewSection": "Places and review",
@@ -1110,7 +1132,7 @@
       }
     }
   },
-  "shareSavedLeaving": "Saved. It will appear in Saved in a moment.",
+  "shareSavedLeaving": "Received. Check Saved for the result.",
   "@shareSavedLeaving": {},
   "northUp": "North up",
   "@northUp": {},
@@ -1320,7 +1342,7 @@
       }
     }
   },
-  "shoppingAddRecipe": "Add to list",
+  "shoppingAddRecipe": "Add to shopping list",
   "@shoppingAddRecipe": {},
   "shoppingAdded": "{count, plural, =1{1 item added to your shopping list} other{{count} items added to your shopping list}}",
   "@shoppingAdded": {
@@ -1364,6 +1386,8 @@
   "@recipeEditAddStep": {},
   "changeEmailTitle": "Change email",
   "@changeEmailTitle": {},
+  "currentEmail": "Current email",
+  "@currentEmail": {},
   "newEmail": "New email",
   "@newEmail": {},
   "changeEmailButton": "Send confirmation link",
@@ -1465,6 +1489,26 @@
   "@bookToTry": {
     "description": "Book filter: saved places with no confirmed receipt yet"
   },
+  "bookFilter": "Filter",
+  "@bookFilter": {
+    "description": "Saved list: the chip and sheet holding whose saves and been there / want to try"
+  },
+  "bookFilterWhose": "Whose",
+  "@bookFilterWhose": {},
+  "bookFilterVisits": "Visits",
+  "@bookFilterVisits": {},
+  "bookFilterClear": "Clear filters",
+  "@bookFilterClear": {},
+  "shareReadingMany": "{count, plural, =1{Reading 1 post…} other{Reading {count} posts…}}",
+  "@shareReadingMany": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "shareReadingShowEach": "Tap to see each one",
+  "@shareReadingShowEach": {},
   "bookNoMatch": "Nothing matches.",
   "@bookNoMatch": {},
   "placeSavedBy": "Saved by {names}",
@@ -1625,6 +1669,19 @@
   },
   "familyRename": "Rename",
   "@familyRename": {},
+  "familyInvitation": "Family invitation",
+  "@familyInvitation": {},
+  "shoppingProgress": "{done} of {total} bought",
+  "@shoppingProgress": {
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
   "familyJoinTitle": "Join {family}?",
   "@familyJoinTitle": {
     "placeholders": {
@@ -1697,8 +1754,26 @@
   },
   "sessionsEndOthers": "Sign out all other devices",
   "@sessionsEndOthers": {},
-  "sessionsEndOthersConfirm": "Sign out every device except this phone?",
-  "@sessionsEndOthersConfirm": {},
+  "@sessionsEndOthersConfirm": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "aboutLegal": "Legal information",
+  "@aboutLegal": {},
+  "creditsPhotos": "Photos",
+  "@creditsPhotos": {},
+  "creditsData": "Data",
+  "@creditsData": {},
+  "creditsLicenseJump": "Licences",
+  "@creditsLicenseJump": {},
+  "creditsCover": "Kuala Lumpur skyline on the account page · Unsplash",
+  "@creditsCover": {},
+  "settingsDanger": "Account deletion",
+  "@settingsDanger": {},
+  "sessionsEndOthersConfirm": "{count, plural, =1{Sign out 1 other session?} other{Sign out {count} other sessions?}} This device stays signed in.",
   "sessionsAppVersion": "App {version}",
   "@sessionsAppVersion": {
     "placeholders": {
@@ -1800,7 +1875,7 @@
   "@aboutMoreTitle": {},
   "aboutWebsite": "Website",
   "@aboutWebsite": {},
-  "aboutDeleteAccount": "Delete my account",
+  "aboutDeleteAccount": "Account deletion on the website",
   "@aboutDeleteAccount": {},
   "aboutVersion": "Version {version}",
   "@aboutVersion": {
@@ -1993,7 +2068,45 @@
   "@variantOpen": {},
   "variantSave": "Save to my collection",
   "@variantSave": {},
-  "ownerTesterDone": "Done",
+  "ownerInviteSteps": "1. Copy the emails to Play Console.\n2. Send an invitation to each tester.",
+  "@ownerInviteSteps": {},
+  "ownerInvitePending": "{count} awaiting invitation",
+  "@ownerInvitePending": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ownerUseGlobal": "Uses default",
+  "@ownerUseGlobal": {},
+  "ownerUseCustom": "Custom setting",
+  "@ownerUseCustom": {},
+  "ownerDefaultScope": "Changes apply to all uses without a custom setting.",
+  "@ownerDefaultScope": {},
+  "ownerSendAll": "Send to everyone",
+  "@ownerSendAll": {},
+  "ownerSearchCount": "{count} ingredients",
+  "@ownerSearchCount": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "ownerNoMatch": "No matches",
+  "@ownerNoMatch": {},
+  "ownerClearQuery": "Clear search",
+  "@ownerClearQuery": {},
+  "ownerImmediateAlias": "Alias changes take effect immediately. Save applies to the name and category.",
+  "@ownerImmediateAlias": {},
+  "ownerLeaveDraft": "Discard unsaved changes to the name or category?",
+  "@ownerLeaveDraft": {},
+  "ownerDropDraft": "Discard changes",
+  "@ownerDropDraft": {},
+  "ownerUserAccess": "Account access",
+  "@ownerUserAccess": {},
+  "ownerTesterDone": "Send invitation",
   "@ownerTesterDone": {},
   "ownerTesterResend": "Send again",
   "@ownerTesterResend": {},
@@ -2055,6 +2168,24 @@
   "@recipeEditDiscardOk": {},
   "mapSearchHint": "Search your map",
   "@mapSearchHint": {},
+  "mapLoading": "Loading map…",
+  "@mapLoading": {},
+  "mapLoadFailed": "Map took too long to load.",
+  "@mapLoadFailed": {},
+  "mapPinsLoading": "Loading pins…",
+  "@mapPinsLoading": {},
+  "mapPinsFailed": "Couldn’t load pins.",
+  "@mapPinsFailed": {},
+  "mapMarketsLoading": "Loading markets…",
+  "@mapMarketsLoading": {},
+  "mapMarketsFailed": "Couldn’t load markets.",
+  "@mapMarketsFailed": {},
+  "mapNearbyLoading": "Finding nearby places…",
+  "@mapNearbyLoading": {},
+  "mapNearbyFailed": "Couldn’t load nearby places.",
+  "@mapNearbyFailed": {},
+  "mapSearchFailed": "Search failed.",
+  "@mapSearchFailed": {},
   "mapSearchNone": "Nothing found nearby.",
   "@mapSearchNone": {},
   "recipeCoverAdd": "Add photo",
@@ -2262,7 +2393,7 @@
   "@linkFieldLabel": {},
   "linkAdd": "Add",
   "@linkAdd": {},
-  "receiptsTitle": "Receipts and spending",
+  "receiptsTitle": "Receipts and calories",
   "@receiptsTitle": {},
   "receiptsEmpty": "No receipts yet. Tap + and pick Receipt.",
   "@receiptsEmpty": {},
@@ -2898,26 +3029,22 @@
   "@recipeOptionalHint": {},
   "recipeAllergenOptional": "only if you add it",
   "@recipeAllergenOptional": {},
-  "shoppingOptionalTitle": "{count, plural, =1{1 optional ingredient. Add it too?} other{{count} optional ingredients. Add them too?}}",
-  "@shoppingOptionalTitle": {
+  "shoppingOptionalAdd": "{count, plural, =1{Add the optional ingredient too} other{Add the {count} optional ingredients too}}",
+  "@shoppingOptionalAdd": {
     "placeholders": {
       "count": {
         "type": "int"
       }
     }
   },
-  "shoppingOptionalSkip": "Only what's needed",
-  "@shoppingOptionalSkip": {},
-  "shoppingOptionalAll": "Everything, optional too",
-  "@shoppingOptionalAll": {},
-  "shoppingHaveTitle": "Leave out what's in my kitchen?",
-  "@shoppingHaveTitle": {
-    "description": "Asked when adding a recipe to shopping while the What can I cook list has items"
+  "shoppingHaveLeave": "Leave out what's in my kitchen",
+  "@shoppingHaveLeave": {
+    "description": "A switch on the add-recipe-to-shopping sheet, shown while the What can I cook list has items"
   },
-  "shoppingHaveSkip": "Yes, only what I don't have",
-  "@shoppingHaveSkip": {},
-  "shoppingHaveAll": "No, add everything",
-  "@shoppingHaveAll": {},
+  "shoppingAddConfirm": "Add",
+  "@shoppingAddConfirm": {},
+  "shoppingOpenList": "Open list",
+  "@shoppingOpenList": {},
   "errMealLimit": "That's 10 meal photos today. Try again tomorrow.",
   "@errMealLimit": {},
   "errNotFood": "No food found in that photo. Try another one.",
@@ -2980,7 +3107,7 @@
   "@pantryTitle": {},
   "pantryHint": "Add what's in your kitchen. We list the recipes you can cook now, then those missing a few things.",
   "@pantryHint": {},
-  "pantryPromo": "Tell us what's in your kitchen: we find the recipes you can cook with it.",
+  "pantryPromo": "Find recipes using what you have.",
   "@pantryPromo": {},
   "pantryAdd": "Add an ingredient",
   "@pantryAdd": {},
@@ -4198,7 +4325,13 @@
   "locationNoFix": "Couldn't find your location. Try again, or move the map by hand.",
   "@locationNoFix": {},
   "savedByTitle": "Saved by · {count}",
-  "@savedByTitle": {"placeholders": {"count": {"type": "int"}}},
+  "@savedByTitle": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "savedBySeeAll": "See all",
   "@savedBySeeAll": {},
   "savedByMe": "(you)",
@@ -4238,7 +4371,13 @@
   "ownerPlaceClosed": "Closed",
   "@ownerPlaceClosed": {},
   "ownerPlaceSaves": "{count} saves",
-  "@ownerPlaceSaves": {"placeholders": {"count": {"type": "int"}}},
+  "@ownerPlaceSaves": {
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "ownerNoteReports": "Note reports",
   "@ownerNoteReports": {},
   "ownerNoteHide": "Hide note",
@@ -4268,5 +4407,23 @@
   "ownerPlaceCoverSet": "Has a cover photo",
   "@ownerPlaceCoverSet": {},
   "ownerPlaceMergeConfirm": "Merge {a} ({ca}) and {b} ({cb}) into {kept}? Their branches, saves and receipts move to it for every user. This cannot be undone.",
-  "@ownerPlaceMergeConfirm": {"placeholders": {"a": {"type": "String"}, "ca": {"type": "String"}, "b": {"type": "String"}, "cb": {"type": "String"}, "kept": {"type": "String"}}}
+  "@ownerPlaceMergeConfirm": {
+    "placeholders": {
+      "a": {
+        "type": "String"
+      },
+      "ca": {
+        "type": "String"
+      },
+      "b": {
+        "type": "String"
+      },
+      "cb": {
+        "type": "String"
+      },
+      "kept": {
+        "type": "String"
+      }
+    }
+  }
 }

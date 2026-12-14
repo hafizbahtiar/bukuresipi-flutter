@@ -24,7 +24,7 @@ import 'package:bukuresipi_flutter/features/owner/presentation/widgets/message_s
 import 'package:bukuresipi_flutter/features/owner/presentation/widgets/catalogue_edit_sheet.dart';
 import 'package:bukuresipi_flutter/core/widgets/catalogue_photo.dart';
 import 'package:bukuresipi_flutter/core/widgets/base.dart'
-    show TagChip, showBaseSheet;
+    show PickerField, TagChip, showBaseSheet;
 import 'package:image_picker/image_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -75,10 +75,17 @@ void main() {
     'the overview shows the counts and each meter\'s use against its cap',
     (t) async {
       await pump(t, const OwnerPage());
+      expect(find.text('Needs review'), findsOneWidget);
+      await t.scrollUntilVisible(
+        find.text('12'),
+        250,
+        scrollable: find.byType(Scrollable).first,
+      );
       expect(find.text('12'), findsOneWidget);
       await t.tap(find.text('Usage'));
       await t.pumpAndSettle();
       expect(find.text('Nominatim'), findsOneWidget);
+      expect(find.text('Near the limit'), findsOneWidget);
       expect(find.text('90 / 100 a month'), findsOneWidget);
     },
   );
@@ -196,6 +203,13 @@ void main() {
       expect(find.text('Permanently closed'), findsOneWidget);
       expect(find.text('“Shop is empty now”'), findsOneWidget);
       expect(find.text('closed'), findsNothing);
+      final current = find.text('Current');
+      final proposed = find.text('Proposed');
+      expect(t.getTopLeft(current).dy, lessThan(t.getTopLeft(proposed).dy));
+      t.view.physicalSize = const Size(2600, 2400);
+      await t.pumpAndSettle();
+      expect(t.getTopLeft(current).dy, t.getTopLeft(proposed).dy);
+      expect(t.getTopLeft(current).dx, lessThan(t.getTopLeft(proposed).dx));
       expect(
         t.takeException(),
         isNull,
@@ -315,12 +329,52 @@ void main() {
       await pump(t, const OwnerPlaceListPage());
       expect(find.text('Kopitiam'), findsOneWidget);
       expect(find.textContaining('Ipoh, Perak'), findsNWidgets(2));
-      expect(find.text('Hidden: hand pin'), findsOneWidget);
+      expect(find.text('Hidden: hand pin'), findsNothing);
       expect(find.text('Hidden: text only'), findsOneWidget);
-      expect(find.widgetWithText(TagChip, 'Closed'), findsOneWidget);
+      expect(find.widgetWithText(TagChip, 'Closed'), findsNothing);
       expect(find.text('2 reports'), findsOneWidget);
-      expect(find.text('3 saves'), findsOneWidget);
+      expect(find.text('3 saves'), findsNothing);
     });
+
+    testWidgets(
+      'wide place detail stays open on fold and returns to the list',
+      (t) async {
+        final group = place('1', 'Kopitiam');
+        repo.placePages = {
+          null: OwnerPlacesPage(places: [group]),
+        };
+        repo.placeBranchPage = OwnerPlaceBranchesPage(
+          place: group,
+          restaurant: const PlaceRestaurant(id: 'p1', name: 'Kopitiam'),
+          branches: const [
+            OwnerPlace(
+              branchId: 'b1',
+              placeId: 'p1',
+              name: 'Kopitiam',
+              label: 'Bangsar',
+            ),
+          ],
+        );
+        await pump(t, const OwnerPlaceListPage());
+        t.view.physicalSize = const Size(3200, 2400);
+        await t.pumpAndSettle();
+        await t.tap(find.text('Kopitiam'));
+        await t.pumpAndSettle();
+        expect(find.text('Bangsar'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('owner-place-filters')),
+          findsOneWidget,
+        );
+        t.view.physicalSize = const Size(1080, 2400);
+        await t.pumpAndSettle();
+        expect(find.text('Bangsar'), findsOneWidget);
+        expect(repo.placeBranchCalls, ['p1']);
+        await t.tap(find.byType(CloseButton));
+        await t.pumpAndSettle();
+        expect(find.text('Kopitiam'), findsOneWidget);
+        expect(t.takeException(), isNull);
+      },
+    );
 
     testWidgets('restaurant detail segments branches and per-branch halal', (
       t,
@@ -428,6 +482,29 @@ void main() {
       expect(find.text('Bad note'), findsNothing);
     });
 
+    testWidgets('note moderation survives failed reviews and retry', (t) async {
+      repo.reviewReportsError = Exception('offline');
+      repo.noteReportList = [
+        NoteReport(
+          saveId: 's1',
+          note: 'Bad note',
+          author: 'Aina',
+          place: 'Warung',
+          count: 2,
+          reasons: const ['spam'],
+          latestAt: at,
+        ),
+      ];
+      await pump(t, const OwnerReviewReportsPage());
+      expect(find.text('Bad note'), findsOneWidget);
+      expect(find.text('Could not load review reports.'), findsOneWidget);
+      repo.reviewReportsError = null;
+      await t.tap(find.text('Try again'));
+      await t.pumpAndSettle();
+      expect(find.text('Try again'), findsNothing);
+      expect(find.text('Bad note'), findsOneWidget);
+    });
+
     testWidgets('a failed note read keeps the review rows', (t) async {
       repo.reviewReportGroups = [
         ReviewReportGroup(
@@ -532,6 +609,27 @@ void main() {
     await t.pump();
     await t.tap(send);
     await t.pumpAndSettle();
+    expect(repo.messages, isEmpty);
+    expect(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('To ali@b.c'),
+      ),
+      findsOneWidget,
+    );
+    await t.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Cancel'),
+      ),
+    );
+    await t.pumpAndSettle();
+    expect(repo.messages, isEmpty);
+    expect(find.text('Resipi baharu.'), findsOneWidget);
+    await t.tap(send);
+    await t.pumpAndSettle();
+    await t.tap(find.widgetWithText(FilledButton, 'Send').last);
+    await t.pumpAndSettle();
     expect(repo.messages, [
       (
         title: 'Hai',
@@ -585,6 +683,9 @@ void main() {
       await t.enterText(find.byKey(const ValueKey('message-body')), 'x');
       await t.pump();
       await t.tap(find.byKey(const ValueKey('message-send')));
+      await t.pumpAndSettle();
+      expect(repo.messages, isEmpty);
+      await t.tap(find.widgetWithText(FilledButton, 'Send').last);
       await t.pumpAndSettle();
       expect(repo.messages, [
         (
@@ -642,6 +743,9 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('message-send')));
       await t.pumpAndSettle();
+      expect(repo.messages, isEmpty);
+      await t.tap(find.widgetWithText(FilledButton, 'Send to everyone').last);
+      await t.pumpAndSettle();
       expect(repo.messages.single.image, '/tmp/raya.jpg');
     },
   );
@@ -665,6 +769,9 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('A new Bukuresipi is here!'), findsOneWidget);
       await t.tap(find.byKey(const ValueKey('message-send')));
+      await t.pumpAndSettle();
+      expect(repo.messages, isEmpty);
+      await t.tap(find.widgetWithText(FilledButton, 'Send to everyone').last);
       await t.pumpAndSettle();
       expect(repo.messages.single.kind, 'update');
       expect(repo.messages.single.title, 'A new Bukuresipi is here!');
@@ -1002,7 +1109,7 @@ void main() {
   });
 
   testWidgets(
-    'testers: Done (after confirming) emails the invite; an invited row shows where the email got to',
+    'testers: Send invitation (after confirming) emails the invite; an invited row shows where the email got to',
     (t) async {
       repo.testerList = [
         Tester(
@@ -1020,14 +1127,17 @@ void main() {
       ];
       await pump(t, const OwnerTestersPage());
       expect(find.text('Bounced'), findsOneWidget);
-      expect(find.text('Done'), findsOneWidget); // only the row not invited yet
-      await t.tap(find.text('Done'));
+      expect(
+        find.text('Send invitation'),
+        findsOneWidget,
+      ); // only the row not invited yet
+      await t.tap(find.text('Send invitation'));
       await t.pumpAndSettle();
       expect(
         find.textContaining('Add this email to the Play Console'),
         findsOneWidget,
       );
-      await t.tap(find.text('Done').last);
+      await t.tap(find.text('Send invitation').last);
       await t.pumpAndSettle();
       expect(repo.invited, ['ali@gmail.com']);
       expect(find.text('Invite sent.'), findsOneWidget);
@@ -1249,7 +1359,7 @@ void main() {
       await t.tap(find.byKey(const ValueKey('gap-new')));
       await t.pumpAndSettle();
       expect(find.text('Daun salam'), findsOneWidget); // the name, capitalised
-      await t.tap(find.text('Category'));
+      await t.tap(find.widgetWithText(PickerField, 'Category'));
       await t.pumpAndSettle();
       await t.tap(find.text('Rempah'));
       await t.pumpAndSettle();
@@ -1284,6 +1394,25 @@ void main() {
   });
 
   group('catalogue', () {
+    testWidgets('landscape keyboard leaves catalogue results reachable', (
+      t,
+    ) async {
+      await pump(t, const OwnerCataloguePage());
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(800, 360);
+      t.view.viewInsets = const FakeViewPadding(bottom: 160);
+      await t.pumpAndSettle();
+      await t.enterText(
+        find.byKey(const ValueKey('catalogue-search')),
+        'beras',
+      );
+      await t.pumpAndSettle(const Duration(milliseconds: 400));
+      await t.drag(find.byType(NestedScrollView), const Offset(0, -180));
+      await t.pumpAndSettle();
+      expect(find.text('Beras Faiza 5kg').hitTestable(), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
     testWidgets(
       'products, brands and makers each list, with what they link to',
       (t) async {
@@ -1305,6 +1434,18 @@ void main() {
         );
         await t.pumpAndSettle(const Duration(milliseconds: 400));
         expect(repo.catalogueQueries.last, ('makers', 'faiza'));
+        await t.tap(find.text('Brands'));
+        await t.pumpAndSettle();
+        final search = find.byKey(const ValueKey('catalogue-search'));
+        expect(t.widget<TextField>(search).controller!.text, isEmpty);
+        await t.enterText(search, 'beras');
+        await t.tap(find.text('Makers'));
+        await t.pumpAndSettle(const Duration(milliseconds: 400));
+        expect(t.widget<TextField>(search).controller!.text, 'faiza');
+        expect(repo.catalogueQueries.last, ('makers', 'faiza'));
+        await t.tap(find.text('Brands'));
+        await t.pumpAndSettle();
+        expect(repo.catalogueQueries.last, ('brands', 'beras'));
       },
     );
 
@@ -1316,7 +1457,7 @@ void main() {
         await t.pumpAndSettle();
         await t.tap(find.byKey(const ValueKey('catalogue-row-Faiza')));
         await t.pumpAndSettle();
-        await t.tap(find.text('Country'));
+        await t.tap(find.widgetWithText(PickerField, 'Country'));
         await t.pumpAndSettle();
         await t.tap(find.text('Thailand'));
         await t.pumpAndSettle();
@@ -1706,7 +1847,7 @@ void main() {
           find.byKey(const ValueKey('catalogue-name')),
           'Kicap Faiza 1L',
         );
-        await t.tap(find.text('Brand'));
+        await t.tap(find.widgetWithText(PickerField, 'Brand'));
         await t.pumpAndSettle();
         await t.tap(find.text('Faiza').last);
         await t.pumpAndSettle();
@@ -1717,7 +1858,7 @@ void main() {
         await t.pumpAndSettle(const Duration(milliseconds: 300));
         await t.tap(find.widgetWithText(ActionChip, 'Kicap'));
         await t.enterText(find.byKey(const ValueKey('catalogue-size')), '1');
-        await t.tap(find.text('Unit'));
+        await t.tap(find.widgetWithText(PickerField, 'Unit'));
         await t.pumpAndSettle();
         await t.tap(find.text('L'));
         await t.pumpAndSettle();
@@ -1821,12 +1962,15 @@ void main() {
         await pump(t, const OwnerAiPage());
         expect(find.text('Default'), findsWidgets);
         expect(
-          find.text('DeepSeek v4.1 Flash · Off'),
-          findsOneWidget,
-        ); // the default row
+          find.textContaining('Uses default · DeepSeek v4.1 Flash · Off'),
+          findsNWidgets(2),
+        ); // uses inheriting the default
         expect(find.text('Share: read a place post'), findsOneWidget);
         expect(find.text('Draft a place'), findsOneWidget);
-        expect(find.text('DeepSeek v4.1 Flash · High'), findsOneWidget);
+        expect(
+          find.textContaining('Custom setting · DeepSeek v4.1 Flash · High'),
+          findsOneWidget,
+        );
         expect(find.text('Read a receipt'), findsOneWidget);
       },
     );
@@ -1851,14 +1995,20 @@ void main() {
             reasoning: 'high',
           ),
         ));
-        expect(find.text('DeepSeek v4.1 Flash · High'), findsNWidgets(2));
+        expect(
+          find.textContaining('Custom setting · DeepSeek v4.1 Flash · High'),
+          findsNWidgets(2),
+        );
 
         await t.tap(find.text('Draft a place'));
         await t.pumpAndSettle();
         await t.tap(find.text('Use default'));
         await t.pumpAndSettle();
         expect(repo.aiCleared, ['place_draft']);
-        expect(find.text('DeepSeek v4.1 Flash · High'), findsOneWidget);
+        expect(
+          find.textContaining('Custom setting · DeepSeek v4.1 Flash · High'),
+          findsOneWidget,
+        );
       },
     );
   });

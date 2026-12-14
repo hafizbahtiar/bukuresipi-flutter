@@ -85,14 +85,26 @@ class _OwnerPageState extends State<OwnerPage> {
     final l = AppLocalizations.of(context);
     final s = _stats;
     final functions = [
-      NotebookHeading(l.ownerActivitySection),
+      NotebookHeading(l.ownerNeedsReview),
       _Ledger(
-        label: l.ownerUsers,
-        value: s?.usersTotal,
-        note: s == null ? null : l.ownerNewSuffix(s.usersNewThisWeek),
-        onTap: () => context.push('/owner/users'),
+        label: l.ownerReports,
+        value: s?.reportsOpen,
+        warn: (s?.reportsReady ?? 0) > 0,
+        note: s == null ? null : l.ownerReportReadyCount(s.reportsReady),
+        onTap: () => context.push('/owner/reports'),
       ),
-      _Ledger(label: l.ownerSharesToday, value: s?.sharesToday),
+      _Ledger(
+        label: l.ownerReviewReports,
+        value: s?.reviewReportsOpen,
+        warn: (s?.reviewReportsOpen ?? 0) > 0,
+        onTap: () => context.push('/owner/review-reports'),
+      ),
+      _Ledger(
+        label: l.ownerRatingBursts,
+        value: s?.ratingBursts,
+        warn: (s?.ratingBursts ?? 0) > 0,
+        onTap: () => context.push('/owner/rating-bursts'),
+      ),
       _Ledger(
         label: l.ownerFailedToday,
         value: s?.failedToday,
@@ -101,24 +113,7 @@ class _OwnerPageState extends State<OwnerPage> {
       ),
       NotebookHeading(l.ownerPlacesReviewSection),
       _Ledger(label: l.ownerPlaces, onTap: () => context.push('/owner/places')),
-      _Ledger(
-        label: l.ownerReports,
-        value: s?.reportsOpen,
-        note: s == null ? null : l.ownerReportReadyCount(s.reportsReady),
-        onTap: () => context.push('/owner/reports'),
-      ),
-      _Ledger(
-        label: l.ownerReviewReports,
-        value: s?.reviewReportsOpen,
-        onTap: () => context.push('/owner/review-reports'),
-      ),
       _Ledger(label: l.ownerHidden, onTap: () => context.push('/owner/hidden')),
-      _Ledger(
-        label: l.ownerRatingBursts,
-        value: s?.ratingBursts,
-        warn: (s?.ratingBursts ?? 0) > 0,
-        onTap: () => context.push('/owner/rating-bursts'),
-      ),
       NotebookHeading(l.ownerContentSection),
       _Ledger(
         label: l.ownerIngredientGaps,
@@ -132,8 +127,15 @@ class _OwnerPageState extends State<OwnerPage> {
         label: l.ownerCatalogue,
         onTap: () => context.push('/owner/catalogue'),
       ),
+      NotebookHeading(l.ownerOperations),
+      _Ledger(
+        label: l.ownerUsers,
+        value: s?.usersTotal,
+        note: s == null ? null : l.ownerNewSuffix(s.usersNewThisWeek),
+        onTap: () => context.push('/owner/users'),
+      ),
+      _Ledger(label: l.ownerSharesToday, value: s?.sharesToday),
       _Ledger(label: l.ownerAi, onTap: () => context.push('/owner/ai')),
-      NotebookHeading(l.ownerCommunitySection),
       _Ledger(
         label: l.ownerTesters,
         value: s?.testers,
@@ -144,6 +146,9 @@ class _OwnerPageState extends State<OwnerPage> {
         onTap: () => context.push('/owner/messages'),
       ),
     ];
+    final meters = s?.meters ?? const <Meter>[];
+    final nearLimit = meters.where((m) => m.active && m.share >= 0.9).toList();
+    final rest = meters.where((m) => !nearLimit.contains(m)).toList();
     final usage = [
       NotebookHeading(l.ownerMeters),
       Padding(
@@ -154,8 +159,12 @@ class _OwnerPageState extends State<OwnerPage> {
               ?.copyWith(color: Notebook.of(context).inkSoft),
         ),
       ),
-      if (s != null)
-        for (final m in s.meters) _MeterTile(meter: m, onTap: () => _edit(m)),
+      if (nearLimit.isNotEmpty) ...[
+        NotebookHeading(l.ownerNearLimit),
+        for (final m in nearLimit) _MeterTile(meter: m, onTap: () => _edit(m)),
+        if (rest.isNotEmpty) NotebookHeading(l.ownerOtherServices),
+      ],
+      for (final m in rest) _MeterTile(meter: m, onTap: () => _edit(m)),
     ];
 
     Widget usageList() => ListView(
@@ -257,7 +266,7 @@ class _Ledger extends StatelessWidget {
               '$value',
               style: text.headlineSmall?.copyWith(
                 fontWeight: FontWeight.w700,
-                color: warn ? nb.margin : nb.ink,
+                color: warn ? nb.errorInk : nb.ink,
               ),
             ),
       child: Column(
@@ -282,27 +291,28 @@ class _MeterTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final nb = Notebook.of(context);
-    final high = meter.share >= 0.9;
+    final high = meter.active && meter.share >= 0.9;
     return NotebookRow(
       onTap: onTap,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
+          OverflowBar(
+            alignment: MainAxisAlignment.spaceBetween,
+            overflowAlignment: OverflowBarAlignment.start,
+            spacing: spaceS,
+            overflowSpacing: spaceXs,
             children: [
-              Expanded(
-                child: Text(
-                  meter.name,
-                  style: const TextStyle(fontWeight: FontWeight.w600),
-                ),
+              Text(
+                meter.name,
+                style: const TextStyle(fontWeight: FontWeight.w600),
               ),
-              const SizedBox(width: 12),
               Text(
                 meter.active
                     ? '${meter.used} / ${meter.cap} ${meter.period == 'day' ? l.ownerPerDay : l.ownerPerMonth}'
                     : l.ownerMeterOff,
                 style: TextStyle(
-                  color: !meter.active || high ? nb.margin : nb.inkSoft,
+                  color: !meter.active || high ? nb.errorInk : nb.inkSoft,
                   fontFeatures: const [FontFeature.tabularFigures()],
                 ),
               ),
@@ -312,7 +322,7 @@ class _MeterTile extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(2),
             child: LinearProgressIndicator(
-              value: meter.active ? meter.share : 0,
+              value: meter.active ? meter.share.clamp(0.0, 1.0) : 0,
               minHeight: 4,
               color: high ? nb.margin : nb.pandan,
               backgroundColor: nb.mist,

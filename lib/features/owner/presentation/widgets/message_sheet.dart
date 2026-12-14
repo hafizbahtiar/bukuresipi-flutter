@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
-import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/base.dart';
 import '../../../../core/widgets/photo_editor_page.dart';
@@ -51,16 +50,42 @@ class _MessageSheetState extends State<MessageSheet> {
     super.dispose();
   }
 
+  String _recipient(AppLocalizations l) =>
+      widget.toEmail ??
+      widget.toId ??
+      (_toId == null ? l.ownerMessageEveryone : _to.text);
+
   Future<void> _send() async {
+    if (_busy) return;
+    final l = AppLocalizations.of(context);
+    final to = widget.toId ?? _toId;
+    final title = _title.text.trim();
+    final body = _body.text.trim();
+    final approved = await showBaseDialog(
+      context,
+      title: l.ownerMessageTo(_recipient(l)),
+      message: '$title\n\n$body',
+      content: _image == null
+          ? null
+          : Image.file(
+              File(_image!),
+              height: 120,
+              fit: BoxFit.contain,
+              errorBuilder: (_, _, _) =>
+                  const Icon(Icons.broken_image_outlined),
+            ),
+      confirmLabel: to == null ? l.ownerSendAll : l.ownerMessageSend,
+    );
+    if (!mounted || !approved) return;
     setState(() {
       _busy = true;
       _error = null;
     });
     try {
       await context.read<OwnerRepository>().sendMessage(
-        title: _title.text.trim(),
-        body: _body.text.trim(),
-        to: widget.toId ?? _toId,
+        title: title,
+        body: body,
+        to: to,
         kind: _kind,
         image: _image,
       );
@@ -198,7 +223,6 @@ class _MessageSheetState extends State<MessageSheet> {
   );
 
   Widget _form(AppLocalizations l) {
-    final nb = Notebook.of(context);
     final ready = _title.text.trim().isNotEmpty && _body.text.trim().isNotEmpty;
     return SingleChildScrollView(
       key: const ValueKey('message-step-form'),
@@ -208,7 +232,7 @@ class _MessageSheetState extends State<MessageSheet> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           SheetStepTitle(
-            title: l.ownerMessageNew,
+            title: l.ownerMessageTo(_recipient(l)),
             onBack: _busy ? () {} : () => _go('templates', forward: false),
           ),
           Padding(
@@ -217,12 +241,7 @@ class _MessageSheetState extends State<MessageSheet> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                if (widget.toId != null)
-                  Text(
-                    l.ownerMessageTo(widget.toEmail ?? ''),
-                    style: TextStyle(color: nb.inkSoft),
-                  )
-                else ...[
+                if (widget.toId == null) ...[
                   const SizedBox(height: spaceS),
                   PickerField(
                     key: const ValueKey('message-to'),
@@ -316,7 +335,9 @@ class _MessageSheetState extends State<MessageSheet> {
                       key: const ValueKey('message-send'),
                       kind: BusyButtonKind.filled,
                       icon: Icons.send,
-                      label: l.ownerMessageSend,
+                      label: (widget.toId ?? _toId) == null
+                          ? l.ownerSendAll
+                          : l.ownerMessageSend,
                       busyLabel: l.ownerMessageSending,
                       busy: _busy,
                       onPressed: ready && !_busy ? _send : null,

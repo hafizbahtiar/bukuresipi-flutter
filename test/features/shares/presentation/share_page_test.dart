@@ -56,7 +56,10 @@ void main() {
       ]);
       await t.pump();
       await t.pump();
-      expect(find.textContaining('appear in Saved in a moment'), findsOneWidget);
+      expect(
+        find.textContaining('Received. Check Saved for the result.'),
+        findsOneWidget,
+      );
       // The clipping names what was shared, read from the link.
       expect(find.text('Your TikTok post'), findsOneWidget);
       expect(find.text('Taking you back…'), findsOneWidget);
@@ -77,5 +80,7 @@ void main() {
     await t.pump();
     await t.pump();
     expect(find.textContaining('Stories disappear'), findsOneWidget);
+    expect(find.text('Send a screenshot'), findsOneWidget);
+    expect(find.text('Close'), findsOneWidget);
   });
 }

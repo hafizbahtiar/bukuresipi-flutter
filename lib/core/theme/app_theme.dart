@@ -25,7 +25,8 @@ abstract final class AppTheme {
           onSurfaceVariant: nb.inkSoft,
           outline: nb.rule,
           outlineVariant: nb.line,
-          error: nb.margin,
+          error: nb.errorInk,
+          onError: nb.paper,
           surfaceContainerLowest: nb.paper,
           surfaceContainerLow: nb.mist,
           surfaceContainer: nb.mist,
@@ -110,10 +111,11 @@ abstract final class AppTheme {
       // Pandan, pill-shaped like the filled buttons: the book's one "new" action (Recipes > New recipe).
       floatingActionButtonTheme: FloatingActionButtonThemeData(
         backgroundColor: nb.pandan,
-        foregroundColor: Colors.white,
+        foregroundColor: scheme.onPrimary,
         shape: const StadiumBorder(),
-        // Compact: a 44 px pill, not Material's 56 px slab.
-        extendedSizeConstraints: const BoxConstraints.tightFor(height: 44),
+        extendedSizeConstraints: const BoxConstraints.tightFor(
+          height: kMinInteractiveDimension,
+        ),
         extendedPadding: const EdgeInsets.symmetric(horizontal: 16),
         extendedIconLabelSpacing: 8,
         iconSize: 20,
@@ -240,6 +242,11 @@ class Notebook extends ThemeExtension<Notebook> {
     kunyit: Color(0xFFF6C945),
     line: Color(0xFF2A362D),
   );
+
+  // Keep the printed margin muted and the text readable on dark paper.
+  Color get errorInk => paper.computeLuminance() < 0.5
+      ? const Color(0xFFFFA39B)
+      : const Color(0xFFB52D28);
 
   static Notebook of(BuildContext context) {
     final t = Theme.of(context);

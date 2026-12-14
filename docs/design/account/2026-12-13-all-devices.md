@@ -1,0 +1,29 @@
+# Akaun dan akses
+
+13 Disember 2026 · [Cadangan utama](../2026-12-13-all-devices.md) · [Spesifikasi peranti](../README.md#account---account-profile-settings-security-sign-in)
+
+**Beri identiti ruang yang cukup, kemudian utamakan tugas.** Kekalkan gaya profil semasa, latar Kuala Lumpur dan badge kecil. Beri Tetapan tempat tetap yang boleh dicapai sebaik halaman dibuka.
+
+| Halaman dan kod | Pemerhatian | Cadangan |
+|---|---|---|
+| [Profil](../../../lib/features/auth/presentation/pages/account_page.dart) | Tinggi cover sebelum inset ialah min(lebar × 0.75, 360) + 40 dp, kira-kira 333 dp pada lebar 390. Nama muncul lagi dalam kumpulan profil. Tetapan berada selepas beberapa bahagian. | Cuba 190–220 dp termasuk pertindihan avatar pada telefon. Pudar ke warna kertas, biar avatar melintasi sempadan. Tunjuk nama dengan badge, e-mel di bawah dan ikon Tetapan di atas. Tekan nama atau pensel untuk membuka sheet nama. Kekalkan tindakan hantar semula jika belum sah. |
+| [Tetapan](../../../lib/features/auth/presentation/pages/settings_page.dart) | Kumpulan keselamatan, aplikasi dan maklumat menggunakan TileGroup. Pilihan bahasa dan tema boleh membalut melalui OverflowBar. | Kekalkan latar neutral nipis dan pemisah bersela sama kiri kanan. Jika pilihan tidak muat, letak keseluruhan pemilih pada baris kedua, sejajar dengan tajuk. Jauhkan tindakan padam daripada log keluar. |
+| [Penggunaan](../../../lib/features/auth/presentation/pages/usage_page.dart) | Notebook menyenaraikan kuota. Nilai di had boleh bertukar kuning pada kertas cerah. Kegagalan tiada tindakan setempat. | Tunjuk angka dalam dakwat, kuning sebagai penanda belakang, dan teks Had dicapai. Nyatakan tarikh kuota diperbaharui apabila diketahui. Sediakan Cuba lagi di seksyen gagal. |
+| [Peranti](../../../lib/features/auth/presentation/pages/sessions_page.dart) | Peranti semasa didahulukan. Butang tamat sesi lain sudah diberi ruang dari garis kiri. | Kekalkan buku dan sempadan butang. Beri peranti semasa label tetap. Sebut bilangan sesi yang ditamatkan dalam pengesahan. |
+| [Passkey](../../../lib/features/auth/presentation/pages/passkeys_page.dart) | LoadView, baris peranti dan penerangan bergantung pada sokongan peranti. | Dahulukan tindakan tambah atau sebab peranti tidak menyokongnya. Kekalkan tarikh dan pilihan urus pada baris setiap kunci. Selepas batal, pulangkan fokus ke Tambah. |
+| [Tukar e-mel](../../../lib/features/auth/presentation/pages/change_email_page.dart) | Borang rata dengan had bacaan di halaman dan pembungkus laluan. Penukaran memerlukan pengesahan. | Satu had bacaan. Tunjuk e-mel semasa sebagai konteks, fokus pada alamat baharu. Bezakan pautan dihantar daripada alamat yang sudah ditukar. |
+| [Tukar kata laluan](../../../lib/features/auth/presentation/pages/change_password_page.dart) | Susunan medan sendiri dan had lebar dalam laluan serta halaman. | Kekalkan borang rata. Syarat dekat medan baharu dan butang papar dengan nama medan yang tepat. Ketika papan kekunci terbuka, pastikan medan aktif serta tindakan seterusnya dapat dicapai. |
+| [Padam akaun](../../../lib/features/auth/presentation/pages/delete_account_page.dart) | Laluan /auth/delete menggunakan AuthCover dan animasi buku termasuk ketika dibuka dari Tetapan. | Dari Tetapan gunakan peralihan standard. Kekalkan laluan luar serta pengesahan Google atau kata laluan. Terangkan kesan dahulu dan namakan tindakan muktamad dengan jelas. |
+| [Log masuk](../../../lib/features/auth/presentation/pages/login_page.dart) | Satu kulit buku menempatkan medan, bantuan, Google dan passkey apabila tersedia. | Kekalkan identiti buku. Dahulukan pilihan yang boleh digunakan pada peranti ini. Kegagalan satu kaedah kekal dekat butang berkenaan dan kaedah lain masih boleh dicapai. |
+| [Daftar](../../../lib/features/auth/presentation/pages/register_page.dart) | Borang panjang berkongsi ruang dengan tulang buku dan tepi kertas. | Pada 320 dp kecilkan hiasan dahulu. Gunakan Next, bawa medan bermasalah ke ruang selamat dan kekalkan nilai lain apabila gagal. |
+| [Lupa kata laluan](../../../lib/features/auth/presentation/pages/forgot_password_page.dart) | Satu alamat diperlukan sebelum pengguna menunggu mesej. | Isi alamat dari login jika ada. Selepas penghantaran, utamakan arahan semak peti masuk dan akses kembali, dengan maklum balas neutral. |
+| [Tetapkan semula](../../../lib/features/auth/presentation/pages/reset_password_page.dart) | Halaman bergantung pada token pautan dan menerima kata laluan baharu. | Pautan tidak sah perlu terus menawarkan minta pautan baharu. Jika sah, letak syarat dan ralat setempat sebelum tindakan simpan. |
+| [Sahkan e-mel](../../../lib/features/auth/presentation/pages/verify_email_page.dart) | Pautan diproses automatik dan tindakan susulan bergantung pada keadaan log masuk. | Gunakan satu kawasan status dengan saiz stabil. Bezakan sedang menyemak, sah dan pautan tamat. Beri satu destinasi utama yang sesuai dengan sesi. |
+
+## Gerakan profil dan akses
+
+- Avatar kekal menggunakan imej yang telah dinyahkod dari profil sehingga pemapar ditutup. Semasa seret turun dan batal, gerakkan foto bersama jari. Simpan lapisan asal sehingga Hero pulang. Huruf awal hanya untuk profil tanpa foto atau foto yang benar-benar gagal.
+- Kekalkan label pengesahan untuk pembaca skrin walaupun papar badge sahaja. E-mel panjang mesti boleh dibaca penuh melalui tindakan akaun. Ketika cover mengecil, elak dua tajuk dibaca serentak.
+- Profil, Tetapan dan peranti menggunakan peralihan standard. Hadkan animasi buku kepada perjalanan log masuk. Kekalkan had bacaan borang akses 430 dp apabila lebar membenarkan. Pendekkan hiasan atas untuk flip dan semasa papan kekunci terbuka.
+
+**Semakan reka bentuk** · Nama dua baris, e-mel panjang, pengguna belum sah, satu peranti sahaja, passkey tidak tersedia, login pautan luar, token tamat, teks 200%, seret avatar separuh dan batalkan.

@@ -124,11 +124,11 @@ void main() {
       );
       await t.pumpAndSettle();
       final scroll = find.byType(NestedScrollView);
-      double topOfLines() => find
-          .textContaining('ahan ')
-          .evaluate()
-          .map((e) => t.getRect(find.byWidget(e.widget)).top)
-          .reduce(math.min);
+      // The tab's first rows: Add to shopping list, then the lines.
+      double topOfLines() => [
+        ...find.byKey(const ValueKey('recipe-add-to-list')).evaluate(),
+        ...find.textContaining('ahan ').evaluate(),
+      ].map((e) => t.getRect(find.byWidget(e.widget)).top).reduce(math.min);
       final pill = find.byKey(const ValueKey('recipe-tab-ingredients'));
       final openGap = topOfLines() - t.getRect(pill).bottom;
 

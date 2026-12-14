@@ -88,6 +88,43 @@ class _PlacesMapPageState extends State<PlacesMapPage>
     with WidgetsBindingObserver {
   MapLibreMapController? _map;
   bool _styled = false;
+  String? _style;
+  int _view = 0;
+  int _styleVersion = 0;
+  Timer? _styleTimer;
+  bool _timedOut = false;
+  bool _pinsFailed = false;
+  bool _painting = false;
+  bool _nearbyFailed = false;
+  LatLng? _failedMarket;
+  bool get _finding =>
+      _locating || _askingLocation || (widget.active && !_askedLocation);
+
+  void _waitForStyle() {
+    _styleTimer?.cancel();
+    _styleVersion++;
+    _drawing = null;
+    _drawAgain = false;
+    _styled = false;
+    _timedOut = false;
+    _pinsFailed = false;
+    _painting = false;
+    _layers = false;
+    _hereHalo = _hereDot = null;
+    _styleTimer = Timer(const Duration(seconds: 20), () {
+      if (mounted && !_styled) setState(() => _timedOut = true);
+    });
+  }
+
+  void _retryMap() {
+    _map?.onCircleTapped.remove(_tapped);
+    _map?.onFeatureTapped.remove(_featureTapped);
+    setState(() {
+      _map = null;
+      _view++;
+      _waitForStyle();
+    });
+  }
 
   /// The pins' source and layers (added on every style load), and each feature's tap data by feature id.
   bool _layers = false;
@@ -137,7 +174,7 @@ class _PlacesMapPageState extends State<PlacesMapPage>
     _places.addListener(_draw);
     _places.changes.addListener(_loadNearby);
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (widget.active) _activateMap();
+      if (mounted && widget.active) _activateMap();
     });
   }
 
@@ -147,6 +184,7 @@ class _PlacesMapPageState extends State<PlacesMapPage>
     _positionSub?.cancel();
     _places.removeListener(_draw);
     _places.changes.removeListener(_loadNearby);
+    _styleTimer?.cancel();
     _sheet.dispose();
     _map?.onCircleTapped.remove(_tapped);
     _map?.onFeatureTapped.remove(_featureTapped);
@@ -203,13 +241,18 @@ class _PlacesMapPageState extends State<PlacesMapPage>
   }
 
   Future<void> _styleLoaded() async {
-    _styled = true;
+    if (!mounted || _map == null) return;
+    final version = _styleVersion;
+    _styleTimer?.cancel();
+    setState(() => _styled = true);
+    _updateInsets();
     // A new style has none of our source, layers or images.
     _layers = false;
     _faceReady.clear();
     _faceLoading.clear();
     if (widget.focus case final focus?) {
       await _draw();
+      if (!mounted || version != _styleVersion) return;
       await quietMap(
         _map?.animateCamera(CameraUpdate.newLatLngZoom(focus, 16)),
       );
@@ -217,6 +260,7 @@ class _PlacesMapPageState extends State<PlacesMapPage>
       return;
     }
     await _draw(fit: _here == null);
+    if (!mounted || version != _styleVersion) return;
     if (_here case final here?) {
       await quietMap(_map?.animateCamera(CameraUpdate.newLatLngZoom(here, 14)));
     }
@@ -225,8 +269,8 @@ class _PlacesMapPageState extends State<PlacesMapPage>
 
   /// The one automatic ask when the map opens. A refusal just leaves the map as it was (no nag).
   Future<void> _askLocationOnce() async {
-    if (_askingLocation) return;
-    _askingLocation = true;
+    if (_askingLocation || _locating) return;
+    setState(() => _askingLocation = true);
     try {
       final here = await _currentLocation();
       if (!mounted || here == null) return;
@@ -243,14 +287,14 @@ class _PlacesMapPageState extends State<PlacesMapPage>
       await quietMap(_map?.animateCamera(CameraUpdate.newLatLngZoom(here, 14)));
       _cameraIdle();
     } finally {
-      _askingLocation = false;
+      if (mounted) setState(() => _askingLocation = false);
     }
   }
 
   /// A fresh fix for resume/tab-open. The dot and nearby list follow; the camera is left where the user put it.
   Future<void> _refreshLocation() async {
     if (_askingLocation || _locating) return;
-    _askingLocation = true;
+    setState(() => _askingLocation = true);
     try {
       final here = await _currentLocation();
       if (!mounted || here == null) return;
@@ -260,7 +304,7 @@ class _PlacesMapPageState extends State<PlacesMapPage>
       unawaited(_loadNearby());
       _syncLocationUpdates();
     } finally {
-      _askingLocation = false;
+      if (mounted) setState(() => _askingLocation = false);
     }
   }
 
@@ -331,7 +375,7 @@ class _PlacesMapPageState extends State<PlacesMapPage>
 
   /// The button: recentre on the last fix, or ask again (and say why when refused).
   Future<void> _myLocation() async {
-    if (_locating) return;
+    if (_locating || _askingLocation) return;
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     setState(() => _locating = true);
@@ -370,7 +414,7 @@ class _PlacesMapPageState extends State<PlacesMapPage>
     } catch (_) {
       return;
     }
-    if (!mounted || camera == null) return;
+    if (!mounted || map != _map || camera == null) return;
     _setBearing(camera.bearing);
     _setTilt(camera.tilt);
     // Zoomed out over the country a 15 km list would be a random corner of it.
@@ -397,7 +441,10 @@ class _PlacesMapPageState extends State<PlacesMapPage>
       _marketsNext = centre;
       return;
     }
-    _marketsLoading = true;
+    setState(() {
+      _marketsLoading = true;
+      _failedMarket = null;
+    });
     try {
       final rows = await _places.markets(
         centre.latitude,
@@ -415,9 +462,9 @@ class _PlacesMapPageState extends State<PlacesMapPage>
         _show(focus, lat: focus.lat, lng: focus.lng);
       }
     } catch (_) {
-      // The map works without them; the next move asks again.
+      _failedMarket = centre;
     } finally {
-      _marketsLoading = false;
+      if (mounted) setState(() => _marketsLoading = false);
       final next = _marketsNext;
       _marketsNext = null;
       if (next != null && mounted) unawaited(_loadMarkets(next));
@@ -427,7 +474,7 @@ class _PlacesMapPageState extends State<PlacesMapPage>
   Future<void> _paintMarkets() async {
     final map = _map;
     if (map == null || !_layers) return;
-    await quietMap(map.setGeoJsonSource(marketSource, marketGeoJson(_markets)));
+    await map.setGeoJsonSource(marketSource, marketGeoJson(_markets));
   }
 
   void _setBearing(double bearing) {
@@ -467,7 +514,10 @@ class _PlacesMapPageState extends State<PlacesMapPage>
       _nearbyAgain = true;
       return;
     }
-    _nearbyLoading = true;
+    setState(() {
+      _nearbyLoading = true;
+      _nearbyFailed = false;
+    });
     final generation = ++_generation;
     try {
       // The search point is the phone, not the camera.
@@ -484,9 +534,9 @@ class _PlacesMapPageState extends State<PlacesMapPage>
       });
       await _draw();
     } catch (_) {
-      // Keep the last result: a failed nearby lookup must not empty the map.
+      _nearbyFailed = true;
     } finally {
-      _nearbyLoading = false;
+      if (mounted) setState(() => _nearbyLoading = false);
       if (_nearbyAgain) {
         _nearbyAgain = false;
         if (mounted) unawaited(_loadNearby());
@@ -679,29 +729,59 @@ class _PlacesMapPageState extends State<PlacesMapPage>
     );
   }
 
-  /// Redraws the pins; quiet once the native map has gone (see [quietMap]).
-  Future<void> _draw({bool fit = false}) => quietMap(_paint(fit: fit));
+  /// Coalesce updates while the native view is installing layers or painting pins.
+  Future<void>? _drawing;
+  bool _drawAgain = false;
 
-  Future<void> _paint({bool fit = false}) async {
+  Future<void> _draw({bool fit = false}) {
+    if (!mounted || !_styled || _map == null) return Future.value();
+    if (_drawing != null) {
+      _drawAgain = true;
+      return _drawing!;
+    }
+    return _drawing = _renderPins(fit);
+  }
+
+  Future<void> _renderPins(bool fit) async {
+    final version = _styleVersion;
+    bool current() => mounted && version == _styleVersion;
+    // Avoid flashing the status on every quick refresh.
+    final delay = Timer(const Duration(milliseconds: 300), () {
+      if (current()) setState(() => _painting = true);
+    });
+    try {
+      do {
+        _drawAgain = false;
+        await _paint(version, fit: fit);
+        fit = false;
+      } while (current() && _drawAgain);
+      if (current()) _pinsFailed = false;
+    } catch (_) {
+      if (current()) _pinsFailed = true;
+    } finally {
+      delay.cancel();
+      if (current()) {
+        _drawing = null;
+        setState(() => _painting = false);
+      }
+    }
+  }
+
+  Future<void> _paint(int version, {bool fit = false}) async {
     final map = _map;
     if (map == null || !_styled || !mounted) return;
     final nb = Notebook.of(context);
     final places = _places.pinned;
     if (!_layers) {
+      await _addLayers(map, nb);
+      if (!mounted || version != _styleVersion) return;
       _layers = true;
-      try {
-        await _addLayers(map, nb);
-      } catch (_) {
-        _layers = false;
-        return;
-      }
-      if (!mounted) return;
       await _paintMarkets();
-      if (!mounted) return;
+      if (!mounted || version != _styleVersion) return;
     }
     final nearby = othersNearby(_nearby, places);
     final features = <Map<String, dynamic>>[];
-    _features.clear();
+    final taps = <String, Map<String, dynamic>>{};
     void add(
       double lat,
       double lng,
@@ -709,7 +789,7 @@ class _PlacesMapPageState extends State<PlacesMapPage>
       Map<String, dynamic> tap,
     ) {
       final id = 'f${features.length}';
-      _features[id] = tap;
+      taps[id] = tap;
       features.add({
         'type': 'Feature',
         'id': id,
@@ -766,36 +846,47 @@ class _PlacesMapPageState extends State<PlacesMapPage>
       'type': 'FeatureCollection',
       'features': features,
     });
-    if (!mounted) return;
-    await map.clearCircles();
-    _hereHalo = null;
-    _hereDot = null;
-    final here = _here;
-    if (here != null) {
-      final hereCircles = await map.addCircles(
-        [
-          CircleOptions(
-            geometry: here,
-            circleRadius: 14,
-            circleColor: _hereColor,
-            circleOpacity: 0.16,
-            circleStrokeWidth: 0,
-          ),
-          CircleOptions(
-            geometry: here,
-            circleRadius: 6.5,
-            circleColor: _hereColor,
-            circleStrokeWidth: 2.5,
-            circleStrokeColor: '#FFFFFF',
-          ),
-        ],
-        const [
-          {'here': true},
-          {'here': true},
-        ],
-      );
-      _hereHalo = hereCircles[0];
-      _hereDot = hereCircles[1];
+    if (!mounted || version != _styleVersion) return;
+    _features
+      ..clear()
+      ..addAll(taps);
+    if (_hereHalo != null && _hereDot != null && _here != null) {
+      await map.updateCircle(_hereHalo!, CircleOptions(geometry: _here));
+      if (!mounted || version != _styleVersion) return;
+      await map.updateCircle(_hereDot!, CircleOptions(geometry: _here));
+    } else {
+      await map.clearCircles();
+      if (!mounted || version != _styleVersion) return;
+      _hereHalo = null;
+      _hereDot = null;
+      final here = _here;
+      if (here != null) {
+        final hereCircles = await map.addCircles(
+          [
+            CircleOptions(
+              geometry: here,
+              circleRadius: 14,
+              circleColor: _hereColor,
+              circleOpacity: 0.16,
+              circleStrokeWidth: 0,
+            ),
+            CircleOptions(
+              geometry: here,
+              circleRadius: 6.5,
+              circleColor: _hereColor,
+              circleStrokeWidth: 2.5,
+              circleStrokeColor: '#FFFFFF',
+            ),
+          ],
+          const [
+            {'here': true},
+            {'here': true},
+          ],
+        );
+        if (!mounted || version != _styleVersion) return;
+        _hereHalo = hereCircles[0];
+        _hereDot = hereCircles[1];
+      }
     }
     if (!fit) return;
     final box = pinBounds(places);
@@ -821,12 +912,19 @@ class _PlacesMapPageState extends State<PlacesMapPage>
   void _loadFace(String userId, String avatar, Color ring, double dpr) {
     if (_faceReady.contains(avatar) || !_faceLoading.add(avatar)) return;
     final auth = context.read<AuthController>();
+    final version = _styleVersion;
     unawaited(() async {
       try {
         final bytes = await auth.avatar(userId, avatar);
         final map = _map;
-        if (bytes == null || map == null || !mounted) return;
+        if (bytes == null ||
+            map == null ||
+            !mounted ||
+            version != _styleVersion) {
+          return;
+        }
         await map.addImage('face-$avatar', await _roundFace(bytes, ring, dpr));
+        if (!mounted || version != _styleVersion) return;
         _faceReady.add(avatar);
         if (mounted) unawaited(_draw());
       } catch (_) {
@@ -936,18 +1034,7 @@ class _PlacesMapPageState extends State<PlacesMapPage>
       _selected = what;
       _shown++;
     });
-    final height = MediaQuery.sizeOf(context).height;
-    unawaited(
-      quietMap(
-        _map?.updateContentInsets(
-          what == null
-              ? EdgeInsets.zero
-              : isWide(context)
-              ? EdgeInsets.only(left: _panelLeft(context) + sidePanelWidth)
-              : EdgeInsets.only(bottom: height * MapSheet.half),
-        ),
-      ),
-    );
+    _updateInsets();
     if (lat != null && lng != null) _flyTo(lat, lng);
   }
 
@@ -1117,20 +1204,41 @@ class _PlacesMapPageState extends State<PlacesMapPage>
                 style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
               ),
             ),
-            if (_nearbyLoading)
-              const SizedBox.square(
+            if (_nearbyLoading || (_finding && _here == null))
+              SizedBox.square(
                 dimension: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
+                child: CircularProgressIndicator(
+                  semanticsLabel: _nearbyLoading
+                      ? l.mapNearbyLoading
+                      : l.pinFindingYou,
+                  strokeWidth: 2,
+                ),
               ),
           ],
         ),
         const SizedBox(height: spaceS),
-        if (_here == null)
+        if (_here == null && _finding)
+          Text(l.pinFindingYou)
+        else if (_nearbyFailed)
+          TextButton.icon(
+            onPressed: _loadNearby,
+            icon: const Icon(Icons.refresh),
+            label: Text('${l.mapNearbyFailed} ${l.tryAgain}'),
+          )
+        else if (_here == null)
           InkWell(
             onTap: _myLocation,
-            child: Text(
-              l.feedLocationOff,
-              style: text.bodyMedium?.copyWith(color: nb.inkSoft),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: kMinInteractiveDimension,
+              ),
+              child: Align(
+                alignment: Alignment.centerLeft,
+                child: Text(
+                  l.feedLocationOff,
+                  style: text.bodyMedium?.copyWith(color: nb.inkSoft),
+                ),
+              ),
             ),
           )
         else if (shown.isEmpty && !_nearbyLoading)
@@ -1196,16 +1304,63 @@ class _PlacesMapPageState extends State<PlacesMapPage>
     _ => const SizedBox.shrink(),
   };
 
-  /// On a wide screen, where the side panel and the search bar above it start (past a notch on its side).
-  double _panelLeft(BuildContext context) =>
-      12 + MediaQuery.paddingOf(context).left;
+  double _panel = 0;
+  double _mapHeight = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_style != mapStyle(context)) {
+      _style = mapStyle(context);
+      _waitForStyle();
+    }
+    final size = MediaQuery.sizeOf(context);
+    final safe = MediaQuery.paddingOf(context);
+    final panel = mapPanelWidth(size.width - safe.horizontal);
+    final occupied = panel == 0 ? 0.0 : panel + safe.left;
+    if (_panel == occupied && _mapHeight == size.height) return;
+    _panel = occupied;
+    _mapHeight = size.height;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _updateInsets();
+    });
+  }
+
+  void _updateInsets() {
+    final inset = _panel > 0
+        ? EdgeInsets.only(left: _panel)
+        : _selected == null
+        ? EdgeInsets.zero
+        : EdgeInsets.only(bottom: _mapHeight * MapSheet.half);
+    unawaited(quietMap(_map?.updateContentInsets(inset)));
+  }
+
+  (String, VoidCallback?)? _status(
+    AppLocalizations l,
+    PlacesController places,
+  ) {
+    if (!_styled) {
+      if (_timedOut) return (l.mapLoadFailed, _retryMap);
+      return (l.mapLoading, null);
+    }
+    if (_pinsFailed) return (l.mapPinsFailed, _retryMap);
+    if (places.loading || _painting) return (l.mapPinsLoading, null);
+    if (places.error != null) return (l.mapPinsFailed, places.load);
+    if (_failedMarket case final centre?) {
+      return (l.mapMarketsFailed, () => _loadMarkets(centre));
+    }
+    if (_marketsLoading) return (l.mapMarketsLoading, null);
+    return null;
+  }
 
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final nb = Notebook.of(context);
     final places = context.watch<PlacesController>();
-    final side = isWide(context);
+    final side = _panel > 0;
+    final view = _view;
+    final status = _status(l, places);
     // No app bar: the search bar floats on the map, the buttons below it. The keyboard covers the map and the
     // sheet (resizing a native map view stutters).
     final belowBar =
@@ -1217,7 +1372,7 @@ class _PlacesMapPageState extends State<PlacesMapPage>
         : navRoom(context);
     // Keep the existing peek size: handle, first line, and the body's bottom inset.
     final peek =
-        36 +
+        MapSheet.handleHeight +
         MediaQuery.textScalerOf(context).scale(48) +
         MediaQuery.paddingOf(context).bottom;
     return PopScope(
@@ -1236,10 +1391,15 @@ class _PlacesMapPageState extends State<PlacesMapPage>
           body: Stack(
             children: [
               MapLibreMap(
-                styleString: mapStyle(context),
+                key: ValueKey(view),
+                styleString: _style!,
                 initialCameraPosition: malaysiaCamera,
-                onMapCreated: _created,
-                onStyleLoadedCallback: _styleLoaded,
+                onMapCreated: (c) {
+                  if (mounted && view == _view) _created(c);
+                },
+                onStyleLoadedCallback: () {
+                  if (view == _view) unawaited(_styleLoaded());
+                },
                 onCameraIdle: _cameraIdle,
                 onMapClick: _mapClicked,
                 // Pan, pinch-zoom, two-finger rotate and two-finger tilt (3D) all on.
@@ -1262,7 +1422,7 @@ class _PlacesMapPageState extends State<PlacesMapPage>
                 // The credit OpenStreetMap needs stays, as a faint "i" in the bottom-left corner.
                 attributionButtonPosition: AttributionButtonPosition.bottomLeft,
                 attributionButtonMargins: Point(
-                  side ? _panelLeft(context) + sidePanelWidth + 8 : 8,
+                  _panel + spaceS,
                   side ? 8 : peek + 8,
                 ),
                 attributionButtonColor: nb.ink.withValues(alpha: 0.3),
@@ -1282,7 +1442,7 @@ class _PlacesMapPageState extends State<PlacesMapPage>
                       LocationButton(
                         tooltip: l.myLocation,
                         onPressed: _myLocation,
-                        busy: _locating,
+                        busy: _finding,
                       ),
                       const SizedBox(height: 8),
                       ViewModeButton(
@@ -1295,12 +1455,49 @@ class _PlacesMapPageState extends State<PlacesMapPage>
                     ],
                   ),
                 ),
-              if (places.loaded &&
+              if (status != null)
+                Positioned(
+                  top: belowBar,
+                  left: _panel + spaceM,
+                  right: 72,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: IgnorePointer(
+                      ignoring: status.$2 == null,
+                      child: Semantics(
+                        liveRegion: true,
+                        child: MapSlip(
+                          child: status.$2 == null
+                              ? Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    const SizedBox.square(
+                                      dimension: spaceM,
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
+                                    ),
+                                    const SizedBox(width: spaceS),
+                                    Flexible(child: Text(status.$1)),
+                                  ],
+                                )
+                              : TextButton.icon(
+                                  onPressed: status.$2,
+                                  icon: const Icon(Icons.refresh),
+                                  label: Text('${status.$1} ${l.tryAgain}'),
+                                ),
+                        ),
+                      ),
+                    ),
+                  ),
+                )
+              else if (!_finding &&
+                  places.loaded &&
                   places.pinned.isEmpty &&
                   _nearby.isEmpty &&
                   _here == null)
                 Positioned(
-                  left: 16,
+                  left: _panel + spaceM,
                   right: 72,
                   top: belowBar,
                   child: MapSlip(
@@ -1312,15 +1509,18 @@ class _PlacesMapPageState extends State<PlacesMapPage>
                 key: const ValueKey('map-sheet-host'),
                 top: 0,
                 bottom: 0,
-                left: side ? _panelLeft(context) : 0,
-                width: side ? sidePanelWidth : null,
+                left: 0,
+                width: side ? _panel : null,
                 right: side ? null : 0,
                 child: MapSheet(
                   controller: _sheet,
+                  sidePanel: side,
                   peek: peek,
                   contentBottomInset: sheetContentBottom,
                   // Full: [spaceM] under the search bar, so the bar does not sit on the sheet's edge.
-                  top: belowBar - 12 + spaceM,
+                  top: side
+                      ? MediaQuery.paddingOf(context).top + spaceS
+                      : belowBar - 12 + spaceM,
                   shown: _shown,
                   showClose: _selected != null,
                   onClose: _closed,
@@ -1331,12 +1531,15 @@ class _PlacesMapPageState extends State<PlacesMapPage>
                 ),
               ),
               // Last: its results drop over everything else.
-              // On a wide screen, over the side panel (its SafeArea takes the notch off the left).
+              // Keep the search field over the visible map.
               Positioned(
                 top: 0,
-                left: 12,
+                left: _panel + 12,
                 width: side
-                    ? sidePanelWidth + MediaQuery.paddingOf(context).left
+                    ? min(
+                        460.0,
+                        MediaQuery.sizeOf(context).width - _panel - spaceL,
+                      )
                     : null,
                 right: side ? null : 12,
                 child: SafeArea(
@@ -1348,7 +1551,7 @@ class _PlacesMapPageState extends State<PlacesMapPage>
                       search: _searchNear,
                       recent: _places.recentSearches,
                       onPicked: _picked,
-                      reserveBottom: peek,
+                      reserveBottom: side ? 0 : peek,
                       action: Material(
                         color: nb.paper,
                         elevation: 3,

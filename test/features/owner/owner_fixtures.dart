@@ -91,6 +91,7 @@ class FakeOwner implements OwnerRepository {
   final meterUpdates = <(String, int?, String?, bool?)>[];
   final resolved = <(String, String, bool)>[];
   final reviewResolved = <(String, bool)>[];
+  Object? reviewReportsError;
   List<ReviewReportGroup> reviewReportGroups = [];
   List<RatingBurst> bursts = [];
   List<Tester> testerList = [];
@@ -181,7 +182,10 @@ class FakeOwner implements OwnerRepository {
   }
 
   @override
-  Future<List<ReviewReportGroup>> reviewReports() async => reviewReportGroups;
+  Future<List<ReviewReportGroup>> reviewReports() async =>
+      reviewReportsError == null
+      ? reviewReportGroups
+      : throw reviewReportsError!;
 
   @override
   Future<void> resolveReviewReport({
@@ -799,13 +803,16 @@ class FakeOwner implements OwnerRepository {
 
 /// One branch as GET /owner/places/:branchId sends it: two savers (one anonymous), one report.
 OwnerPlaceDetail ownerPlaceDetail({
+  String? parentCover,
+  String? branchCover = 'branch-c-1',
   List<MarketDay> marketDays = const [],
   RatingSummary rating = const RatingSummary(),
 }) => OwnerPlaceDetail(
   branchId: 'b-1',
   placeId: 'r-1',
   name: 'Nasi Kandar Pelita',
-  restaurant: const PlaceRestaurant(
+  restaurant: PlaceRestaurant(
+    cover: parentCover,
     id: 'r-1',
     name: 'Nasi Kandar Pelita',
     cuisine: 'Mamak',
@@ -818,7 +825,7 @@ OwnerPlaceDetail ownerPlaceDetail({
   lng: 101.7116,
   pinSource: 'user',
   cover: 'c-1',
-  branchCover: 'branch-c-1',
+  branchCover: branchCover,
   rating: rating,
   savers: const [
     OwnerSaver(

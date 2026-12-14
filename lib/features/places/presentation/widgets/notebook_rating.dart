@@ -303,34 +303,44 @@ class RatingLine extends StatelessWidget {
         : l.ratingAverage(rating.average!.toStringAsFixed(1), rating.count);
     return InkWell(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Text.rich(
-          TextSpan(
-            children: [
-              WidgetSpan(
-                alignment: PlaceholderAlignment.middle,
-                child: Icon(
-                  rating.mine == null
-                      ? Icons.star_outline_rounded
-                      : Icons.star_rounded,
-                  size: 18,
-                  color: nb.kunyit,
-                ),
-              ),
-              TextSpan(text: ' $summary · '),
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(
+          minHeight: kMinInteractiveDimension,
+          minWidth: kMinInteractiveDimension,
+        ),
+        child: Align(
+          widthFactor: 1,
+          alignment: Alignment.centerLeft,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Text.rich(
               TextSpan(
-                text: rating.reviewCount > 0
-                    ? l.reviewsCount(rating.reviewCount)
-                    : l.reviewsTitle,
-                style: TextStyle(
-                  color: nb.pandanDeep,
-                  fontWeight: FontWeight.w600,
-                ),
+                children: [
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Icon(
+                      rating.mine == null
+                          ? Icons.star_outline_rounded
+                          : Icons.star_rounded,
+                      size: 18,
+                      color: nb.kunyit,
+                    ),
+                  ),
+                  TextSpan(text: ' $summary · '),
+                  TextSpan(
+                    text: rating.reviewCount > 0
+                        ? l.reviewsCount(rating.reviewCount)
+                        : l.reviewsTitle,
+                    style: TextStyle(
+                      color: nb.pandanDeep,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
               ),
-            ],
+              style: text.bodySmall?.copyWith(color: nb.inkSoft),
+            ),
           ),
-          style: text.bodySmall?.copyWith(color: nb.inkSoft),
         ),
       ),
     );

@@ -68,6 +68,19 @@ void main() {
     return api;
   }
 
+  testWidgets('nearest badge comes first and cards reflow on resize', (
+    t,
+  ) async {
+    await pump(t, [badge('cook', count: 1), badge('explorer', count: 4)]);
+    final first = find.byKey(const ValueKey('badge-explorer'));
+    final second = find.byKey(const ValueKey('badge-cook'));
+    expect(t.getTopLeft(first).dx, lessThan(t.getTopLeft(second).dx));
+    t.view.physicalSize = const Size(640, 1600);
+    await t.pumpAndSettle();
+    expect(t.getTopLeft(first).dy, lessThan(t.getTopLeft(second).dy));
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets(
     'cards show the tier reached and the progress; a tap shows all five tiers',
     (t) async {

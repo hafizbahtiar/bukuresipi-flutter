@@ -129,6 +129,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
   Future<void> _clearDone() async {
     final l = AppLocalizations.of(context);
     final shopping = context.read<ShoppingController>();
+    final family = shopping.family;
     if (!await showBaseDialog(
       context,
       message: l.shoppingClearDoneConfirm,
@@ -137,10 +138,16 @@ class _ShoppingPageState extends State<ShoppingPage> {
     )) {
       return;
     }
-    await _leave([
-      for (final i in shopping.items)
-        if (i.done) shopping.keyOf(i),
-    ], shopping.clearDone);
+    if (!mounted || family != shopping.family) return;
+    await _leave(
+      [
+        for (final i in shopping.items)
+          if (i.done) shopping.keyOf(i),
+      ],
+      () async {
+        if (family == shopping.family) await shopping.clearDone();
+      },
+    );
   }
 
   @override
@@ -149,6 +156,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
     final nb = Notebook.of(context);
     final shopping = context.watch<ShoppingController>();
     final items = shopping.items;
+    final bought = items.where((i) => i.done).length;
     final inFamily = context.watch<FamilyController?>()?.inFamily ?? false;
     // Out of the family while on its list: back to the user's own.
     if (!inFamily && shopping.family) {
@@ -161,7 +169,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
         toolbarHeight: 76,
         title: NotebookTitle(l.shoppingTitle),
         actions: [
-          if (shopping.anyDone)
+          if (shopping.anyDone && (!shopping.family || inFamily))
             IconButton(
               tooltip: l.shoppingClearDone,
               icon: const Icon(Icons.playlist_remove),
@@ -191,6 +199,32 @@ class _ShoppingPageState extends State<ShoppingPage> {
                     segments: [
                       NotebookSegment(value: false, label: l.shoppingMine),
                       NotebookSegment(value: true, label: l.shoppingFamily),
+                    ],
+                  ),
+                ),
+              if (items.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    notebookGutter + 4,
+                    spaceS,
+                    spaceM,
+                    spaceS,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l.shoppingProgress(bought, items.length),
+                        style: Theme.of(context).textTheme.labelMedium
+                            ?.copyWith(color: nb.pandanDeep),
+                      ),
+                      const SizedBox(height: 4),
+                      LinearProgressIndicator(
+                        value: bought / items.length,
+                        color: nb.pandan,
+                        backgroundColor: nb.line,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
                     ],
                   ),
                 ),
@@ -342,6 +376,7 @@ class _ItemRow extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final small = text.bodySmall?.copyWith(color: nb.inkSoft);
     final products = item.products
+        .take(1)
         .map(
           (p) => p.brand == null
               ? p.name
@@ -351,9 +386,10 @@ class _ItemRow extends StatelessWidget {
     final row = NotebookRow(
       onTap: saving ? null : onToggle,
       mark: Checkbox(
+        semanticLabel: item.text,
         value: item.done,
         onChanged: saving ? null : (_) => onToggle(),
-        visualDensity: VisualDensity.compact,
+        visualDensity: VisualDensity.standard,
       ),
       trailing: IconButton(
         tooltip: l.remove,
@@ -367,6 +403,7 @@ class _ItemRow extends StatelessWidget {
           AnimatedDefaultTextStyle(
             duration: const Duration(milliseconds: 180),
             style: DefaultTextStyle.of(context).style.copyWith(
+              fontWeight: item.done ? FontWeight.normal : FontWeight.w600,
               color: item.done ? nb.inkSoft : null,
               decoration: item.done
                   ? TextDecoration.lineThrough
@@ -380,43 +417,63 @@ class _ItemRow extends StatelessWidget {
               onTap: item.recipes.length == 1
                   ? () => context.push('/recipes/${item.recipes.single.id}')
                   : null,
-              child: Text(
-                l.shoppingFromRecipe(
-                  item.recipes.map((r) => r.name).join(', '),
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: item.recipes.length == 1
+                      ? kMinInteractiveDimension
+                      : 0,
                 ),
-                style: small,
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    l.shoppingFromRecipe(
+                      item.recipes.map((r) => r.name).join(', '),
+                    ),
+                    style: small,
+                  ),
+                ),
               ),
             ),
           if ((products.isNotEmpty || item.pick != null) && !item.done)
             _withPhoto(
-              // The recipe's product, else the first hint with one.
+              // Match the photo to the displayed product.
               item.pick != null
                   ? item.pick!.photo
-                  : item.products.map((p) => p.photo).nonNulls.firstOrNull,
+                  : item.products.firstOrNull?.photo,
               InkWell(
                 onTap: item.ingredient == null
                     ? null
                     : () => showProductsSheet(context, item.ingredient!),
-                child: Text.rich(
-                  TextSpan(
-                    children: [
-                      TextSpan(
-                        text: switch (item.pick) {
-                          final p? => l.shoppingPicked(pickLabel(l, p)),
-                          null => l.shoppingProducts(products),
-                        },
-                      ),
-                      if (item.ingredient != null)
-                        TextSpan(
-                          text: '  ${l.shoppingSeeAllProducts}',
-                          style: TextStyle(
-                            color: nb.pandanDeep,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                    ],
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    minHeight: item.ingredient == null
+                        ? 0
+                        : kMinInteractiveDimension,
                   ),
-                  style: small,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: switch (item.pick) {
+                              final p? => l.shoppingPicked(pickLabel(l, p)),
+                              null => l.shoppingProducts(products),
+                            },
+                          ),
+                          if (item.ingredient != null)
+                            TextSpan(
+                              text: '  ${l.shoppingSeeAllProducts}',
+                              style: TextStyle(
+                                color: nb.pandanDeep,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                        ],
+                      ),
+                      style: small,
+                    ),
+                  ),
                 ),
               ),
             ),

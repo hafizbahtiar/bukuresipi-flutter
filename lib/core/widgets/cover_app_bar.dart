@@ -173,12 +173,21 @@ class _Chip extends StatelessWidget {
   Widget build(BuildContext context) {
     final nb = Notebook.of(context);
     return Center(
-      child: Material(
-        color: nb.paper.withValues(alpha: 0.88),
-        shape: const CircleBorder(),
-        elevation: 1,
-        shadowColor: nb.ink.withValues(alpha: 0.3),
-        child: SizedBox.square(dimension: 40, child: Center(child: child)),
+      child: SizedBox.square(
+        dimension: kMinInteractiveDimension,
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            Material(
+              color: nb.paper.withValues(alpha: 0.88),
+              shape: const CircleBorder(),
+              elevation: 1,
+              shadowColor: nb.ink.withValues(alpha: 0.3),
+              child: const SizedBox.square(dimension: 40),
+            ),
+            Positioned.fill(child: child),
+          ],
+        ),
       ),
     );
   }

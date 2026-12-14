@@ -182,131 +182,156 @@ class _OwnerIngredientEditPageState extends State<OwnerIngredientEditPage> {
     final soft = Theme.of(context).textTheme.bodySmall
         ?.copyWith(color: nb.inkSoft);
     final d = _d;
-    return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 76,
-        title: NotebookTitle(l.ownerIngredientEdit),
-        actions: [
-          if (_saving)
-            const Padding(
-              padding: EdgeInsets.all(spaceM),
-              child: SizedBox.square(
-                dimension: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
+    final dirty =
+        d != null &&
+        (_name.text.trim() != d.name ||
+            (_category.text.trim().isNotEmpty &&
+                _category.text.trim() != d.category));
+    return PopScope(
+      canPop: !dirty && !_saving,
+      onPopInvokedWithResult: (popped, _) async {
+        if (popped || _saving || !dirty) return;
+        final discard = await showBaseDialog(
+          context,
+          message: l.ownerLeaveDraft,
+          confirmLabel: l.ownerDropDraft,
+          tone: DialogTone.danger,
+        );
+        if (discard && context.mounted) Navigator.pop(context);
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          toolbarHeight: 76,
+          title: NotebookTitle(l.ownerIngredientEdit),
+          actions: [
+            if (_saving)
+              const Padding(
+                padding: EdgeInsets.all(spaceM),
+                child: SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
+            else if (d != null)
+              IconButton(
+                key: const ValueKey('ingredient-save'),
+                tooltip: l.save,
+                icon: const Icon(Icons.check),
+                onPressed: _name.text.trim().length >= 2
+                    ? () => _save(d)
+                    : null,
               ),
-            )
-          else if (d != null)
-            IconButton(
-              key: const ValueKey('ingredient-save'),
-              tooltip: l.save,
-              icon: const Icon(Icons.check),
-              onPressed: _name.text.trim().length >= 2 ? () => _save(d) : null,
-            ),
-        ],
-      ),
-      body: LoadView(
-        loading: _loading && d == null,
-        error: d == null ? _error : null,
-        onReload: () => _load(fields: true),
-        child: d == null
-            ? null
-            : GestureDetector(
-                onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-                child: EditTabs(
-                  sections: [
-                    DetailSection(
-                      id: 'ingredient-edit-details',
-                      label: l.ownerIngredientTabDetails,
-                      rows: [
-                        Padding(
-                          padding: const EdgeInsets.all(spaceM),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              TextField(
-                                key: const ValueKey('ingredient-name'),
-                                controller: _name,
-                                maxLength: 60,
-                                textCapitalization:
-                                    TextCapitalization.sentences,
-                                onChanged: (_) => setState(() {}),
-                                decoration: InputDecoration(
-                                  labelText: l.ownerIngredientName,
-                                  helperText: l.ownerIngredientRenameNote,
-                                  helperMaxLines: 3,
-                                ),
-                              ),
-                              const SizedBox(height: spaceS),
-                              PickerField(
-                                controller: _category,
-                                label: l.ownerGapCategory,
-                                options: _categories,
-                                onPicked: (_) => setState(() {}),
-                              ),
-                              if (_saveError case final e?)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: spaceS),
-                                  child: Text(
-                                    errorText(l, e),
-                                    style: TextStyle(
-                                      color: Theme.of(context)
-                                          .colorScheme
-                                          .error,
-                                    ),
+          ],
+        ),
+        body: LoadView(
+          loading: _loading && d == null,
+          error: d == null ? _error : null,
+          onReload: () => _load(fields: true),
+          child: d == null
+              ? null
+              : GestureDetector(
+                  excludeFromSemantics: true,
+                  onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+                  child: EditTabs(
+                    sections: [
+                      DetailSection(
+                        id: 'ingredient-edit-details',
+                        label: l.ownerIngredientTabDetails,
+                        rows: [
+                          Padding(
+                            padding: const EdgeInsets.all(spaceM),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                TextField(
+                                  key: const ValueKey('ingredient-name'),
+                                  controller: _name,
+                                  maxLength: 60,
+                                  textCapitalization:
+                                      TextCapitalization.sentences,
+                                  onChanged: (_) => setState(() {}),
+                                  decoration: InputDecoration(
+                                    labelText: l.ownerIngredientName,
+                                    helperText: l.ownerIngredientRenameNote,
+                                    helperMaxLines: 3,
                                   ),
                                 ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    DetailSection(
-                      id: 'ingredient-edit-aliases',
-                      label: l.ownerIngredientAliases,
-                      rows: [
-                        Padding(
-                          padding: const EdgeInsets.all(spaceM),
-                          child: Text(
-                            d.aliases.isEmpty
-                                ? l.ownerIngredientNoAliases
-                                : l.ownerIngredientAliasesHint,
-                            style: soft,
-                          ),
-                        ),
-                        for (final a in d.aliases)
-                          Padding(
-                            padding: const EdgeInsets.only(bottom: spaceXs),
-                            child: BaseTile(
-                              key: ValueKey('alias-$a'),
-                              dense: true,
-                              title: a,
-                              actions: [
-                                MenuAction(
-                                  icon: Icons.call_split,
-                                  label: l.ownerIngredientSplitAlias,
-                                  onTap: () => _split(a),
+                                const SizedBox(height: spaceS),
+                                PickerField(
+                                  controller: _category,
+                                  label: l.ownerGapCategory,
+                                  options: _categories,
+                                  onPicked: (_) => setState(() {}),
                                 ),
-                                MenuAction(
-                                  icon: Icons.delete_outline,
-                                  label: l.ownerIngredientRemoveAlias,
-                                  danger: true,
-                                  onTap: () => _remove(a),
-                                ),
+                                if (_saveError case final e?)
+                                  Padding(
+                                    padding: const EdgeInsets.only(top: spaceS),
+                                    child: Text(
+                                      errorText(l, e),
+                                      style: TextStyle(
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .error,
+                                      ),
+                                    ),
+                                  ),
                               ],
                             ),
                           ),
-                        BaseTile(
-                          key: const ValueKey('alias-add'),
-                          dense: true,
-                          leading: const Icon(Icons.add),
-                          title: l.ownerIngredientAddAlias,
-                          onTap: () => _addAlias(d),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                      DetailSection(
+                        id: 'ingredient-edit-aliases',
+                        label: l.ownerIngredientAliases,
+                        rows: [
+                          InfoCard(
+                            icon: Icons.info_outline,
+                            text: l.ownerImmediateAlias,
+                          ),
+                          Padding(
+                            padding: const EdgeInsets.all(spaceM),
+                            child: Text(
+                              d.aliases.isEmpty
+                                  ? l.ownerIngredientNoAliases
+                                  : l.ownerIngredientAliasesHint,
+                              style: soft,
+                            ),
+                          ),
+                          for (final a in d.aliases)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: spaceXs),
+                              child: BaseTile(
+                                key: ValueKey('alias-$a'),
+                                dense: true,
+                                title: a,
+                                actions: [
+                                  MenuAction(
+                                    icon: Icons.call_split,
+                                    label: l.ownerIngredientSplitAlias,
+                                    onTap: () => _split(a),
+                                  ),
+                                  MenuAction(
+                                    icon: Icons.delete_outline,
+                                    label: l.ownerIngredientRemoveAlias,
+                                    danger: true,
+                                    onTap: () => _remove(a),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          BaseTile(
+                            key: const ValueKey('alias-add'),
+                            dense: true,
+                            leading: const Icon(Icons.add),
+                            title: l.ownerIngredientAddAlias,
+                            onTap: () => _addAlias(d),
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
-              ),
+        ),
       ),
     );
   }

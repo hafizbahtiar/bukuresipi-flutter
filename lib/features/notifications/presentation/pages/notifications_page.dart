@@ -33,6 +33,7 @@ class NotificationsPage extends StatefulWidget {
 }
 
 class _NotificationsPageState extends State<NotificationsPage> {
+  final _newIds = <int>{};
   late final NotificationsApi _api =
       widget.api ?? NotificationsApi(context.read<ApiClient>().dio);
   late Future<({List<InboxItem> items, int unread})> _inbox = _load();
@@ -40,7 +41,10 @@ class _NotificationsPageState extends State<NotificationsPage> {
   Future<({List<InboxItem> items, int unread})> _load() async {
     final r = await apiCall(_api.list);
     // Read now; a failed mark only leaves the dot on until the next open.
-    if (r.unread > 0) apiCall(_api.seen).ignore();
+    if (r.unread > 0) {
+      _newIds.addAll(r.items.take(r.unread).map((n) => n.id));
+      apiCall(_api.seen).ignore();
+    }
     return r;
   }
 
@@ -105,7 +109,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
             return const Center(child: CircularProgressIndicator.adaptive());
           }
           return RefreshIndicator(
-            onRefresh: _reload,
+            onRefresh: () => _reload().catchError((_) {}),
             child: WidePage(
               child: r.items.isEmpty
                   ? ListView(
@@ -126,6 +130,7 @@ class _NotificationsPageState extends State<NotificationsPage> {
                       ],
                     )
                   : ListView.builder(
+                      physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.symmetric(vertical: spaceS),
                       itemCount: r.items.length,
                       itemBuilder: (context, i) {
@@ -134,59 +139,109 @@ class _NotificationsPageState extends State<NotificationsPage> {
                             n.data['shareId'] != null ||
                             n.data['type'] == 'update' ||
                             _path(n) != null;
-                        return BaseTile(
-                          key: ValueKey('inbox-$i'),
-                          dense: true,
-                          // The newest [unread] came since the last open.
-                          leading: Icon(
-                            n.fromOwner
-                                ? Icons.campaign_outlined
-                                : Icons.notifications_outlined,
-                            color: i < r.unread ? nb.margin : nb.inkSoft,
-                          ),
-                          title: n.title,
-                          subtitle:
-                              '${loc.formatMediumDate(n.createdAt)}, ${formatTime(context, n.createdAt)}',
-                          // The whole text: the tile's subtitle stops at 2 lines.
-                          footer: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Text(n.body, style: TextStyle(color: nb.ink)),
-                              if (n.image case final url?)
-                                Padding(
-                                  padding: const EdgeInsets.only(top: spaceS),
-                                  child: ClipRRect(
-                                    key: ValueKey('inbox-image-$i'),
-                                    borderRadius: BorderRadius.circular(8),
-                                    // On disk: downloaded once, not at every app open (each is a Worker request).
-                                    child: ExtendedImage.network(
-                                      url,
-                                      cache: true,
-                                      printError: false, // gone or offline: the blank shows; no error log
-                                      height: 160,
-                                      fit: BoxFit.cover,
-                                      // Loading: its space, quietly; gone or offline: the text is enough.
-                                      loadStateChanged: (s) =>
-                                          switch (s.extendedImageLoadState) {
-                                            LoadState.loading => const SizedBox(
-                                              height: 160,
-                                            ),
-                                            LoadState.failed =>
-                                              const SizedBox.shrink(),
-                                            LoadState.completed => null,
-                                          },
-                                    ),
+                        final date = n.createdAt.toLocal();
+                        final first =
+                            i == 0 ||
+                            !DateUtils.isSameDay(
+                              date,
+                              r.items[i - 1].createdAt.toLocal(),
+                            );
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (first)
+                              Padding(
+                                padding: const EdgeInsets.fromLTRB(
+                                  spaceM,
+                                  spaceM,
+                                  spaceM,
+                                  spaceS,
+                                ),
+                                child: Semantics(
+                                  header: true,
+                                  child: Text(
+                                    loc.formatMediumDate(date),
+                                    style: Theme.of(context)
+                                        .textTheme
+                                        .titleSmall
+                                        ?.copyWith(color: nb.pandanDeep),
                                   ),
                                 ),
-                            ],
-                          ),
-                          onTap: tappable ? () => _open(n) : null,
-                          actions: [
-                            MenuAction(
-                              icon: Icons.delete_outline,
-                              label: l.inboxRemove,
-                              danger: true,
-                              onTap: () => _remove(n),
+                              ),
+                            BaseTile(
+                              key: ValueKey('inbox-$i'),
+                              dense: true,
+                              trailing: tappable
+                                  ? Icon(
+                                      n.data['type'] == 'update'
+                                          ? Icons.open_in_new
+                                          : Icons.chevron_right_rounded,
+                                      color: nb.inkSoft,
+                                    )
+                                  : null,
+                              leading: Icon(
+                                n.fromOwner
+                                    ? Icons.campaign_outlined
+                                    : Icons.notifications_outlined,
+                                color: _newIds.contains(n.id)
+                                    ? nb.margin
+                                    : nb.inkSoft,
+                              ),
+                              title: n.title,
+                              subtitle: formatTime(context, date),
+                              // The whole text: the tile's subtitle stops at 2 lines.
+                              footer: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Text(n.body, style: TextStyle(color: nb.ink)),
+                                  if (n.image case final url?)
+                                    Padding(
+                                      padding: const EdgeInsets.only(
+                                        top: spaceS,
+                                      ),
+                                      child: Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: ConstrainedBox(
+                                          constraints: const BoxConstraints(
+                                            maxWidth: 420,
+                                          ),
+                                          child: ClipRRect(
+                                            key: ValueKey('inbox-image-$i'),
+                                            borderRadius: BorderRadius.circular(
+                                              8,
+                                            ),
+                                            // On disk: downloaded once, not at every app open (each is a Worker request).
+                                            child: ExtendedImage.network(
+                                              url,
+                                              cache: true,
+                                              printError: false, // gone or offline: the blank shows; no error log
+                                              height: 160,
+                                              fit: BoxFit.cover,
+                                              // Loading: its space, quietly; gone or offline: the text is enough.
+                                              loadStateChanged: (s) => switch (s
+                                                  .extendedImageLoadState) {
+                                                LoadState.loading =>
+                                                  const SizedBox(height: 160),
+                                                LoadState.failed =>
+                                                  const SizedBox.shrink(),
+                                                LoadState.completed => null,
+                                              },
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                              onTap: tappable ? () => _open(n) : null,
+                              actions: [
+                                MenuAction(
+                                  icon: Icons.delete_outline,
+                                  label: l.inboxRemove,
+                                  danger: true,
+                                  onTap: () => _remove(n),
+                                ),
+                              ],
                             ),
                           ],
                         );

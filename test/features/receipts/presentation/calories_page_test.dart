@@ -86,6 +86,7 @@ void main() {
     await t.pumpAndSettle();
     expect(auth.kcalTargets, [2000]);
     expect(find.text('900 / 2000 kcal'), findsOneWidget);
+    expect(find.text('1100 kcal left'), findsOneWidget);
     expect(find.text('Change target'), findsOneWidget);
   });
 

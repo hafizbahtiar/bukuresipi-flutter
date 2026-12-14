@@ -31,9 +31,9 @@ class NorthButton extends StatelessWidget {
         child: InkWell(
           customBorder: const CircleBorder(),
           onTap: onPressed,
-          // 40 across, an 18 compass: room for it at any angle.
+          // 48 across, an 18 compass: room for it at any angle.
           child: SizedBox.square(
-            dimension: 40,
+            dimension: kMinInteractiveDimension,
             child: Center(
               child: Transform.rotate(
                 angle: -bearing * pi / 180,

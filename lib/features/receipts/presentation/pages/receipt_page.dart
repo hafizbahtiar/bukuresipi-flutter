@@ -467,7 +467,10 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
               children: [
                 // The recipe page's tabs: a sliding pill on the page's paper; only what is under it changes.
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(spaceM, 8, spaceM, 8),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: spaceM,
+                    vertical: spaceXs,
+                  ),
                   child: PillSwitch<bool>(
                     key: const ValueKey('receipt-split-switch'),
                     expand: true,
@@ -500,11 +503,17 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
                       SplitBill(
                         receipt: r,
                         share: widget.share ?? _shareText,
-                        onStop: () => _pages.animateToPage(
-                          0,
-                          duration: const Duration(milliseconds: 260),
-                          curve: Curves.easeOutCubic,
-                        ),
+                        onStop: () {
+                          if (MediaQuery.disableAnimationsOf(context)) {
+                            _pages.jumpToPage(0);
+                          } else {
+                            _pages.animateToPage(
+                              0,
+                              duration: const Duration(milliseconds: 260),
+                              curve: Curves.easeOutCubic,
+                            );
+                          }
+                        },
                       ),
                     ],
                   ),
@@ -1409,7 +1418,7 @@ class _Message extends StatelessWidget {
   Widget build(BuildContext context) {
     final nb = Notebook.of(context);
     final style = Theme.of(context).textTheme;
-    final color = tone == _Tone.problem ? nb.margin : nb.pandan;
+    final color = tone == _Tone.problem ? nb.errorInk : nb.pandan;
     return Center(
       child: Padding(
         padding: const EdgeInsets.fromLTRB(spaceM, 24, spaceM, 24),

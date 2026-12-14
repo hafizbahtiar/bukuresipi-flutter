@@ -25,11 +25,17 @@ void main() {
   late ThemeController theme;
   late FakeAuthRepository repo;
 
-  Future<void> pump(WidgetTester t, [Widget page = const AccountPage()]) async {
+  Future<void> pump(
+    WidgetTester t, [
+    Widget page = const AccountPage(),
+    User user = testUser,
+  ]) async {
     SharedPreferences.setMockInitialValues({});
     locale = LocaleController(await SharedPreferences.getInstance());
     theme = ThemeController(await SharedPreferences.getInstance());
-    repo = FakeAuthRepository()..session = true;
+    repo = FakeAuthRepository()
+      ..session = true
+      ..meResult = user;
     final auth = AuthController(repo);
     await auth.restore();
     // A tall phone: the whole page (Name, Family rows included) without scrolling.
@@ -62,10 +68,13 @@ void main() {
     'the account page: who, email not confirmed yet (resend); sign out and the rest are in Settings',
     (t) async {
       await pump(t);
+      expect(find.text('Ali'), findsOneWidget);
+      expect(find.byKey(const ValueKey('account-saved')), findsOneWidget);
+      expect(find.byKey(const ValueKey('account-shopping')), findsOneWidget);
       expect(
-        find.text('Ali'),
-        findsNWidgets(2),
-      ); // the heading and the Name row
+        t.getTopLeft(find.byKey(const ValueKey('account-settings'))).dy,
+        lessThan(t.getTopLeft(find.byKey(const ValueKey('account-avatar'))).dy),
+      );
       expect(find.text('a@example.com'), findsOneWidget);
       // Not confirmed: a small "Verify" chip beside the email; tapping it sends the link again.
       expect(find.text('Verify'), findsOneWidget);
@@ -125,11 +134,14 @@ void main() {
 
   testWidgets('the name opens in a sheet that saves it', (t) async {
     await pump(t);
-    await t.tap(find.text('Name'));
+    await t.tap(find.byKey(const ValueKey('account-edit-name')));
     await t.pumpAndSettle();
     expect(t.takeException(), isNull); // Save beside Cancel lays out
     final rule = find.textContaining('never your email');
-    expect(t.widget<Text>(rule).maxLines, greaterThan(1)); // the name's rule wraps
+    expect(
+      t.widget<Text>(rule).maxLines,
+      greaterThan(1),
+    ); // the name's rule wraps
     await t.enterText(find.byType(TextField), 'Siti');
     await t.tap(find.widgetWithText(FilledButton, 'Save'));
     await t.pumpAndSettle();
@@ -160,13 +172,25 @@ void main() {
   testWidgets('a long email is cut with … and the chip stays on screen', (
     t,
   ) async {
-    await pump(t);
+    const address = 'a.very.long.email.address.for.small.phones@example.com';
+    await pump(
+      t,
+      const AccountPage(),
+      const User(
+        id: 'u-1',
+        email: address,
+        name: 'Ali',
+        role: 'user',
+        lang: 'ms',
+        emailVerified: false,
+      ),
+    );
     t.view.physicalSize = const Size(
       480,
       2800,
     ); // 240 dp: too narrow for the whole email
     await t.pump();
-    final email = t.widget<Text>(find.text('a@example.com'));
+    final email = t.widget<Text>(find.text(address));
     expect((email.maxLines, email.overflow), (1, TextOverflow.ellipsis));
     expect(t.takeException(), isNull); // no overflow stripe
     expect(t.getRect(find.text('Verify')).right, lessThanOrEqualTo(240));
@@ -174,7 +198,7 @@ void main() {
       text: TextSpan(text: email.data, style: email.style),
       textDirection: TextDirection.ltr,
       maxLines: 1,
-    )..layout(maxWidth: t.getSize(find.text('a@example.com')).width);
+    )..layout(maxWidth: t.getSize(find.text(address)).width);
     expect(
       p.didExceedMaxLines,
       isTrue,

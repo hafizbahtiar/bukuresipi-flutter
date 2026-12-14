@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/widgets/notebook.dart';
+import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../auth/presentation/auth_text.dart';
 import '../../domain/owner.dart';
@@ -50,14 +51,17 @@ class _OwnerUsersPageState extends State<OwnerUsersPage> {
     super.dispose();
   }
 
+  int _request = 0;
+
   Future<void> _load() async {
+    final request = ++_request;
     setState(() => _loading = true);
     try {
       final q = _search.text.trim();
       final users = await context.read<OwnerRepository>().listUsers(
         query: q.isEmpty ? null : q,
       );
-      if (mounted) {
+      if (mounted && request == _request) {
         setState(() {
           _users = users;
           _error = null;
@@ -65,9 +69,9 @@ class _OwnerUsersPageState extends State<OwnerUsersPage> {
         });
       }
     } catch (e) {
-      if (mounted) setState(() => _error = e);
+      if (mounted && request == _request) setState(() => _error = e);
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted && request == _request) setState(() => _loading = false);
     }
   }
 
@@ -88,6 +92,7 @@ class _OwnerUsersPageState extends State<OwnerUsersPage> {
             title: Text(l.ownerSendMessage),
             onTap: () => Navigator.pop(context, 'message'),
           ),
+          SectionHeader(l.ownerUserAccess),
           ListTile(
             key: const ValueKey('user-logout'),
             leading: Icon(Icons.logout, color: error),
@@ -108,6 +113,7 @@ class _OwnerUsersPageState extends State<OwnerUsersPage> {
               title: Text(l.ownerBan),
               onTap: () => Navigator.pop(context, 'ban'),
             ),
+          if (other) const Divider(indent: spaceM, endIndent: spaceM),
           if (other)
             ListTile(
               key: const ValueKey('user-delete'),

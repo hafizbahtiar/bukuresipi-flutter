@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/skeleton.dart';
 
 /// One fact on a card's bottom row: an icon and a short text ("4.6 (12)", "Says halal", "8 ingredients").
@@ -30,8 +31,10 @@ class FeedCard extends StatelessWidget {
     this.tag,
     this.tagIcon,
     this.drawing,
+    this.featured = false,
   });
 
+  final bool featured;
   final String kind;
   final String title;
   final String? subtitle;
@@ -74,6 +77,118 @@ class FeedCard extends StatelessWidget {
               ),
       ),
     );
+    final picture = photo?.call(placeholder) ?? placeholder;
+    if (featured) {
+      final size = MediaQuery.sizeOf(context);
+      final height = size.height < 480
+          ? 150.0
+          : (size.width * .63).clamp(186.0, 320.0);
+      return Material(
+        key: const ValueKey('feed-featured'),
+        borderRadius: BorderRadius.circular(spaceL),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Stack(
+            alignment: Alignment.bottomLeft,
+            children: [
+              Positioned.fill(child: picture),
+              ConstrainedBox(
+                constraints: BoxConstraints(minHeight: height),
+                child: Container(
+                  width: double.infinity,
+                  alignment: Alignment.bottomLeft,
+                  padding: const EdgeInsets.all(spaceM),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Colors.transparent, Color(0xEB08130B)],
+                    ),
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        kind.toUpperCase(),
+                        style: text.labelMedium?.copyWith(
+                          color: nb.kunyit,
+                          fontWeight: FontWeight.bold,
+                          letterSpacing: 1,
+                        ),
+                      ),
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: nb.hand.copyWith(
+                          color: Colors.white,
+                          fontSize: 34,
+                          height: 1.1,
+                        ),
+                      ),
+                      if (subtitle != null || facts.isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(top: spaceXs),
+                          child: Text(
+                            [
+                              ?subtitle,
+                              for (final f in facts) f.text,
+                            ].join(' · '),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.bodyMedium?.copyWith(
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+    if (MediaQuery.sizeOf(context).width < 360 ||
+        MediaQuery.textScalerOf(context).scale(14) > 21) {
+      return Material(
+        color: nb.paper,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: spaceS),
+            child: Row(
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(spaceM),
+                  child: SizedBox.square(dimension: 88, child: picture),
+                ),
+                const SizedBox(width: spaceM),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        kind.toUpperCase(),
+                        style: text.labelSmall?.copyWith(color: nb.pandan),
+                      ),
+                      Text(title, style: text.titleMedium),
+                      if (subtitle case final s? when s.isNotEmpty)
+                        Text(s, style: text.bodySmall),
+                      if (tag != null) Text(tag!, style: text.bodySmall),
+                      for (final f in facts) _Fact(f),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+    }
     return Material(
       color: nb.paper,
       shape: RoundedRectangleBorder(
@@ -91,7 +206,7 @@ class FeedCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  photo?.call(placeholder) ?? placeholder,
+                  picture,
                   if (tag case final t?)
                     Positioned(
                       left: 8,

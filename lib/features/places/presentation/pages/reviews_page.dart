@@ -358,7 +358,7 @@ class _ReviewCard extends StatelessWidget {
                   padding: const EdgeInsets.only(left: 8),
                   child: Text(
                     l.reviewHidden,
-                    style: text.bodySmall?.copyWith(color: nb.margin),
+                    style: text.bodySmall?.copyWith(color: nb.errorInk),
                   ),
                 ),
             ],

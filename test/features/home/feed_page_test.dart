@@ -34,6 +34,7 @@ void main() {
     WidgetTester t, {
     bool located = true,
     int community = 1,
+    bool withCover = false,
     RatingSummary? rating,
     UpdateGate? update,
     bool empty = false, // no restaurants nearby, no recipes
@@ -68,7 +69,16 @@ void main() {
     places.marketResults = markets;
     recipes = FakeRecipes()
       ..communityList = [
-        recipe(id: 'c-1', name: 'Kek Batik Viral'),
+        if (withCover)
+          Recipe(
+            id: 'c-1',
+            name: 'Kek Batik Viral',
+            createdAt: DateTime.utc(2026),
+            cover: 'cover-1',
+            ingredientCount: 4,
+          )
+        else
+          recipe(id: 'c-1', name: 'Kek Batik Viral'),
         for (var i = 2; i <= community; i++)
           recipe(id: 'c-$i', name: 'Resipi $i'),
       ]
@@ -150,6 +160,36 @@ void main() {
   ];
 
   testWidgets(
+    'the lead photo appears once and returns to the grid when filtered',
+    (t) async {
+      await pump(t, withCover: true);
+      t.view.devicePixelRatio = 1;
+      for (final width in [390.0, 320.0, 1280.0]) {
+        t.view.physicalSize = Size(width, 844);
+        await t.pumpAndSettle();
+        final hero = find.byKey(const ValueKey('feed-featured'));
+        expect(hero, findsOneWidget);
+        expect(find.byKey(const ValueKey('feed-recipe-c-1')), findsOneWidget);
+        if (width < 600) {
+          expect(t.getSize(hero).width, width - 32);
+        } else {
+          expect(t.getSize(hero).width, lessThan(width - 32));
+          expect(
+            t.getTopLeft(find.byKey(const ValueKey('feed-dish-d-1'))).dy,
+            t.getTopLeft(hero).dy,
+          );
+        }
+        expect(t.takeException(), isNull);
+      }
+      await t.tap(find.byKey(const ValueKey('feed-kind-recipes')));
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('feed-featured')), findsNothing);
+      expect(find.text('Kek Batik Viral'), findsOneWidget);
+      expect(find.byKey(const ValueKey('feed-cuisine')), findsNothing);
+    },
+  );
+
+  testWidgets(
     'one grid: community recipes, then dishes; every 4th card a nearby restaurant (nearest first) tagged Near me',
     (t) async {
       await pump(t, community: 3);
@@ -214,7 +254,7 @@ void main() {
       await t.tap(find.byKey(const ValueKey('feed-cuisine-any')));
       await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('feed-place-b-2')), findsOneWidget);
-      expect(find.text(l.feedCuisine), findsOneWidget);
+      expect(find.byTooltip(l.bookFilter), findsOneWidget);
     },
   );
 
@@ -303,6 +343,8 @@ void main() {
     testWidgets('a filter on: no card', (t) async {
       await pump(t, markets: [market('a', 100, allDay)]);
       expect(find.byKey(const ValueKey('feed-markets')), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('feed-cuisine')));
+      await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('feed-halal')));
       await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('feed-markets')), findsNothing);
@@ -315,6 +357,24 @@ void main() {
       expect(find.byKey(const ValueKey('feed-markets')), findsNothing);
       expect(find.text('Warung Pak Ali'), findsOneWidget);
     });
+
+    testWidgets(
+      'the first row of photos comes before Pasar and What can I cook?; the rest after',
+      (t) async {
+        await pump(t, community: 6, markets: [market('a', 100, allDay)]);
+        double top(Finder f) => t.getTopLeft(f).dy;
+        final cards = find.byType(FeedCard);
+        final pasar = top(find.byKey(const ValueKey('feed-markets')));
+        final pantry = top(find.byKey(const ValueKey('feed-pantry')));
+        final rows = {
+          for (final e in cards.evaluate())
+            t.getTopLeft(find.byWidget(e.widget)).dy,
+        }.toList()..sort();
+        expect(rows.first, lessThan(pasar));
+        expect(pasar, lessThan(pantry));
+        expect(rows[1], greaterThan(pantry));
+      },
+    );
   });
 
   testWidgets('an expired JAKIM certificate is no JAKIM tag', (t) async {

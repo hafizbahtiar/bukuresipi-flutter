@@ -11,6 +11,35 @@ import '../../fakes.dart';
 import '../receipts/receipts_fixtures.dart';
 
 void main() {
+  testWidgets(
+    'a short parent that consumed the keyboard inset leaves room for receipts',
+    (t) async {
+      addTearDown(t.view.reset);
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(600, 320);
+      t.view.padding = const FakeViewPadding(top: 24);
+      t.view.viewInsets = const FakeViewPadding(bottom: 160);
+      await t.pumpWidget(
+        MultiProvider(
+          providers: [
+            Provider<ReceiptsRepository>.value(value: FakeReceipts()),
+            ChangeNotifierProvider(
+              create: (_) => AuthController(FakeAuthRepository()),
+            ),
+          ],
+          child: const MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(body: ReceiptsTab()),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(t.getSize(find.byType(PageView)).height, greaterThan(0));
+    },
+  );
+
   testWidgets('the Receipts tab: spending first, Calories one switch away', (
     t,
   ) async {
@@ -45,10 +74,10 @@ void main() {
       ),
     );
     await t.pumpAndSettle();
-    expect(find.text('Receipts and spending'), findsOneWidget);
+    expect(find.text('Receipts and calories'), findsOneWidget);
     expect(find.text('Calories'), findsWidgets);
 
-    // One page: the switch changes what is under it (the hidden side is kept, offstage) and the title.
+    // One page: the switch changes what is under it (the hidden side is kept, offstage) while the title stays in place.
     expect(find.text('900 / 2000 kcal'), findsNothing);
     expect(find.byKey(const ValueKey('spend-chart')), findsOneWidget);
 
@@ -60,7 +89,7 @@ void main() {
 
     await t.tap(find.text('Receipts').first);
     await t.pumpAndSettle();
-    expect(find.text('Receipts and spending'), findsOneWidget);
+    expect(find.text('Receipts and calories'), findsOneWidget);
     expect(find.byKey(const ValueKey('spend-chart')), findsOneWidget);
   });
 
@@ -153,7 +182,7 @@ void main() {
 
     await t.fling(find.text('900 / 2000 kcal'), const Offset(300, 0), 1000);
     await t.pumpAndSettle();
-    expect(find.text('Receipts and spending'), findsOneWidget);
+    expect(find.text('Receipts and calories'), findsOneWidget);
     expect(find.byKey(const ValueKey('spend-chart')), findsOneWidget);
   });
 }

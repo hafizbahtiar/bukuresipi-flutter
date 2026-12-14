@@ -42,6 +42,53 @@ Widget app({
 );
 
 void main() {
+  testWidgets(
+    'Saved keeps the recipe open when a tablet folds, then Back restores its list',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(1280, 800);
+      addTearDown(t.view.reset);
+      final recipes = RecipesController(
+        FakeRecipes()
+          ..recipes = [recipe()]
+          ..detailResult = recipeDetail(servings: 4),
+      );
+      final places = PlacesController(FakePlaces());
+      await places.load();
+      await recipes.load();
+      await t.pumpWidget(
+        app(
+          providers: [
+            ChangeNotifierProvider.value(value: places),
+            ChangeNotifierProvider.value(value: recipes),
+            ChangeNotifierProvider(
+              create: (_) =>
+                  RecentShares(FakeShares(), onFinished: () async {}),
+            ),
+          ],
+          home: const SavedBrowser(),
+        ),
+      );
+      await t.pumpAndSettle();
+      await t.tap(find.byType(RecipeTile));
+      await t.pumpAndSettle();
+      expect(
+        t.getRect(find.byType(RecipeTile)).right,
+        lessThanOrEqualTo(t.getRect(find.byType(RecipeDetailPage)).left),
+      );
+      await t.tap(find.byKey(const ValueKey('recipe-serves-more')));
+      await t.pumpAndSettle();
+      t.view.physicalSize = const Size(390, 844);
+      await t.pumpAndSettle();
+      expect(find.byType(RecipeTile), findsNothing);
+      expect(find.text('Serves 5'), findsOneWidget);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(find.byType(RecipeTile), findsOneWidget);
+      expect(find.byType(RecipeDetailPage), findsNothing);
+    },
+  );
+
   testWidgets('the book lists places and recipes together, newest first', (
     t,
   ) async {

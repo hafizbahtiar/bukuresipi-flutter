@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -13,6 +14,7 @@ import '../../../auth/presentation/auth_controller.dart';
 import '../../../auth/presentation/auth_text.dart';
 import '../../domain/receipt.dart';
 import '../../domain/receipts_repository.dart';
+import '../widgets/ledger_layout.dart';
 import '../widgets/calorie_chart.dart';
 import 'meal_page.dart';
 
@@ -125,8 +127,8 @@ class CaloriesSectionState extends State<CaloriesSection> {
           return const SliverToBoxAdapter(child: SkeletonRows(rows: 4));
         }
         final (today, days) = data;
-        return SliverMainAxisGroup(
-          slivers: [
+        return LedgerLayout(
+          summary: [
             SliverToBoxAdapter(
               key: const ValueKey('calories-header'),
               child: _Header(
@@ -137,6 +139,8 @@ class CaloriesSectionState extends State<CaloriesSection> {
                 onTarget: () => _setTarget(today.target),
               ),
             ),
+          ],
+          activity: [
             SliverToBoxAdapter(
               child: _DayItems(
                 today: today,
@@ -209,7 +213,8 @@ class _Header extends StatelessWidget {
             target == null
                 ? l.caloriesKcal('${today.eatenKcal}')
                 : l.caloriesTodayOf('${today.eatenKcal}', '$target'),
-            style: text.headlineSmall?.copyWith(
+            style: text.headlineMedium?.copyWith(
+              color: nb.pandanDeep,
               fontWeight: FontWeight.w800,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
@@ -220,11 +225,25 @@ class _Header extends StatelessWidget {
               borderRadius: BorderRadius.circular(999),
               child: LinearProgressIndicator(
                 value: (today.eatenKcal / target).clamp(0, 1).toDouble(),
-                minHeight: 6,
+                minHeight: spaceS,
                 color: today.eatenKcal > target ? nb.margin : nb.pandan,
                 backgroundColor: nb.mist,
               ),
             ),
+            const SizedBox(height: spaceS),
+            if (today.unknownEaten == 0)
+              Text(
+                today.eatenKcal > target
+                    ? l.spendingBudgetOver(
+                        l.caloriesKcal('${today.eatenKcal - target}'),
+                      )
+                    : l.spendingBudgetLeft(
+                        l.caloriesKcal('${target - today.eatenKcal}'),
+                      ),
+                style: text.titleSmall?.copyWith(
+                  color: today.eatenKcal > target ? nb.errorInk : nb.pandanDeep,
+                ),
+              ),
           ],
           if (today.macros case final m?)
             Padding(

@@ -105,7 +105,7 @@ Future<void> showActionSheet(
               leading: Icon(a.icon, color: a.danger ? nb.margin : null),
               title: Text(
                 a.label,
-                style: a.danger ? TextStyle(color: nb.margin) : null,
+                style: a.danger ? TextStyle(color: nb.errorInk) : null,
               ),
               enabled: a.onTap != null,
               onTap: () {

@@ -3,6 +3,9 @@ import 'package:bukuresipi_flutter/features/auth/presentation/auth_controller.da
 import 'package:bukuresipi_flutter/features/owner/domain/owner.dart';
 import 'package:bukuresipi_flutter/features/owner/domain/owner_repository.dart';
 import 'package:bukuresipi_flutter/features/owner/presentation/pages/owner_place_page.dart';
+import 'package:bukuresipi_flutter/features/owner/presentation/pages/owner_place_photo_flight.dart';
+import 'package:bukuresipi_flutter/features/places/presentation/widgets/cover_picker_sheet.dart'
+    show BranchPhoto;
 import 'package:bukuresipi_flutter/features/places/domain/market.dart';
 import 'package:bukuresipi_flutter/features/places/domain/place.dart';
 import 'package:bukuresipi_flutter/features/places/domain/rating.dart';
@@ -28,7 +31,7 @@ void main() {
   });
 
   /// The page is pushed from a home screen, so "pops back" can be seen.
-  Future<void> pump(WidgetTester t) async {
+  Future<void> pump(WidgetTester t, {OwnerBranchPreview? preview}) async {
     t.view.physicalSize = const Size(1080, 2400);
     t.view.devicePixelRatio = 2.6;
     addTearDown(t.view.reset);
@@ -68,7 +71,8 @@ void main() {
                 key: const ValueKey('home-open'),
                 onPressed: () => Navigator.of(c).push(
                   MaterialPageRoute<void>(
-                    builder: (_) => const OwnerPlacePage(branchId: 'b-1'),
+                    builder: (_) =>
+                        OwnerPlacePage(branchId: 'b-1', preview: preview),
                   ),
                 ),
                 child: const Text('open'),
@@ -104,7 +108,7 @@ void main() {
         ),
       );
       await pump(t);
-      // The photo bar's title and the header's handwritten name; no cover = the short banner, no photo.
+      // The photo bar's title and the header's handwritten name; the branch has its own photo, not a ShareFill.
       expect(find.text('Nasi Kandar Pelita'), findsNWidgets(2));
       expect(find.byType(ShareFill), findsNothing);
       expect(find.text('Jalan Ampang 1'), findsOneWidget);
@@ -127,6 +131,48 @@ void main() {
       expect(find.text('Jalan Ampang 2'), findsOneWidget);
     },
   );
+
+  testWidgets('only a shared cover has the parent photo Hero', (t) async {
+    const preview = OwnerBranchPreview(
+      branch: OwnerPlace(branchId: 'b-1', placeId: 'r-1', name: 'Pelita'),
+      placeCover: 'photo',
+    );
+    owner.placeDetail = ownerPlaceDetail(
+      parentCover: 'photo',
+      branchCover: null,
+    );
+    await pump(t, preview: preview);
+    expect(find.byType(ShareFill), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Hero && w.tag == ownerPlacePhotoTag('r-1'),
+      ),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a branch cover takes precedence and has no shared Hero', (
+    t,
+  ) async {
+    const preview = OwnerBranchPreview(
+      branch: OwnerPlace(
+        branchId: 'b-1',
+        placeId: 'r-1',
+        name: 'Pelita',
+        cover: 'branch-c-1',
+      ),
+      placeCover: 'photo',
+    );
+    owner.placeDetail = ownerPlaceDetail(parentCover: 'photo');
+    await pump(t, preview: preview);
+    expect(t.widget<BranchPhoto>(find.byType(BranchPhoto)).cover, 'branch-c-1');
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is Hero && w.tag == ownerPlacePhotoTag('r-1'),
+      ),
+      findsNothing,
+    );
+  });
 
   testWidgets('a failed read shows the error, not an empty page', (t) async {
     owner.placeError = Exception('x');

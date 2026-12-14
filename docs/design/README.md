@@ -1,5 +1,7 @@
 # Responsive design documents
 
+See the [13 December 2026 design review in Malay](./2026-12-13-all-devices.md) for page-by-page recommendations and the [interactive preview](./2026-12-13-preview.html) for selected flows. The device notes below describe the 10 December snapshot.
+
 Written 2026-12-10 from the app's code and the makers' published specifications; nothing here was checked on a device. One folder per feature; one document per device type. Read the [phone](./home/2026-12-10-phone.md) document of a feature first: every other device document says how it differs.
 
 ## Breakpoints

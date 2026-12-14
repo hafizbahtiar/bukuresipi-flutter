@@ -84,7 +84,7 @@ class _OwnerIngredientListPageState extends State<OwnerIngredientListPage> {
                   onRefresh: _load,
                   child: ListView.builder(
                     padding: const EdgeInsets.only(bottom: spaceL),
-                    itemCount: shown.length + 1,
+                    itemCount: shown.length + 2,
                     itemBuilder: (context, i) {
                       if (i == 0) {
                         return Padding(
@@ -106,7 +106,32 @@ class _OwnerIngredientListPageState extends State<OwnerIngredientListPage> {
                           ),
                         );
                       }
-                      final r = shown[i - 1];
+                      if (i == 1) {
+                        return Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: spaceM,
+                            vertical: spaceS,
+                          ),
+                          child: OverflowBar(
+                            alignment: MainAxisAlignment.spaceBetween,
+                            overflowAlignment: OverflowBarAlignment.start,
+                            children: [
+                              Text(
+                                shown.isEmpty && q.isNotEmpty
+                                    ? l.ownerNoMatch
+                                    : l.ownerSearchCount(shown.length),
+                                style: Theme.of(context).textTheme.labelLarge,
+                              ),
+                              if (q.isNotEmpty)
+                                TextButton(
+                                  onPressed: () => setState(_search.clear),
+                                  child: Text(l.ownerClearQuery),
+                                ),
+                            ],
+                          ),
+                        );
+                      }
+                      final r = shown[i - 2];
                       return Padding(
                         padding: const EdgeInsets.only(bottom: spaceXs),
                         child: BaseTile(
@@ -120,7 +145,9 @@ class _OwnerIngredientListPageState extends State<OwnerIngredientListPage> {
                           trailing: const Icon(Icons.chevron_right),
                           onTap: () async {
                             await context.push('/owner/ingredient/${r.id}');
-                            _load(); // a rename, a split or a new name
+                            if (mounted) {
+                              _load();
+                            } // a rename, a split or a new name
                           },
                         ),
                       );

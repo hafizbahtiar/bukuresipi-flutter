@@ -407,6 +407,7 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
     return Scaffold(
       body: GestureDetector(
         // A tap off the note closes the keyboard.
+        excludeFromSemantics: true,
         onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
         child: DetailTabs(
           coverBar: coverBar,

@@ -1,0 +1,904 @@
+<!doctype html>
+<html lang="ms">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bukuresipi · Cadangan reka bentuk</title>
+<style>
+@font-face{font-family:Familjen;src:url("../../store/screens/assets/fonts/FamiljenGrotesk.ttf") format("truetype");font-weight:400 700}
+@font-face{font-family:Caveat;src:url("../../store/screens/assets/fonts/Caveat.ttf") format("truetype");font-weight:400 700}
+*{box-sizing:border-box}
+body{margin:0;background:#f4f6f1;color:#17231b;font:16px/1.35 Familjen,system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+button,input,select{font:inherit;color:inherit}
+button{background:none;border:0;padding:0;cursor:pointer;text-align:inherit;display:inline-flex;align-items:center;justify-content:center;gap:8px;line-height:1.2;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
+button:active{opacity:.78}
+button:disabled{opacity:.42;cursor:default}
+:focus-visible{outline:3px solid #ce8700;outline-offset:-3px}
+svg{width:23px;height:23px;flex:none;display:block}
+h1,h2,h3,p,figure{margin:0}
+strong,b{font-weight:650}
+small{font-size:14px}
+[hidden]{display:none!important}
+header{background:white;min-height:74px;display:flex;align-items:center;gap:20px;padding:12px 3vw;border-bottom:1px solid #dfe7dd}
+.brand{display:flex;align-items:center;gap:10px;font:700 30px/1 Caveat,cursive;color:#1f4a29}
+.brand img{width:42px;height:42px;padding:7px;border-radius:13px;background:#235432}
+header .tag{padding-left:20px;border-left:1px solid #dfe7dd;color:#4a5a4f;font-size:14px}
+.controls{margin-left:auto;display:flex;align-items:center;gap:12px}
+.controls button,.selector{border-radius:12px;border:1px solid #d2ddd2;min-height:42px;padding:0 13px;background:white;font-weight:550;font-size:14px;display:flex;align-items:center;gap:9px}
+.controls svg{width:19px;height:19px}
+.controls button[aria-pressed=true]{background:#214d30;color:white;border-color:#214d30}
+select{background:transparent;border:none;max-width:100%;cursor:pointer;padding:9px 0}
+main{display:grid;grid-template-columns:260px minmax(0,1fr);min-height:calc(100dvh - 74px)}
+aside{padding:26px 20px;display:flex;flex-direction:column;gap:16px;background:#fff;border-right:1px solid #dfe7dd}
+.eyebrow{font-size:12px;letter-spacing:.1em;font-weight:700;text-transform:uppercase;color:#617369}
+aside .eyebrow{padding-left:13px}
+#menu{display:grid;gap:3px}
+#menu button{min-height:42px;padding:6px 13px;border-radius:12px;font-size:15px;justify-content:flex-start;gap:12px;position:relative}
+#menu button svg{width:20px;height:20px}
+#menu button[aria-current=true]{background:#e9f2e8;font-weight:700;color:#205631}
+#menu button:hover,.controls button:not([aria-pressed=true]):hover{background:#f1f4ee}
+aside footer{margin-top:auto;color:#536158;font-size:13px;padding:12px 13px 0;border-top:1px solid #e1e8df}
+aside footer a{display:block;font-weight:650;color:#275b36;margin-bottom:7px}
+#workspace{background-image:radial-gradient(#21472b14 .8px,transparent .8px);background-size:17px 17px;display:flex;flex-direction:column;align-items:center;justify-content:center;min-width:0;gap:18px;padding:20px;position:relative}
+#mat{box-sizing:content-box;position:relative;border:6px solid #19231e;border-radius:32px;box-shadow:0 24px 50px -16px #1028194f,0 1px 1px #ffffff88 inset;background:#19231e;overflow:hidden}
+#hint{color:#3b5141;font-size:15px;line-height:1.4;text-align:center;max-width:620px;text-wrap:balance}
+#pick{display:none}
+@media(max-width:960px),(max-height:730px){
+  header{gap:10px;padding:10px 16px;min-height:64px;flex-wrap:wrap}
+  main{display:block;min-height:auto}aside{display:none}#pick{display:block}
+  header .tag{display:none}#workspace{padding:16px 10px;gap:14px}
+  .controls{gap:7px}.controls button,.controls .selector{padding:0 10px}
+}
+@media(max-width:700px){
+  .brand{font-size:25px}.brand img{width:34px;height:34px}
+  .controls{width:100%}.controls button span,.controls .selector svg{display:none}
+  .controls button{width:40px;flex:none}.controls .selector{flex:1;min-width:0}
+  #pick{margin-left:auto;width:40%;font-size:15px}#hint{font-size:14px}
+}
+body.raw :is(header,aside,#hint){display:none}
+body.raw main,body.raw #workspace,body.raw #mat{display:block;padding:0;margin:0;width:100%;height:100dvh;min-height:0;border:0;border-radius:0;box-shadow:none}
+#app{--paper:white;--ink:#17231b;--muted:#4a5a4f;--rule:#cfe0f1;--red:#d23c35;--green:#2f6b3b;--deep:#1f4a29;--mist:#edf4ec;--yellow:#f6c945;--line:#dfe7dd;--soft:#f5f7f3;--glass:#ffffffed;--on:#fff;--glow:0 3px 14px #122a1817;--edge:20px;position:absolute;inset:0;transform-origin:0 0;background:var(--paper);color:var(--ink);display:flex;flex-direction:row;overflow:hidden;isolation:isolate}
+#app.dark{--paper:#131a15;--ink:#e6ede7;--muted:#a3b2a7;--rule:#33475c;--red:#e0726c;--green:#7fbf8a;--deep:#a6d7ae;--mist:#1c3021;--line:#2a3c30;--soft:#1d2920;--glass:#1c271fef;--on:#112716;--glow:0 4px 12px #0003;color-scheme:dark}
+#app.narrow{--edge:16px}
+#app.wide{--edge:32px}
+#view{position:relative;flex:1;min-width:0;overflow:hidden}
+.scroller{height:100%;overflow:auto;overscroll-behavior:contain;scrollbar-width:none;padding-bottom:36px}
+.scroller::-webkit-scrollbar,.scroll::-webkit-scrollbar{display:none}
+#app:not(.rail) .root{padding-bottom:110px}
+.read{width:min(100%,720px);margin:0 auto}
+.pad{padding-inline:var(--edge)}
+.hstack,.top,.line,.actions,.row,.stepper,.pill,.search,.section{display:flex;align-items:center}
+.hstack,.actions{gap:8px}
+.top{min-height:82px;gap:0;padding:10px calc(var(--edge) - 10px) 4px var(--edge)}
+.top.back{padding-left:calc(var(--edge) - 12px);gap:6px;min-height:72px}
+.top h1,.hand{font:700 37px/1.08 Caveat,cursive;color:var(--deep);letter-spacing:-.02em;position:relative;isolation:isolate}
+.top h1:after{content:"";display:block;background:var(--yellow);height:9px;left:1%;right:-3%;border-radius:95% 20% 85% 30%;transform:rotate(-2deg);position:absolute;bottom:2px;z-index:-1;opacity:.73}
+.dark .top h1:after{opacity:.32}
+.top h1.long{font-size:31px}
+.narrow .top{min-height:66px}.narrow .top h1{font-size:31px}.narrow .top h1.long{font-size:27px}
+.short .top{min-height:58px}
+.grow{flex:1;min-width:0}
+.ic{width:48px;height:48px;flex:none;position:relative;border-radius:50%;color:var(--deep)}
+.ic.dot:after{content:"";position:absolute;right:10px;top:8px;background:var(--red);box-shadow:0 0 0 2px var(--paper);height:7px;width:7px;border-radius:50%}
+.ic:hover,.row:hover,.line:hover{background:var(--mist)}
+.search{border:1px solid var(--line);border-radius:18px;padding-left:14px;background:var(--soft);height:52px;gap:10px;color:var(--muted);margin:6px 0}
+.search input{flex:1;min-width:0;border:none;background:transparent;outline:0;color:var(--ink);width:100%;font-size:16px}
+.search input::placeholder{color:var(--muted);opacity:1}
+.search:focus-within{box-shadow:0 0 0 2px var(--green)}
+.search .ic:before{content:"";position:absolute;left:0;top:12px;height:24px;border-left:1px solid var(--line)}
+.search svg{width:21px;height:21px}
+.tabs{display:flex;align-items:center;gap:28px;position:relative;overflow:auto;scrollbar-width:none;margin-bottom:14px}
+.tabs button,.switch button{color:var(--muted);font-weight:550;min-height:48px;position:relative;white-space:nowrap;flex:none}
+.tabs button[aria-pressed=true]{font-weight:700;color:var(--deep)}
+.switch{display:flex;background:var(--mist);border-radius:16px;padding:4px;gap:3px;margin:12px 0;overflow:auto;scrollbar-width:none}
+.switch button{flex:1 0 auto;padding:0 10px;min-height:48px;font-size:15px;border-radius:13px}
+.switch button[aria-pressed=true]{color:var(--deep);font-weight:700}
+.switch svg{width:19px;height:19px}
+.section{margin:20px 0 8px;gap:12px;justify-content:space-between}
+h2{font-size:22px;line-height:1.16;letter-spacing:-.02em}
+h3{font-size:18px;font-weight:650;line-height:1.25}
+.sub,small{color:var(--muted);font-weight:450;line-height:1.35}
+.sub{font-size:15px}
+.num{font-variant-numeric:tabular-nums}
+.text{color:var(--green);font-weight:650;font-size:15px;min-height:48px}
+.text svg{width:18px}
+.primary,.secondary{padding:12px 18px;min-height:48px;flex:1;border-radius:15px;font-weight:650;gap:10px;line-height:1.25}
+.primary{background:var(--green);color:var(--on)}
+.secondary{background:var(--mist);color:var(--deep)}
+.primary svg,.secondary svg{width:20px;height:20px}
+.full{width:100%}
+.bubble{border-radius:15px;width:44px;height:44px;flex:none;display:inline-grid;place-items:center;color:var(--green);background:var(--mist)}
+.row{width:100%;gap:13px;text-align:left;min-height:68px;justify-content:flex-start;padding:10px 0;border-bottom:1px solid var(--line)}
+.row .grow,.line .grow{display:grid;gap:3px;overflow-wrap:anywhere}
+.row .grow b,.line .grow b{font-size:17px}
+.row>svg:last-child,.line>svg:last-child{color:var(--muted);width:19px}
+.pill{width:fit-content;gap:5px;background:var(--mist);color:var(--deep);border-radius:30px;font-size:13px;font-weight:600;line-height:1.3;padding:5px 10px}
+.pill svg{width:15px;height:15px}
+.empty{padding:40px 8px;text-align:center;color:var(--muted)}
+.empty b{display:block;color:var(--ink);font-size:19px}
+/* Navigasi dan menu */
+#nav{position:absolute;z-index:4;bottom:16px;left:50%;transform:translateX(-50%);width:min(calc(100% - 32px),360px);padding:6px;display:flex;align-items:center;justify-content:space-between;background:var(--glass);border:1px solid var(--line);border-radius:40px;box-shadow:0 8px 30px #112a1b24,0 1px 4px #112a1b0a;backdrop-filter:blur(18px)}
+#nav button{flex:1;min-width:48px;min-height:50px;color:var(--muted);border-radius:50px}
+#nav button[aria-current=true]{color:var(--deep)}
+#nav .plus{background:var(--green);color:var(--on);min-height:48px;flex:0 0 48px;margin:0 5px;border-radius:50%;box-shadow:0 2px 6px #2056273a}
+.plus svg{width:25px;height:25px}
+#nav button[aria-current=true] svg{stroke-width:2.4}
+#nav button,.switch button,.tabs button{position:relative;isolation:isolate}
+.activeMark{position:absolute;inset:0;z-index:-1;background:var(--mist);border-radius:inherit;pointer-events:none}
+.switch .activeMark{background:var(--paper);box-shadow:0 1px 3px #10281912}
+.tabs .activeMark{top:auto;bottom:1px;height:3px;border-radius:8px;background:var(--green)}
+.rail #nav{position:static;transform:none;border:0;border-right:1px solid var(--line);border-radius:0;width:80px;flex:none;background:var(--soft);flex-direction:column;justify-content:center;gap:14px;box-shadow:none}
+.rail #nav button{flex:none;width:52px}.rail #nav .plus{width:48px}
+#layer{position:absolute;inset:0;display:flex;align-items:flex-end;justify-content:center;z-index:10;--p:0;--clip:calc((1 - min(1,var(--p) / .4)) * 50%);background:rgb(5 20 10 / calc(.38 * var(--p)))}
+#panel{width:min(640px,100% - 24px);max-height:calc(100% - 32px);overflow:auto;background:var(--paper);border-radius:28px;margin-bottom:12px;padding:0 20px 20px;clip-path:inset(calc((1 - var(--p)) * 100%) var(--clip) 0 round 28px);scrollbar-width:none}
+#layer.form #panel{border-radius:24px 24px 0 0;width:min(640px,100%);margin:0;clip-path:none;transform:translateY(calc((1 - var(--p)) * 100%))}
+.handle{width:100%;height:30px;display:flex;align-items:center;justify-content:center;touch-action:none;cursor:grab}
+.handle:after{content:"";width:40px;height:5px;background:var(--muted);border-radius:8px;opacity:.32}
+#panel .row{flex-shrink:0}
+#panel h2{font:700 31px/1.15 Caveat;color:var(--deep)}
+#panel .row:last-child{border-bottom:none}
+#panel .actions{margin-top:14px}
+#panel .field{width:100%;background:var(--paper);border:1px solid var(--muted);border-radius:14px;padding:14px;margin:8px 0 18px;font-size:17px}
+#notice{position:absolute;z-index:6;left:50%;transform:translateX(-50%);bottom:92px;border-radius:16px;color:var(--paper);background:var(--ink);font-size:15px;line-height:1.35;padding:12px 18px;max-width:90%;width:max-content;box-shadow:var(--glow);pointer-events:none}
+.rail #notice{bottom:24px}
+/* Suapan */
+.feed{max-width:1120px;margin:auto}
+.featured,.cover{position:relative;overflow:hidden;display:block;width:100%;isolation:isolate}
+.featured{height:245px;border-radius:23px;color:white;text-align:left}
+.featured img,.cover img,.profile img{object-fit:cover;width:100%;height:100%;display:block}
+.featured:after,.cover:after{content:"";position:absolute;inset:0;background:linear-gradient(0deg,rgba(10,15,7,.81),rgba(10,15,7,.25) 38%,transparent 70%);pointer-events:none}
+.featured .caption{position:absolute;z-index:1;bottom:19px;left:20px;right:16px;display:grid;gap:5px}
+.featured .caption b{font:700 34px/1.04 Caveat,cursive;text-shadow:0 2px 5px #0002}
+.featured .cap,.card .cap{display:flex;align-items:center;gap:7px;text-transform:uppercase;letter-spacing:.09em;font-size:12px;font-weight:700}
+.featured .cap{color:#ffe59a}
+.featured .meta{font-size:15px}
+.featured .meta svg{width:17px;height:17px}
+.short .featured,.short .cover{height:142px}
+.narrow .featured{height:189px}.narrow .featured .caption b{font-size:29px}
+.short .featured .cap{display:none}
+.pantry{background:var(--mist);border-radius:18px;width:100%;padding:13px;gap:12px;margin:14px 0 20px;justify-content:flex-start}
+.pantry .bubble{background:var(--paper);color:var(--deep)}
+.pantry b{font-size:17px;color:var(--deep)}
+.pantry>span.grow{text-align:left;display:grid;gap:3px}
+.pantry>svg{color:var(--green);width:18px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(45%,200px),1fr));gap:20px 14px}
+.card{display:flex;flex-direction:column;justify-content:flex-start;align-items:stretch;text-align:left;gap:9px;min-width:0}
+.card img{display:block;aspect-ratio:1.42;width:100%;object-fit:cover;border-radius:18px}
+.card .cap{color:var(--green);font-size:11px}
+.card b{font-size:18px;letter-spacing:-.02em}
+.card .details{display:grid;gap:4px}
+.narrow .cards{grid-template-columns:1fr;gap:14px}
+.narrow .card{flex-direction:row;gap:14px;align-items:center}
+.narrow .card img{width:90px;aspect-ratio:1}
+.rail .featured{height:300px}
+.wide .feed #matches.mix{display:grid;grid-template-columns:1.15fr 1fr;gap:18px 24px;align-items:start}
+.wide .mix .featured{height:365px}
+.wide .mix .caption b{font-size:40px}
+.wide .mix .pantry{grid-column:1;grid-row:2;margin:0}
+.wide .mix>div{grid-column:2;grid-row:1/3}
+.wide .mix .cards{grid-template-columns:1fr 1fr}
+.wide .mix .card img{aspect-ratio:1.17}
+.wide:not(.short) .feed .top{margin-top:18px}
+.short .featured,.short.rail .featured,.short .cover,.short.narrow .cover{height:135px}
+.short .top,.short .top.back{min-height:54px;padding-top:2px}
+.short .search{margin-block:0;height:48px}
+.short .tabs{margin-bottom:7px}
+.short.narrow .featured{height:122px}
+.short.narrow .featured .caption{bottom:12px}
+.short.narrow .featured .caption b{font-size:26px}
+.short.narrow .mapSearch{top:8px}
+.narrow .detail .secondary{padding-inline:8px}
+.narrow .plot.months>span:nth-child(even):not(:last-child) i{display:none}
+/* Buku */
+.book{position:relative;width:min(100%,720px);margin:auto;min-height:100%;isolation:isolate;padding-bottom:36px}
+.scroller:has(>.book){padding-bottom:0}
+.book:before{content:"";width:3px;border-inline:1px solid var(--red);opacity:.7;position:absolute;top:0;bottom:0;left:46px;z-index:-1}
+.book .top{background:var(--paper)}
+.book .tabs{gap:24px;margin:0;padding-left:66px;border-bottom:1px solid var(--rule)}
+.book .tabs button{min-height:55px}
+.book .search{margin:0;background:none;border:0;border-radius:0;border-bottom:1px solid var(--rule);padding:0 10px 0 12px;height:62px;gap:32px}
+.book .search input{font-size:16px}
+.book .search .ic:before{display:none}
+.line{position:relative;padding:15px 18px 15px 0;border-bottom:1px solid var(--rule);min-height:74px;width:100%;text-align:left;gap:13px}
+.line .mark{color:var(--green);flex:none;width:53px;display:grid;place-items:center;padding-right:6px}
+.line .mark svg{width:21px;height:21px}
+.line .grow{gap:6px}
+.line .grow b{font-size:18px;letter-spacing:-.01em}
+.snap{width:77px;height:81px;transform:rotate(4deg);position:relative;border:3px solid white;border-bottom:7px solid white;box-shadow:0 2px 5px #19231e38;flex:none}
+.snap img{object-fit:cover;width:100%;height:100%}
+.snap:after{content:"";position:absolute;top:-8px;left:18%;width:60%;height:15px;background:#f8d980ce;clip-path:polygon(0 0,100% 5%,97% 28%,100% 44%,97% 55%,100% 100%,0 95%,3% 72%,0 56%,3% 39%);transform:rotate(-9deg)}
+.line:nth-child(even) .snap{transform:rotate(-4deg)}
+.line:nth-child(even) .snap:after{transform:rotate(8deg)}
+.line.done .grow{text-decoration:line-through;color:var(--muted)}
+.bookNote{padding:14px 14px 14px 66px;border-bottom:1px solid var(--rule);color:var(--muted)}
+.narrow .line{gap:8px;padding-right:12px}
+.narrow .line .mark{width:58px;padding-right:10px}
+.narrow .snap{width:59px;height:65px}
+.narrow .tabs{gap:18px}
+/* Butiran dan akaun */
+.cover{height:280px;background:var(--mist)}
+.cover:after{background:linear-gradient(to bottom,#0003,transparent 44%)}
+.coverTools{display:flex;position:absolute;inset:10px 12px auto;z-index:2;gap:6px}
+.coverTools .ic,.carto .ic{background:var(--glass);box-shadow:var(--glow)}
+.narrow .cover{height:210px}
+.detail .hand{font-size:35px;margin:18px 0 6px}
+.detail .sub,.profileInfo .sub{margin-bottom:16px}
+.stepper{justify-content:space-between;gap:8px;margin:8px 0}
+.stepper .ic{width:48px;background:var(--soft);height:48px;border-radius:14px}
+.ingredient{display:flex;padding:13px 0;align-items:baseline;gap:14px;border-bottom:1px solid var(--line)}
+.ingredient b{width:80px;color:var(--deep);flex:none}
+.steps .ingredient b{font:700 28px Caveat;width:28px}
+.split{display:grid;height:100%;grid-template-columns:minmax(344px,38%) 1fr}
+.split>div:first-child{border-right:1px solid var(--line)}
+.split .line.on{background:linear-gradient(to right,transparent 52px,var(--mist) 52px)}
+.profile{height:181px;position:relative;margin-bottom:51px}
+.profile img{object-position:center 40%}
+.profile:after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#0001 0%,transparent 42%,var(--paper) 100%)}
+.avatar{width:91px;height:91px;position:absolute;bottom:-40px;left:var(--edge);background:#ffe09a;color:#4e3b0d;font:700 54px/1 Caveat;display:grid;place-items:center;border-radius:50%;border:5px solid var(--paper);z-index:1}
+.profileInfo .hand{font-size:34px;overflow-wrap:anywhere;min-width:0}
+.verified{color:var(--green);display:inline-flex}
+.verified svg{width:21px;height:21px}
+.group{padding:0 16px;background:var(--soft);border-radius:19px}
+.group .row:last-child{border:0}
+.group .bubble{width:28px;height:36px;background:transparent}
+.group .row .grow b{font-weight:560}
+.short .profile{height:110px}
+.money{font-size:40px;line-height:1.2;letter-spacing:-.035em;font-weight:700;color:var(--deep);margin:4px 0}
+.money span{font-size:22px;letter-spacing:0}
+.totals{margin-top:22px}
+.totals .section{margin:0}
+.progress{margin:14px 0 9px;height:9px;border-radius:10px;background:var(--line);overflow:hidden}
+.progress div{height:100%;background:var(--green);border-radius:10px}
+.plot{position:relative;border-bottom:1px solid var(--line);display:flex;gap:2%;height:142px;background:repeating-linear-gradient(0deg,transparent 0,transparent 34px,var(--line) 34px,var(--line) 35px);align-items:flex-end;padding:0 2px;margin:14px 0 42px}
+.plot>span{position:relative;background:color-mix(in srgb,var(--green) 42%,var(--mist));color:var(--muted);font-size:13px;font-weight:500;flex:1;border-radius:5px 5px 0 0;max-width:62px}
+.plot>span:last-child{background:var(--green);color:var(--deep);font-weight:700}
+.plot i{position:absolute;top:100%;margin-top:6px;left:50%;transform:translateX(-50%);font-style:normal}
+.plot:after{content:"";position:absolute;left:0;right:0;bottom:76%;border-top:3px dashed var(--yellow)}
+.limit{font-size:13px;font-weight:550;color:var(--muted);display:flex;align-items:center;gap:5px}
+.limit:before{content:"";width:20px;border-top:3px dashed var(--yellow)}
+.narrow .plot.months i{font-size:11px}
+.chart{margin-top:26px;padding:16px 0 0;border-top:1px solid var(--line)}
+.chart .section{margin:0}
+.flag{color:var(--ink);background:linear-gradient(transparent 60%,#f6c94570 60%);width:fit-content;font-weight:600;font-size:14px}
+.wide .ledger{width:min(100%,1060px);display:grid;grid-template-columns:1fr 1fr;column-gap:42px;align-items:start}
+.wide .ledger .top{grid-column:1/-1}
+.wide .ledger .recent{padding-top:8px}
+/* Peta */
+.mapArea,.carto,.near{position:relative;height:100%;overflow:hidden}
+.carto{background:#e6ecdf}
+.carto>svg{width:100%;height:100%;position:absolute;color:#687963}
+.dark .carto>svg{filter:invert(1) hue-rotate(180deg) brightness(1.4)}
+.mapSearch{display:flex;align-items:center;gap:10px;position:absolute;top:14px;left:14px;right:14px;max-width:460px}
+.mapSearch .search{background:var(--paper);box-shadow:var(--glow);margin:0;min-width:0;border:0;flex:1;padding-right:12px}
+.mapPin{position:absolute;transform:translate(-50%,-76%);height:50px;min-width:48px;color:#1f4a29;transition:transform .2s}
+.mapPin span{width:36px;height:36px;border-radius:50% 50% 50% 9%;transform:rotate(-45deg);background:#296137;color:white;display:grid;place-items:center;box-shadow:0 2px 6px #10281940;border:2px solid white}
+.mapPin svg{transform:rotate(45deg);width:20px}
+.mapPin.on span{background:#f6c945;color:#17231b}
+.mapPin.on{z-index:1;transform:translate(-50%,-76%) scale(1.18)}
+.mapPin em{position:absolute;white-space:nowrap;top:50px;font-style:normal;background:var(--paper);color:var(--ink);padding:4px 8px;border-radius:10px;font-size:13px;font-weight:650;box-shadow:var(--glow)}
+.me{position:absolute;left:60%;top:40%;background:#3985c9;border-radius:50%;width:19px;height:19px;border:3px solid white;box-shadow:0 0 0 12px #307be627,0 1px 5px #0003}
+.near{position:absolute;bottom:0;background:var(--paper);width:100%;height:45%;border-radius:26px 26px 0 0;box-shadow:0 -6px 28px #19271918;display:flex;flex-direction:column}
+.near .section{margin:0 0 4px;min-height:36px}
+.near .scroller{flex:1;min-height:0;height:auto;padding:0 var(--edge) 100px}
+.near .thumb{width:57px;height:57px;object-fit:cover;border-radius:14px}
+.near .row{min-height:82px}
+.rail .near .scroller{padding-bottom:20px}
+.wide .mapArea{display:flex;flex-direction:row-reverse}
+.wide .carto{flex:1}
+.wide .near{position:static;width:clamp(320px,36%,400px);box-shadow:none;border-right:1px solid var(--line);height:100%!important;border-radius:0;padding-top:24px;--edge:20px}
+.wide .near .handle{display:none}
+.wide .near .section{margin-bottom:18px}
+.near .handle{flex:none}
+.short:not(.rail) .near .scroller{padding-bottom:100px}
+.short .mapPin{transform:translate(-50%,-60%) scale(.85)}
+.short .mapPin.on{transform:translate(-50%,-60%) scale(1)}
+.short .mapPin em{top:43px}
+.short .near .section{min-height:28px}
+#app.reduce *{transition:none!important;animation:none!important}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="brand"><img src="../../assets/brand/mark.svg" alt="">Bukuresipi</div>
+  <span class="tag">Cadangan reka bentuk<br>13 Disember 2026</span>
+  <select id="pick" aria-label="Halaman"></select>
+  <div class="controls">
+    <label class="selector"><span id="deviceIcon"></span><select id="size" aria-label="Saiz pratonton">
+      <option value="320,640">Kecil · 320 × 640</option>
+      <option value="390,844" selected>Telefon · 390 × 844</option>
+      <option value="320,384">Flip · 320 × 384</option>
+      <option value="800,360">Landskap · 800 × 360</option>
+      <option value="720,840">Fold · 720 × 840</option>
+      <option value="1000,760">Tri-fold · 1000 × 760</option>
+      <option value="1280,800">Tablet · 1280 × 800</option>
+    </select></label>
+    <button id="theme" aria-label="Tema gelap" title="Tema gelap" aria-pressed="false"></button>
+    <button id="motion" aria-label="Kurangkan gerakan" title="Kurangkan gerakan" aria-pressed="false"></button>
+  </div>
+</header>
+<main>
+  <aside>
+    <div class="eyebrow">Cuba paparan</div>
+    <nav id="menu" aria-label="Halaman prototaip"></nav>
+    <footer><a href="./2026-12-13-all-devices.md">Baca cadangan penuh ↗</a>Data contoh dan peta ilustrasi. Semua pilihan di sini hanya untuk sesi pratonton.</footer>
+  </aside>
+  <div id="workspace">
+    <div id="mat">
+      <div id="app">
+        <nav id="nav" aria-label="Navigasi utama"></nav>
+        <div id="view"></div>
+        <div id="notice" role="status" hidden></div>
+        <div id="layer" hidden><section id="panel" role="dialog" aria-modal="true" aria-labelledby="panelTitle"></section></div>
+      </div>
+    </div>
+    <p id="hint"></p>
+  </div>
+</main>
+<script>
+'use strict'
+const $ = s => document.querySelector(s)
+const app = $('#app'), view = $('#view'), nav = $('#nav'), layer = $('#layer'), panel = $('#panel')
+const params = new URLSearchParams(location.search), raw = params.has('raw')
+document.body.classList.toggle('raw',raw)
+const paths = {
+ home:'M3 10 12 3l9 7v10H15v-6H9v6H3z',
+ map:'M3 5 9 3l6 2 6-2v16l-6 2-6-2-6 2z M9 3v16 M15 5v16',
+ bill:'M5 3 8 5l4-2 4 2 3-2v18l-3-2-4 2-4-2-3 2z M9 9h6 M9 13h6',
+ person:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0 M5.8 18.5a7 6 0 0 1 12.4 0',
+ people:'M14 8a3 3 0 1 1-6 0 3 3 0 0 1 6 0 M4 19a7 5 0 0 1 14 0 M17 5q5 3 0 6 M19 14q3 1 3 5 M4 6q-3 2 0 5 M3 15l-1 3',
+ add:'M12 5v14 M5 12h14',minus:'M5 12h14',back:'M20 12H4m7-7-7 7 7 7',next:'m9 6 6 6-6 6',
+ save:'M6 3h12v18l-6-4-6 4z',basket:'M2 10h20l-3 10H5z M7 10l4-6 M17 10l-4-6 M10 14v2 M14 14v2',
+ bell:'M5 16h14l-1.5-3V9a5.5 5.5 0 0 0-11 0v4z M10 20q2 2 4 0 M12 2v1',
+ search:'M17 10.5a6.5 6.5 0 1 1-13 0 6.5 6.5 0 0 1 13 0 M15.3 15.3 21 21',
+ filter:'M3 7h9m4 0h5 M3 17h4m4 0h10 M16 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0 M11 17a2 2 0 1 1-4 0 2 2 0 0 1 4 0',
+ pin:'M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0 M15 10a3 3 0 1 1-6 0 3 3 0 0 1 6 0',
+ book:'M12 6C9 4 6 4 2 5v14c4-1 7-1 10 1 3-2 6-2 10-1V5c-4-1-7-1-10 1v14 M6 9l2 .2M6 13l2 .2',
+ shop:'M3 10l2-6h14l2 6q-1 4-5 1-4 3-8 0-4 3-5-1z M5 13v7h14v-7 M10 20v-5h4v5 M9 4l-1 6 M15 4l1 6',
+ pot:'M3 10h18 M5 10v7q0 3 3 3h8q3 0 3-3v-7 M2 14h3 M19 14h3 M6 6q-1-1 0-3 M12 6q-1-1 0-3 M18 6q-1-1 0-3',
+ pantry:'M5 5q0-2 2-2h10q2 0 2 2v15H5z M5 10h14 M8 6v1 M8 13v2 M7 20v1 M17 20v1',
+ menu:'M12 5h.01 M12 12h.01 M12 19h.01',close:'m6 6 12 12 M6 18 18 6',check:'M5 13l4 4L19 7',
+ dial:'M12 2l2 2 3-.4.9 2.8 2.6 1.4-.5 2.8 1.5 2.4-2 2-.2 3-2.9.8L15 21l-3-1-3 1-1.4-2.2-2.9-.8-.2-3-2-2L4 10.6l-.5-2.8 2.6-1.4L7 3.6l3 .4z M15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0',
+ edit:'M4 16 16 4l4 4-12 12H4z M13 7l4 4',moon:'M20.5 14A9 9 0 0 1 10 3.5 9 9 0 1 0 20.5 14z',
+ phone:'M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2 M11 19h2',
+ motion:'M3 6h8 M5 12h3 M3 18h8 M21 12a5 5 0 1 1-10 0 5 5 0 0 1 10 0',
+ flame:'M12 2C14 8 6 9 8 13q-2-1-2-4c-5 10 4 13 6 13s14-4 4-16q0 4-2 5 1-5-2-9z',
+ link:'M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2 M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2',
+ photo:'M3 4h18v16H3z M3 17l5-6 5 5 3-3 5 5 M16 8a1 1 0 1 1-2 0 1 1 0 0 1 2 0',
+ star:'M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z',
+ box:'M4 4h16v16H4z',checked:'M4 4h16v16H4z M7 12l3 3 7-7',time:'M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0 M12 7v5l3 2',
+ badge:'M12 2l3 1.7 3.4.7.8 3.5L22 12l-2.8 4.1-.8 3.5-3.4.7L12 22l-3-1.7-3.4-.7-.8-3.5L2 12l2.8-4.1.8-3.5L9 3.7z',
+ owner:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z'
+}
+const icon = (k,fill=false) => `<svg viewBox="0 0 24 24" fill="${fill?'currentColor':'none'}" stroke="currentColor" stroke-width="${k==='menu'?3.4:1.8}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${paths[k]}"/>${k==='badge'?'<path d="M8 12l3 3 5-6" stroke="var(--paper)" stroke-width="2.5"/>':''}</svg>`
+const esc = s=>String(s).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;')
+const button = (id,body,cls='',attr='') => `<button type="button" class="${cls}" data-act="${id}" ${attr}>${body}</button>`
+const tool = (id,k,label,fill=false,cls='')=>button(id,icon(k,fill),'ic '+cls,`aria-label="${label}" title="${label}"`)
+const spacer = '<span class="grow"></span>'
+const head = (title,tools='',back=false)=>`<div class="top ${back?'back':''}">${back?tool('back','back','Kembali'):''}<h1 class="${title.length>13?'long':''}">${title}</h1>${spacer}${tools}</div>`
+const section = (title,end='')=>`<div class="section"><h2>${title}</h2>${end}</div>`
+const bubble = k=>`<span class="bubble">${icon(k)}</span>`
+const row = (id,k,title,description='',end=icon('next')) =>button(id,`${k?bubble(k):''}<span class="grow"><b>${title}</b>${description?`<small>${description}</small>`:''}</span>${end}`,'row')
+const tabs = (items,current,action,cls='tabs') => `<div class="${cls}">${items.map((t,i)=>button(action+':'+i,t,'',`aria-pressed="${current===i}"`)).join('')}</div>`
+const wrap = (content,cls='read',root=false)=>`<div class="scroller ${root?'root':''} ${cls}">${content}</div>`
+const image = (file,cls='',item='')=>`<img class="${cls}" src="../../store/screens/assets/sample-${file}.png" alt="" ${item?`data-hero="${item}"`:''}>`
+const views = {
+ home:['Utama','home','Pilih jenis atau cari “ayam”. Cuba buka resipi pertama, kemudian tambah bahannya ke senarai belanja.'],
+ saved:['Simpanan','save','Pilih foto bertampal untuk membuka butiran. Di tablet, senarai kekal dalam pandangan.'],
+ recipe:['Butiran resipi','book','Ubah bilangan orang. Semak kuantiti yang berubah, kemudian tambah bahan atau baca langkah.'],
+ shopping:['Senarai belanja','basket','Tandakan barang yang sudah dibeli. Kedudukan setiap baris kekal supaya mudah diteruskan.'],
+ map:['Peta','map','Pilih pin atau tarik pemegang senarai. Tatal ke item terakhir dan bandingkan dengan panel sisi tablet.'],
+ place:['Tempat','shop','Buka cawangan Ampang. Foto yang sama menghubungkan kedua-dua halaman.'],
+ branch:['Cawangan','pin','Semak lokasi, waktu dan ulasan khusus untuk cawangan yang dipilih.'],
+ receipts:['Resit dan kalori','bill','Tukar antara perbelanjaan dan kalori. Bandingkan tempoh, baki dan garis sasaran pada carta.'],
+ account:['Akaun','person','Ketik pensel untuk menukar nama contoh atau buka Tetapan melalui ikon di atas.'],
+ settings:['Tetapan','dial','Cuba tema dan kawalan gerakan. Pada skrin sempit, pilihan turun ke baris kedua.'],
+ owner:['Pemilik','owner','Tukar antara Fungsi dengan Penggunaan atau buka senarai tempat pemilik.'],
+ managed:['Tempat pemilik','shop','Satu baris bagi setiap tempat utama. Pilih tempat untuk melihat senarai cawangan.']
+}
+const homes=['home','map','receipts','account']
+const sysMotion=matchMedia('(prefers-reduced-motion: reduce)')
+let page = Object.hasOwn(views,params.get('screen'))?params.get('screen'):'home'
+let width,height,scale=1,wide=false,rail=false,short=false,night=params.has('dark'),reduced=params.has('reduce')
+let historyStack=[],selected='ayam',outlet=0,servings=4,recipeTab=0,placeTab=0,branchTab=0,ledgerTab=0,ownerTab=0
+let displayName='Nadia Rahim',mapLevel=45,mapText='',activePin=0,request='',openPanel='',sheetFrame,trigger,p=0,toastID
+const searchState=Object.fromEntries(['home','saved','managed'].map(k=>[k,{query:'',type:0,only:false}]))
+const positions={},saved=new Set(['ayam','telur','kopi','warung']),checked=new Set(['Beras'])
+const products=[
+ ['ayam','Ayam masak merah','ayam','8 bahan · 4 langkah',1],
+ ['kopi','Kedai Kopi Kita','kedai','Ampang · 800 m',2],
+ ['telur','Telur masak kicap','telur','5 bahan · 3 langkah',1],
+ ['warung','Warung Seri Pagi','','Setapak · 1.2 km',2]
+]
+const outlets=[['Ampang','800 m','Jalan Wawasan, Ampang'],['Setapak','2.1 km','Jalan Genting Klang, Setapak'],['Sepang','38 km','Persiaran Warisan, Sepang']]
+const ingredients={ayam:[['Ayam',500,'g'],['Bawang merah',2,'biji'],['Tomato',2,'biji'],['Cili kisar',3,'sudu'],['Gula',1,'sudu'],['Minyak',2,'sudu'],['Air',1,'cawan'],['Garam',0,'secukup rasa']],telur:[['Telur',4,'biji'],['Bawang merah',1,'biji'],['Kicap manis',2,'sudu'],['Minyak',2,'sudu'],['Cili merah',1,'biji']]}
+const steps={ayam:['Gaul ayam dengan garam, kemudian goreng dan ketepikan.','Tumis bawang dan cili kisar hingga pecah minyak.','Masukkan tomato, gula dan air. Kacau hingga kuah pekat.','Masukkan ayam dan masak hingga masak sepenuhnya.'],telur:['Goreng telur dan ketepikan.','Tumis bawang dan cili, kemudian masukkan kicap.','Gaul telur bersama kuah dan hidangkan.']}
+const shopping=new Map([['Ayam','500 g'],['Bawang merah','2 biji'],['Tomato','2 biji'],['Cili kisar','3 sudu'],['Beras','1 kg']])
+const product=id=>products.find(r=>r[0]===id)
+const factor=([,n,u])=> n?String(n*servings/4)+' '+u:u
+const noMotion=()=>reduced||sysMotion.matches
+const navKeys=[['home','home','Utama'],['map','map','Peta'],['add','add','Tambah'],['receipts','bill','Resit'],['account','person','Akaun']]
+function search(placeholder){
+ const q=searchState[page]
+ return `<div class="search">${icon('search')}<input type="search" value="${esc(q.query)}" placeholder="${placeholder}" aria-label="${placeholder}" autocomplete="off" id="query">${tool('filter','filter',q.only?'Penapis, satu aktif':'Penapis',false,q.only?'dot':'')}</div>`
+}
+const types=()=>tabs(['Semua','Resipi',page==='home'?'Restoran':'Tempat'],searchState[page].type,'type')
+function matches(){
+ const {type,query,only}=searchState[page]
+ return products.filter(([id,title,photo,meta,kind])=>
+    (page!=='managed'||kind===2)&&(page!=='saved'||saved.has(id))&&(!type||type===kind)&&
+    (!only||(page==='home'?saved.has(id):id==='kopi'||id==='ayam'))&&
+    (title+' '+meta+(page==='managed'&&id==='kopi'?' Sepang Setapak Kuala Lumpur':'')).toLowerCase().includes(query.trim().toLowerCase()))
+}
+const resetResult=()=>`<div class="empty"><b>Tiada hasil</b>${button('reset','Kosongkan carian dan penapis','text')}</div>`
+const feature=()=>button('item:ayam',image('ayam','','ayam')+`<span class="caption"><span class="cap">${icon('book')} Resipi</span><b>Ayam masak merah</b><span class="hstack meta">${icon('people')} 4 orang &nbsp; · &nbsp; 8 bahan &nbsp; · &nbsp; 4 langkah</span></span>`,'featured')
+const pantry=()=>button('pantry',bubble('pantry')+'<span class="grow"><b>Nak masak apa?</b><small>Cari resipi ikut bahan di dapur.</small></span>'+icon('next'),'pantry')
+function feedCards(){
+ const {type,query,only}=searchState.home
+ const mixed=!query&&!type&&!only
+ const items=matches().filter(item=>!mixed||item[0]!=='ayam')
+ const cards=items.filter(item=>item[2]).map(([id,title,photo,meta,kind])=>button('item:'+id,image(photo,'',id)+`<span class="details"><span class="cap">${kind===1?'Resipi':'Restoran'}</span><b>${title}</b><small>${meta}</small></span>`,'card')).join('')
+ const other=items.filter(item=>!item[2]).map(([id,title,,meta])=>row('item:'+id,'shop',title,meta)).join('')
+ return `<div id="matches" class="${mixed?'mix':''}">${mixed?feature()+pantry():''}<div>${items.length?`<div class="cards">${cards}</div>${other}`:resetResult()}</div></div>`
+}
+function home(){
+ const tools=tool('shopping','basket','Senarai belanja')+tool('inbox','bell','Peti masuk',false,'dot')+tool('saved','save','Simpanan')
+ return wrap(head('Utama',tools)+`<div class="pad">${search('Cari resipi dan restoran')}${types()}${feedCards()}</div>`,'feed',true)
+}
+let sideID='ayam'
+const managing=()=>page==='managed'||(['place','branch'].includes(page)&&historyStack.some(h=>h.page==='managed'))
+function lines(){
+ const items=matches(),managed=page==='managed'
+ const content=items.map(([id,title,photo,meta,kind])=>{
+   const info=managed?(id==='kopi'?'Kuala Lumpur, Sepang, Setapak':'Setapak'):meta
+   const count=managed?`<small>${id==='kopi'?'3':'1'} cawangan</small>`:''
+   return button('item:'+id,`<span class="mark">${icon(kind===1?'book':'shop')}</span><span class="grow"><b>${title}</b><small>${info}</small>${count}</span>${photo?`<span class="snap">${image(photo,'',id)}</span>`:''}`,'line '+(wide&&sideID===id?'on':''))
+ }).join('')
+ return `<div id="matches">${content||resetResult()}</div>`
+}
+function book(){
+ const managed=page==='managed'
+ if(wide&&!matches().some(r=>r[0]===sideID)) sideID=matches()[0]?.[0]
+ const list=wrap(`<div class="book">${head(managed?'Tempat':'Simpanan','',true)}${search(managed?'Cari tempat atau kawasan':'Cari dalam Simpanan')}${managed?'<div class="bookNote">Semua tempat utama</div>':types()}${lines()}</div>`,'')
+ return wide?`<div class="split">${list}${side()}</div>`:list
+}
+function side(){
+ if(!sideID)return '<div class="empty">Pilih item untuk melihat butiran.</div>'
+ const item=product(sideID)
+ if(item[4]===1) selected=sideID
+ return item[4]===1?recipe(true):place(sideID,true)
+}
+function basket(){
+ return wrap(`<div class="book">${head('Senarai belanja',tool('newItem','add','Tambah barang'),true)}
+ <div class="bookNote" aria-live="polite">${checked.size} daripada ${shopping.size} dibeli</div>
+ ${Array.from(shopping,([name,amount],i)=>button('tick:'+i,`<span class="mark">${icon(checked.has(name)?'checked':'box')}</span><span class="grow"><b>${esc(name)}</b></span><span class="sub num">${esc(amount)}</span>`,'line '+(checked.has(name)?'done':''),`aria-pressed="${checked.has(name)}"`)).join('')}
+ <div class="bookNote">${button('newItem',icon('add')+'Tambah barang','text')}</div></div>`,'')
+}
+function cover(id,inPane=false){
+ const [,,photo]=product(id)
+ const tools=`<div class="coverTools">${inPane?'':tool('back','back','Kembali')}${spacer}${managing()?tool('editPlace','edit','Sunting'):tool('saved','save','Simpanan')}${tool('more:'+id,'menu','Pilihan lain')}</div>`
+ return `<div class="cover" ${photo?'':'style="height:105px"'}>${photo?image(photo,'',id):''}${tools}</div>`
+}
+function recipe(inPane=false){
+ const [id,name,,meta]=product(selected)
+ const list=ingredients[id].map(item=>`<div class="ingredient"><b>${factor(item)}</b>${item[0]}</div>`).join('')
+ const how=steps[id].map((text,i)=>`<div class="ingredient"><b>${i+1}</b>${text}</div>`).join('')
+ return wrap(`${cover(id,inPane)}<div class="pad">
+ <h1 class="hand">${name}</h1><p class="sub">${meta}</p>
+ ${tabs(['Bahan','Langkah'],recipeTab,'recipeTab','switch')}
+ ${recipeTab?`<div class="steps">${how}</div>`:`
+ <div class="stepper"><b class="hstack">${icon('people')} Untuk ${servings} orang</b><div class="actions">${tool('less','minus','Kurangkan hidangan')}${tool('more','add','Tambah hidangan')}</div></div>
+ ${button('toList',icon('basket')+'Tambah ke senarai belanja','primary full')}${list}`}
+ </div>`,'read detail')
+}
+let placeID='kopi'
+function place(id=placeID,inPane=false,isBranch=false){
+ const [,title]=product(id)
+ const one=id==='warung',branchName=one?'Setapak':outlets[outlet][0]
+ const count=one?1:outlets.length
+ const info=isBranch?(one?'Jalan Setapak, Kuala Lumpur':outlets[outlet][2]):one?'Setapak':'Kuala Lumpur, Sepang, Setapak'
+ const branches=(one?[['Setapak','1.2 km']]:outlets).map(([area,distance],i)=>row('outlet:'+i,'pin',area,`${distance} · Tiada maklumat halal`)).join('')
+ const halal=`${section('Status setiap cawangan')}<p class="sub">Tiada maklumat sijil halal untuk cawangan yang disenaraikan.</p>`
+ const rating=isBranch?'4.4 · 5 ulasan':'4.6 · 12 ulasan'
+ const reviews=`${section(isBranch?'Ulasan cawangan':'Ulasan tempat')}<p class="hstack">${icon('star')} <b>${rating}</b></p><div class="ingredient">“Kopi sedap dan tempat selesa untuk sarapan.”</div>`
+ const details=`${section('Waktu operasi')}<p class="sub">Isnin hingga Sabtu · 7 pagi – 4 petang</p>${section('Status halal')}<p class="sub">Tiada maklumat sijil untuk cawangan ini.</p>`
+ return wrap(`${cover(id,inPane)}<div class="pad"><h1 class="hand">${title}${isBranch?' · '+branchName:''}</h1>
+ <p class="sub">${info}</p><div class="actions">${button('locate:'+id,icon('map')+'Buka peta','primary')}${button('reviews',icon('star')+rating,'secondary')}</div>
+ ${isBranch?tabs(['Butiran','Ulasan'],branchTab,'branchTab','switch')+(branchTab?reviews:details):tabs(['Cawangan ('+count+')','Halal','Ulasan'],placeTab,'placeTab','switch')+[branches,halal,reviews][placeTab]}
+ </div>`,'read detail')
+}
+const nearby=[
+ ['Kedai Kopi Kita','Ampang','800 m',31,28],['Warung Seri Pagi','Setapak','1.2 km',71,19],
+ ['Kedai Kopi Kita','Setapak','2.1 km',76,48],['Dapur Bonda','Pandan Indah','2.4 km',18,53],
+ ['Roti & Kopi','Taman Dagang','3.2 km',53,12],['Kedai Kopi Kita','Sepang','38 km',43,77]
+]
+function streets(){
+ let lanes=''
+ for(let i=-3;i<15;i++){
+   lanes+=`M${i*54} -30v960 M-100 ${i*67}h1100`
+ }
+ const routes='M-60 404Q165 250 290 288T790 184 M190 -80Q114 135 255 348T246 930 M-100 682Q313 443 940 511 M586 -20Q480 280 624 537T612 920'
+ return `<svg viewBox="0 0 780 850" preserveAspectRatio="xMidYMin slice" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+ <rect width="780" height="850" fill="#e9eee4"/><path fill="#cfe3c9" d="M0 0H310L243 153 55 288 0 234Z M510 312l135-71 92 138-21 49-176-5zM310 715l135-131 175 58-28 190z"/>
+ <g transform="translate(100 25) rotate(-15 340 320)" fill="none"><path d="${lanes}" stroke="#dbe3d6" stroke-width="11"/><path d="${lanes}" stroke="#fafaf5" stroke-width="7"/></g>
+ <path d="M388 -51C490 110 322 224 460 378S407 561 384 673 440 821 510 932" fill="none" stroke="#b2d9e3" stroke-width="22"/>
+ <g fill="none"><path d="${routes}" stroke="#ebcd8a" stroke-width="17"/><path d="${routes}" stroke="#fffcf2" stroke-width="12"/>
+ <path d="M-30 92Q288 71 413 232T871 338 M-50 603Q260 602 534 774 M67 -10 421 875" stroke="white" stroke-width="10"/></g>
+ <g fill="#788572" text-anchor="middle" font-family="Familjen" font-size="15" font-weight="550"><text x="313" y="137">Taman Seri</text><text x="515" y="270">Ampang</text><text x="329" y="396">Jalan Wawasan</text><text x="501" y="547">Taman Dagang</text><text x="175" y="584">Pandan Indah</text><text x="171" y="232">Bukit Permai</text><text x="588" y="683">Kampung Baru</text></g></svg>`
+}
+function mapItems(){
+ const result=nearby.map(([name,area,dist],i)=>({name,area,dist,i})).filter(({name,area})=>(name+' '+area).toLowerCase().includes(mapText.toLowerCase()))
+ result.sort((a,b)=>Number(b.i===activePin)-Number(a.i===activePin))
+ return result.length?result.map(({i,name,area,dist})=>button('near:'+i,`${name==='Kedai Kopi Kita'?image('kedai','thumb','kopi'):bubble('shop')}<span class="grow"><b>${name}</b><small>${area} · ${dist}</small></span>${icon('next')}`,'row')).join(''):'<p class="empty">Tiada tempat sepadan.</p>'
+}
+function map(){
+ const pins=nearby.map(([name,area,,x,y],i)=>button('pin:'+i,'<span>'+icon('shop')+'</span>'+(i===activePin?`<em>${name}</em>`:''),'mapPin '+(i===activePin?'on':''),`style="left:${x}%;top:${wide?y*1.08+6:short?18+y*.67:y}%" aria-label="${name}, ${area}"`)).join('')
+ return `<div class="mapArea"><div class="carto">${streets()}<div class="me"></div>${pins}
+ <div class="mapSearch"><div class="search">${icon('search')}<input type="search" value="${esc(mapText)}" placeholder="Cari tempat makan" aria-label="Cari tempat makan" id="mapText"></div>${tool('saved','save','Simpanan')}</div></div>
+ <section class="near" style="height:${mapLevel}%">${button('cycleMap','','handle','aria-label="Ubah ketinggian senarai"')}<div class="section pad"><h2>Dekat saya</h2><span class="pill">${icon('pin')} Ampang</span></div><div class="scroller scroll">${mapItems()}</div></section></div>`
+}
+const bills=[['Kedai Kopi Kita','13 Dis · 9.15 pagi','32.80'],['Pasar Seri Pagi','12 Dis · 6.20 petang','81.60'],['Warung Seri Pagi','11 Dis · 8.30 pagi','18.00'],['Pasar Tani','9 Dis · 7.15 pagi','120.00'],['Dapur Bonda','6 Dis · 1.20 petang','60.00']]
+const meals=[['Ayam masak merah','Makan tengah hari','685'],['Roti telur','Sarapan','395'],['Kopi susu','Sarapan','160']]
+function ledger(){
+ const cal=!!ledgerTab
+ const labels=(cal?'Isn Sel Rab Kha Jum Sab Ahd':'Jan Feb Mac Apr Mei Jun Jul Ogo Sep Okt Nov Dis').split(' ')
+ const vals=cal?[1660,1420,1950,1360,2130,1760,1240]:[220,322,275,410,355,289,431,339,287,389,425,312.4]
+ const amounts=cal?['Hari ini · 13 Dis','1,240 <span>kcal</span>','Baki 560 kcal','Sasaran 1,800 kcal',1800,'7 hari','1,800 kcal']:['Disember 2026','<span>RM</span> 312.40','Baki RM187.60','Bajet RM500',500,'12 bulan','RM500']
+ const bars=vals.map((v,i)=>`<span style="height:${v/amounts[4]*76}%" title="${labels[i]} · ${cal?v+' kcal':'RM'+v.toFixed(2)}"><i>${labels[i]}</i></span>`).join('')
+ const rec=(cal?meals:bills).map(([name,when,val],i)=>row('bill:'+i,cal?'pot':'bill',name,!cal&&i===0?'<span class="flag">Perlu semak</span>':when,`<b class="num">${cal?val+' kcal':'RM'+val}</b>`)).join('')
+ return wrap(`${head('Resit dan kalori',tool('saved','save','Simpanan'))}
+ <div class="pad">${tabs([icon('bill')+'Resit',icon('flame')+'Kalori'],ledgerTab,'ledger','switch')}
+ <div class="totals"><p class="sub">${amounts[0]}</p><div class="money num">${amounts[1]}</div>
+ <div class="progress"><div style="width:${vals.at(-1)/amounts[4]*100}%"></div></div>
+ <div class="section"><b>${amounts[2]}</b><small>${amounts[3]}</small></div></div>
+ <div class="chart">${section(amounts[5],`<span class="limit">${amounts[6]}</span>`)}
+ <div class="plot ${cal?'':'months'}" role="img" aria-label="${esc(labels.map((m,i)=>m+' '+vals[i]).join(', '))}">${bars}</div></div></div>
+ <div class="pad recent">${section(cal?'Hidangan hari ini':'Resit bulan ini')}${rec}</div>`,'read ledger',true)
+}
+function account(){
+ const group=row('saved','save','Simpanan')+row('shopping','basket','Senarai belanja')+row('family','people','Keluarga','Keluarga Rahim · 4 ahli')
+ return wrap(`<div class="profile"><img src="../../assets/images/account_cover_chander_mohan_unsplash.jpg" alt=""><div class="coverTools">${spacer}${tool('settings','dial','Tetapan')}</div><div class="avatar">${esc(displayName[0].toUpperCase())}</div></div>
+ <div class="pad profileInfo"><div class="hstack"><h1 class="hand">${esc(displayName)}</h1><span class="verified" role="img" aria-label="E-mel disahkan">${icon('badge',true)}</span>${spacer}${tool('name','edit','Ubah nama')}</div>
+ <p class="sub">nadia@example.com</p>
+ ${section('Koleksi saya')}<div class="group">${group}</div>
+ ${section('Aktiviti')}<div class="group">${row('badges','star','Lencana','3 daripada 6 diperoleh')}${row('usage','bill','Penggunaan')}</div>
+ ${section('Pengurusan')}<div class="group">${row('owner','owner','Pemilik')}</div></div>`,'read',true)
+}
+function settings(){
+ return wrap(`${head('Tetapan','',true)}<div class="pad">
+ ${section('Keselamatan')}<div class="group">${row('security','person','Passkey')}${row('devices','phone','Senarai peranti','2 peranti')}</div>
+ ${section('Paparan')}<div class="group" style="padding-block:16px"><b>Tema</b>${tabs([icon('home')+'Cerah',icon('moon')+'Gelap'],Number(night),'theme','switch')}
+ ${row('motion','motion','Kurangkan gerakan',sysMotion.matches?'Mengikut sistem':'Paparan contoh',icon(noMotion()?'checked':'box'))}</div>
+ ${section('Maklumat')}<div class="group">${row('about','book','Tentang Bukuresipi')}</div></div>`)
+}
+function owner(){
+ const tools=row('managed','shop','Tempat','2 tempat utama · 4 cawangan')+row('moderate','bell','Laporan','2 perlu semakan')+row('ingredients','pot','Bahan','3 belum dipadankan')+row('members','people','Pengguna')
+ const meters=[['Carian foto',14,20],['Pemprosesan resipi',69,100],['Bacaan resit',38,100]].map(([t,v,total])=>`<div class="section"><b>${t}</b><small>${v} / ${total}</small></div><div class="progress"><div style="width:${v/total*100}%"></div></div>`).join('')
+ return wrap(`${head('Pemilik','',true)}<div class="pad">${tabs(['Fungsi','Penggunaan'],ownerTab,'ownerTab','switch')}${ownerTab?section('Penggunaan bulan ini')+meters:section('Pengurusan')+tools}</div>`)
+}
+const pages={home,saved:book,recipe:()=>recipe(),place:()=>place(),branch:()=>place(placeID,false,true),map,receipts:ledger,account,settings,shopping:basket,owner,managed:book}
+function currentScroll(){return Array.from(view.querySelectorAll('.scroller'),el=>el.scrollTop)}
+function restore(pos){view.querySelectorAll('.scroller').forEach((el,i)=>el.scrollTop=pos?.[i]||0)}
+function refresh(pos=currentScroll()){
+ const previous=new Map(Array.from(view.querySelectorAll('.activeMark'),mark=>[mark.parentNode.dataset.act.split(':')[0],mark.getBoundingClientRect()]))
+ const oldNav=app.querySelector('#nav .activeMark')?.getBoundingClientRect()
+ const focus=view.contains(document.activeElement)?document.activeElement.dataset.act:null
+ const root=homes.includes(page)
+ nav.hidden=!root
+ nav.innerHTML=navKeys.map(([key,k,label])=>button(key,icon(k,key===page&&key==='home'),key==='add'?'plus':'',`aria-label="${label}" aria-current="${key===page}"`)).join('')
+ view.innerHTML=pages[page]()
+ restore(pos)
+ if(focus)view.querySelector('[data-act="'+focus+'"]')?.focus({preventScroll:true})
+ app.querySelectorAll('#nav [aria-current=true],.tabs [aria-pressed=true],.switch [aria-pressed=true]').forEach(btn=>{
+   const mark=document.createElement('span')
+   mark.className='activeMark'
+   const from=btn.closest('#nav')?oldNav:previous.get(btn.dataset.act.split(':')[0])
+   btn.append(mark)
+   if(!from||noMotion())return
+   const to=mark.getBoundingClientRect(),dx=(from.left-to.left)/scale,dy=(from.top-to.top)/scale
+   if(!from.width||!to.width||(!dx&&!dy)||Math.abs(dy)>300||Math.abs(dx)>560)return
+   mark.animate([{transformOrigin:'left center',transform:'translate('+dx+'px,'+dy+'px) scaleX('+from.width/to.width+')'},{transformOrigin:'left center',transform:'none'}],{duration:260,easing:'cubic-bezier(.22,.78,.24,1)'})
+ })
+ $('#pick').value=page
+ $('#hint').textContent=views[page][2]
+ $('#menu').querySelectorAll('button').forEach(btn=>btn.setAttribute('aria-current',btn.dataset.act===page))
+}
+function appearance(){
+ app.classList.toggle('dark',night)
+ app.classList.toggle('reduce',noMotion())
+ $('#theme').setAttribute('aria-pressed',night)
+ $('#motion').setAttribute('aria-pressed',noMotion())
+}
+function layout(){
+ const workspace=$('#workspace'),frame=$('#mat')
+ const old=currentScroll()
+ ;[width,height]=raw?[innerWidth,innerHeight]:$('#size').value.split(',').map(Number)
+ wide=width>=840
+ rail=width>=600
+ short=height<480
+ app.classList.toggle('rail',rail)
+ app.classList.toggle('wide',wide)
+ app.classList.toggle('short',short)
+ app.classList.toggle('narrow',width<360)
+ const top=document.querySelector('header').offsetHeight
+ scale=raw?1:Math.min(1,(workspace.clientWidth-(innerWidth>960?54:34))/width,Math.max(420,innerHeight-top-124)/height)
+ frame.style.width=width*scale+'px'
+ frame.style.height=height*scale+'px'
+ app.style.width=width+'px'
+ app.style.height=height+'px'
+ app.style.transform='scale('+scale+')'
+ refresh(old)
+}
+function animatePage(old,source,reverse){
+ if(noMotion())return
+ const dest=source&&view.querySelector('[data-hero="'+source+'"]')
+ const duration=reverse?420:480
+ if(dest&&old?.img&&dest.src===old.img.src&&old.box.width&&old.box.height){
+   const start=old.box,end=dest.getBoundingClientRect(),bounds=app.getBoundingClientRect()
+   if(start.bottom>bounds.top&&end.bottom>bounds.top&&end.top<bounds.bottom){
+     const ghost=old.img.cloneNode()
+     ghost.removeAttribute('data-hero')
+     Object.assign(ghost.style,{position:'absolute',objectFit:'cover',zIndex:8,pointerEvents:'none'})
+     const frame=(r,round)=>({left:(r.left-bounds.left)/scale+'px',top:(r.top-bounds.top)/scale+'px',width:r.width/scale+'px',height:r.height/scale+'px',borderRadius:round+'px'})
+     app.append(ghost)
+     dest.style.visibility='hidden'
+     const motion=ghost.animate([frame(start,reverse?0:18),frame(end,reverse?18:0)],{duration,easing:'cubic-bezier(.2,.75,.18,1)',fill:'both'})
+     motion.onfinish=motion.oncancel=()=>{ghost.remove();dest.style.visibility=''}
+   }
+ }
+ view.animate([{opacity:.42,transform:'translateY('+(reverse?-5:7)+'px)'},{opacity:1,transform:'none'}],{duration:190,easing:'ease-out'})
+}
+function navigate(next,{back=false,hero='',direct=false,source=null}={}){
+ if(!pages[next])return
+ if(!layer.hidden)hide(true)
+ clearTimeout(toastID);$('#notice').hidden=true
+ app.querySelectorAll(':scope > img').forEach(g=>g.getAnimations().forEach(a=>a.cancel()))
+ const oldPage=page,oldPos=currentScroll()
+ if(!back&&oldPage===next&&!direct){
+   if(homes.includes(page))view.querySelector('.scroller')?.scrollTo({top:0,behavior:noMotion()?'instant':'smooth'})
+   return
+ }
+ if(homes.includes(page))positions[page]=oldPos
+ if(back){
+   const previous=historyStack.pop()
+   next=previous?.page||'home';hero=previous?.hero||''
+   positions[next]=previous?.pos||positions[next]
+ }else if(direct||homes.includes(next))historyStack=[]
+ else historyStack.push({page,hero,pos:oldPos})
+ const from=hero&&(source||view.querySelector('[data-hero="'+hero+'"]'))
+ const old=from&&{img:from,box:from.getBoundingClientRect()}
+ page=next
+ if(direct){
+   if(page==='recipe')selected='ayam'
+   if(['place','branch'].includes(page)){placeID='kopi';outlet=0}
+   if(page==='managed')sideID='kopi'
+   if(page==='saved')sideID='ayam'
+ }
+ refresh(back||homes.includes(next)&&oldPage!==page?positions[next]:[])
+ animatePage(old,hero,back)
+}
+function notice(text){
+ clearTimeout(toastID)
+ $('#notice').textContent=text
+ $('#notice').hidden=false
+ toastID=setTimeout(()=>$('#notice').hidden=true,2300)
+}
+function setP(value){p=Math.max(0,Math.min(value,1));layer.style.setProperty('--p',p)}
+function reveal(target,now=false){
+ cancelAnimationFrame(sheetFrame)
+ const start=p,at=performance.now()
+ const duration=now||noMotion()?0:340*Math.abs(target-start)
+ function step(time){
+   const t=duration?Math.min(1,(time-at)/duration):1
+   setP(start+(target-start)*(1-Math.pow(1-t,3)))
+   if(t<1)sheetFrame=requestAnimationFrame(step)
+   else if(!target){
+    layer.hidden=true;openPanel='';nav.inert=false;view.inert=false
+    trigger?.focus({preventScroll:true})
+   }
+ }
+ step(at)
+}
+function hide(now=false){reveal(0,now)}
+function show(id,title,body,form=false){
+ const fresh=layer.hidden,oldHeight=panel.offsetHeight,returning=id==='add'
+ if(fresh)trigger=document.activeElement
+ panel.getAnimations().forEach(a=>a.cancel())
+ openPanel=id;layer.hidden=false;layer.classList.toggle('form',form)
+ nav.inert=true;view.inert=true
+ panel.innerHTML=`${button('dismiss','','handle','aria-label="Tutup panel"')}<div class="hstack"><h2 id="panelTitle">${title}</h2>${spacer}${tool('dismiss','close','Tutup')}</div>${body}`
+ panel.scrollTop=0
+ if(fresh)reveal(1)
+ else if(!noMotion()){
+   panel.animate([{height:oldHeight+'px'},{height:panel.offsetHeight+'px'}],{duration:300,easing:'cubic-bezier(.2,.8,.2,1)'})
+   for(const child of panel.children){
+     if(child.matches('.handle'))continue
+     child.animate([{opacity:0,transform:'translateX('+(returning?-18:18)+'px)'},{opacity:1,transform:'none'}],{duration:350,easing:'ease-out'})
+   }
+ }
+ panel.querySelector('input,button.ic')?.focus({preventScroll:true})
+}
+const ok=(action,title)=>button(action,title,'primary full')
+const info=(key,title,text)=>show(key,title,'<p class="sub" style="margin:10px 0 22px">'+text+'</p>'+ok('dismiss','Tutup'))
+const notes={
+ family:['Keluarga Rahim','4 ahli bersama dalam satu keluarga. Perkongsian resipi dan tempat diurus di sini.'],
+ badges:['Lencana','Tiga lencana diperoleh. Dua lagi resipi untuk mencapai tahap seterusnya.'],
+ usage:['Penggunaan','Bulan ini, 4 daripada 10 bacaan resit telah digunakan.'],
+ security:['Passkey','Satu passkey disimpan pada telefon ini.'],
+ devices:['Senarai peranti','Telefon ini · Aktif sekarang<br>Tablet · Aktif semalam'],
+ about:['Tentang Bukuresipi','Simpan resipi, cari tempat makan dan rancang belanja bersama keluarga.'],
+ moderate:['Semakan laporan','Dua laporan terbuka berkaitan waktu operasi dan lokasi.'],
+ members:['Pengguna','Senarai pengguna dan tindakan pemilik.'],
+ ingredients:['Padanan bahan','Tiga nama bahan masih memerlukan semakan.'],
+ screenshot:['Tangkapan skrin','Pilih gambar daripada galeri untuk diproses. Pemilih peranti tidak disambungkan dalam pratonton ini.'],
+ write:['Tulis resipi','Dalam aplikasi, tindakan ini membuka borang resipi baharu.'],
+ snap:['Tambah foto','Kamera dan galeri peranti tidak disambungkan dalam pratonton ini.']
+}
+function action(cmd,target){
+ const [id,arg]=cmd.split(':'),n=Number(arg)
+ const state=searchState[page]
+ if(target?.closest('#menu'))return navigate(id,{direct:true})
+ if(Object.hasOwn(pages,id))return navigate(id)
+ if(Object.hasOwn(notes,id))return info(id,...notes[id])
+ if(id==='back')return navigate('home',{back:true})
+ if(id==='dismiss')return hide()
+ if(id==='item'){
+   const isFood=product(arg)[4]===1
+   if(isFood){selected=arg;recipeTab=0;servings=4}
+   else{placeID=arg;placeTab=0}
+   if(wide&&['saved','managed'].includes(page)){
+     sideID=arg;refresh([currentScroll()[0],0]);return
+   }
+   return navigate(isFood?'recipe':'place',{hero:arg,source:target?.querySelector('img')})
+ }
+ if(id==='outlet'){
+   if(wide&&['saved','managed'].includes(page))placeID=sideID
+   outlet=n;branchTab=0
+   return navigate('branch',{hero:placeID,source:view.querySelector('.cover img')})
+ }
+ if(id==='editPlace')return info(id,page==='branch'?'Edit cawangan':'Edit tempat','Perubahan di sini untuk semua pengguna. Pilihan foto AI hanya digunakan selepas Simpan.')
+ if(id==='more'&&arg&&managing())return show(id,'Pilihan pemilik',row('editPlace','edit','Sunting maklumat')+row('managed','shop','Semua tempat'))
+ if(id==='more'&&arg)return show(id,'Pilihan lain',row('saved','save','Buka Simpanan')+row('shopping','basket','Senarai belanja'))
+ if(id==='inbox')return show(id,'Peti masuk',row('saved','book','Resipi sudah tersedia','Lihat dalam Simpanan')+row('receipts','bill','Satu resit perlu disemak','Kedai Kopi Kita'))
+ if(id==='filter'){
+   const label=page==='home'?'Dalam Simpanan':page==='saved'?'Dikongsi dengan keluarga':'Lebih satu cawangan'
+   return show(id,'Penapis',row('only:0','filter','Semua','',!state.only?icon('check'):'')+row('only:1','check',label,'',state.only?icon('check'):''))
+ }
+ if(id==='pantry')return show(id,'Nak masak apa?','<p class="sub">Pilih bahan yang ada di dapur.</p>'+row('pick:ayam','pot','Ayam, tomato dan bawang','Ayam masak merah')+row('pick:telur','pot','Telur dan kicap','Telur masak kicap'))
+ if(id==='pick'){selected=arg;recipeTab=0;servings=4;return navigate('recipe')}
+ if(id==='toList'){
+   ingredients[selected].forEach(item=>{shopping.set(item[0],factor(item));checked.delete(item[0])})
+   navigate('shopping');notice('Bahan dikemas kini untuk '+servings+' orang');return
+ }
+ if(id==='newItem'||id==='name'){
+   const edit=id==='name'
+   const label=edit?'Nama':'Barang'
+   return show(id,edit?'Ubah nama':'Tambah barang',`<label>${label}<input class="field" id="field" value="${edit?esc(displayName):''}" maxlength="60" autocomplete="off" required></label>${ok('submit',edit?'Simpan':'Tambah')}`,true)
+ }
+ if(id==='submit'){
+   const field=$('#field'),value=field.value.trim()
+   if(!value){field.value='';field.reportValidity();return}
+   if(openPanel==='name')displayName=value
+   else if(openPanel==='newItem'){shopping.set(value,'');checked.delete(value)}
+   else if(openPanel==='link'){request='';hide();notice('Contoh pautan diterima');return}
+   hide();refresh();return
+ }
+ if(id==='add')return show(id,'Tambah',row('link','link','Pautan')+row('screenshot','photo','Tangkapan skrin')+row('scan','bill','Resit')+row('meal','pot','Hidangan')+row('write','edit','Tulis resipi'))
+ if(id==='link')return show(id,'Tambah pautan',`<label>Pautan resipi atau tempat<input class="field" type="url" id="field" value="${esc(request)}" required placeholder="https://…"></label><div class="actions">${button('add','Kembali','secondary')}${button('submit','Tambah','primary')}</div>`)
+ if(id==='scan'||id==='meal')return show(id,id==='scan'?'Tambah resit':'Tambah hidangan',row('snap','photo','Ambil gambar')+row('snap','photo','Pilih dari galeri')+button('add',icon('back')+' Kembali','text'))
+ if(id==='bill'){
+   const [title,when,value]=(ledgerTab?meals:bills)[n]
+   return info(id,title,when+' · '+(ledgerTab?value+' kcal':'RM'+value)+(n===0&&!ledgerTab?'<br>Perlu semak jumlah sebelum disimpan.':''))
+ }
+ if(id==='locate'){
+   activePin=arg==='warung'?1:page==='branch'?[0,2,5][outlet]:0
+   mapText='';mapLevel=45;return navigate('map')
+ }
+ if(id==='near'){
+   if([3,4].includes(n))return info(id,nearby[n][0],nearby[n][1]+' · '+nearby[n][2])
+   placeID=n===1?'warung':'kopi';outlet=n===2?1:n===5?2:0;branchTab=0
+   return navigate('branch',{hero:placeID,source:target?.querySelector('img')})
+ }
+ if(id==='pin'){activePin=n;mapText='';mapLevel=45;refresh([]);return}
+ if(id==='cycleMap'){mapHeight(mapLevel>65?22:mapLevel<35?45:85);return}
+ if(id==='type'){state.type=n;refresh([]);return}
+ if(id==='only'){state.only=!!n;hide();refresh([]);return}
+ if(id==='reset'){Object.assign(state,{type:0,query:'',only:false});refresh([]);return}
+ if(id==='tick'){
+   const key=Array.from(shopping.keys())[n]
+   checked.has(key)?checked.delete(key):checked.add(key)
+   target.classList.toggle('done',checked.has(key))
+   target.setAttribute('aria-pressed',checked.has(key))
+   target.querySelector('.mark').innerHTML=icon(checked.has(key)?'checked':'box')
+   $('.bookNote').textContent=checked.size+' daripada '+shopping.size+' dibeli';return
+ }
+ if(id==='theme'){night=!!n;appearance()}
+ if(id==='motion'){reduced=!reduced;appearance()}
+ if(id==='more')servings=Math.min(20,servings+1)
+ if(id==='less')servings=Math.max(1,servings-1)
+ if(id==='recipeTab')recipeTab=n
+ if(id==='placeTab')placeTab=n
+ if(id==='branchTab')branchTab=n
+ if(id==='reviews'){if(page==='branch')branchTab=1;else placeTab=2}
+ if(id==='ledger')ledgerTab=n
+ if(id==='ownerTab')ownerTab=n
+ refresh()
+}
+function mapHeight(to){
+ const near=$('.near'),before=near.style.height
+ mapLevel=to;near.style.height=to+'%'
+ if(!noMotion())near.animate([{height:before},{height:to+'%'}],{duration:230,easing:'ease-out'})
+}
+let drag,ignoreTap=false
+app.addEventListener('pointerdown',e=>{
+ const handle=e.target.closest('.handle')
+ if(!handle)return
+ const isMap=!!handle.closest('.near')
+ if(!isMap)cancelAnimationFrame(sheetFrame)
+ drag={handle,isMap,start:e.clientY,level:isMap?mapLevel:p}
+ ignoreTap=false
+ handle.setPointerCapture(e.pointerId)
+})
+app.addEventListener('pointermove',e=>{
+ if(!drag)return
+ const delta=(e.clientY-drag.start)/scale
+ if(Math.abs(delta)>4)ignoreTap=true
+ if(drag.isMap)$('.near').style.height=Math.min(88,Math.max(20,drag.level-delta*100/height))+'%'
+ else setP(drag.level-delta/panel.offsetHeight)
+})
+function finish(){
+ if(!drag)return
+ if(drag.isMap&&ignoreTap){
+   const value=parseFloat($('.near').style.height)
+   mapHeight(value>65?85:value<34?22:45)
+ }else if(!drag.isMap)reveal(p<.66?0:1)
+ drag=null
+ setTimeout(()=>ignoreTap=false,120)
+}
+app.addEventListener('pointerup',finish)
+app.addEventListener('pointercancel',finish)
+document.addEventListener('click',e=>{
+ const btn=e.target.closest('button[data-act]')
+ if(e.target===layer)return hide()
+ if(btn&&!(ignoreTap&&btn.matches('.handle')))action(btn.dataset.act,btn)
+})
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'){
+   if(!layer.hidden)hide()
+   else if(!homes.includes(page))navigate('home',{back:true})
+ }
+ if(e.key==='Enter'&&e.target.id==='field')action('submit')
+})
+view.addEventListener('input',e=>{
+ if(e.target.id==='query'){
+   searchState[page].query=e.target.value
+   $('#matches').outerHTML=page==='home'?feedCards():lines()
+   if(wide&&page!=='home'){
+     sideID=matches()[0]?.[0]
+     $('.split').lastElementChild.outerHTML=side()
+     $('#matches').outerHTML=lines()
+   }
+ }
+ if(e.target.id==='mapText'){
+   mapText=e.target.value
+   $('.near .scroller').innerHTML=mapItems()
+   $('.near .scroller').scrollTop=0
+ }
+})
+panel.addEventListener('input',e=>{if(openPanel==='link')request=e.target.value})
+$('#menu').innerHTML=Object.entries(views).map(([key,[title,k]])=>button(key,icon(k)+title)).join('')
+$('#pick').innerHTML=Object.entries(views).map(([key,[title]])=>`<option value="${key}">${title}</option>`).join('')
+$('#pick').onchange=e=>navigate(e.target.value,{direct:true})
+$('#deviceIcon').innerHTML=icon('phone')
+$('#theme').innerHTML=icon('moon')+'<span>Gelap</span>'
+$('#motion').innerHTML=icon('motion')+'<span>Kurang gerakan</span>'
+$('#theme').onclick=()=>action('theme:'+Number(!night))
+$('#motion').onclick=()=>action('motion')
+$('#size').onchange=layout
+window.addEventListener('resize',layout)
+sysMotion.addEventListener('change',appearance)
+appearance()
+layout()
+</script>
+</body>
+</html>

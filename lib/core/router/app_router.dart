@@ -46,7 +46,7 @@ import '../../features/owner/presentation/pages/owner_places_page.dart';
 import '../../features/owner/presentation/pages/owner_place_group_page.dart';
 import '../../features/owner/presentation/pages/owner_place_page.dart';
 import '../../features/owner/presentation/pages/owner_place_photo_flight.dart'
-    show OwnerPlacePhotoFlight;
+    show OwnerPlacePhotoFlight, OwnerBranchPreview;
 import '../../features/owner/presentation/pages/owner_users_page.dart';
 import '../../features/recipes/presentation/pages/recipe_detail_page.dart';
 import '../../features/shares/presentation/share_page.dart';
@@ -140,6 +140,8 @@ GoRouter buildRouter(
     routes: [
       _page(
         path: '/',
+        // The shell spans the screen: the feed and map use it all; Receipts and Account are WidePage inside HomePage.
+        wide: false,
         builder: (_, state) => HomePage(open: state.extra),
       ),
       // A deep link to the Map tab, optionally focused on a place or market.
@@ -161,7 +163,8 @@ GoRouter buildRouter(
       ),
       _page(
         path: '/saved',
-        builder: (_, _) => const PlacesListPage(savedOnly: true),
+        wide: false,
+        builder: (_, _) => const SavedBrowser(),
       ),
       // The shopping list: its own page, opened from Home's shopping-list button.
       _page(path: '/shopping', builder: (_, _) => const ShoppingPage()),
@@ -189,6 +192,10 @@ GoRouter buildRouter(
         path: '/settings',
         pageBuilder: (_, state) =>
             _standardPage(state, child: WidePage(child: const SettingsPage())),
+      ),
+      _page(
+        path: '/settings/delete',
+        builder: (_, _) => const DeleteAccountPage(),
       ),
       _page(path: '/usage', builder: (_, _) => const UsagePage()),
       _page(path: '/account/brands', builder: (_, _) => const BrandsPage()),
@@ -275,10 +282,8 @@ GoRouter buildRouter(
           _page(path: 'users', builder: (_, _) => const OwnerUsersPage()),
           GoRoute(
             path: 'places',
-            pageBuilder: (_, state) => _standardPage(
-              state,
-              child: const WidePage(child: OwnerPlaceListPage()),
-            ),
+            pageBuilder: (_, state) =>
+                _standardPage(state, child: const OwnerPlaceListPage()),
             routes: [
               GoRoute(
                 path: 'group/:placeId',
@@ -301,14 +306,20 @@ GoRouter buildRouter(
               ),
               GoRoute(
                 path: ':branchId',
-                pageBuilder: (_, state) => _standardPage(
-                  state,
-                  child: WidePage(
-                    child: OwnerPlacePage(
-                      branchId: state.pathParameters['branchId']!,
+                pageBuilder: (_, state) {
+                  final id = state.pathParameters['branchId']!;
+                  final preview = switch (state.extra) {
+                    OwnerBranchPreview p when p.branch.branchId == id => p,
+                    _ => null,
+                  };
+                  return _standardPage(
+                    state,
+                    flight: preview?.sharesCover ?? false,
+                    child: WidePage(
+                      child: OwnerPlacePage(branchId: id, preview: preview),
                     ),
-                  ),
-                ),
+                  );
+                },
               ),
             ],
           ),
@@ -431,13 +442,17 @@ Page<void> _flight(
         transitionDuration: const Duration(milliseconds: 480),
         reverseTransitionDuration: const Duration(milliseconds: 420),
         child: child,
-        transitionsBuilder: (context, animation, _, child) => FadeTransition(
-          opacity: CurvedAnimation(
-            parent: animation,
-            curve: Curves.easeOutCubic,
-          ),
-          child: child,
-        ),
+        transitionsBuilder: (context, animation, _, child) =>
+            // Reduce motion: no flight, no fade; the page is just there.
+            MediaQuery.disableAnimationsOf(context)
+            ? HeroMode(enabled: false, child: child)
+            : FadeTransition(
+                opacity: CurvedAnimation(
+                  parent: animation,
+                  curve: Curves.easeOutCubic,
+                ),
+                child: child,
+              ),
       )
     : MaterialPage<void>(
         key: state.pageKey,

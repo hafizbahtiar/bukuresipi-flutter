@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/widgets/notebook.dart';
 import '../../../../core/theme/app_theme.dart';
+import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../auth/presentation/auth_text.dart';
 import '../location.dart';
@@ -166,132 +167,191 @@ class _PinPickerPageState extends State<PinPickerPage> {
     final text = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(toolbarHeight: 76, title: NotebookTitle(l.pinPickTitle)),
-      body: Column(
-        children: [
-          Expanded(
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                if (_camera == null)
-                  Positioned.fill(
-                    child: ColoredBox(
-                      color: nb.paper,
-                      child: Center(
-                        child: Column(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            const CircularProgressIndicator.adaptive(),
-                            const SizedBox(height: 12),
-                            Text(
-                              l.pinFindingYou,
-                              style: text.bodyMedium?.copyWith(
-                                color: nb.inkSoft,
+      body: PinPickerBody(
+        point: _pin,
+        resultOnly: widget.resultOnly,
+        onSave: _saving || _pin == null ? null : _save,
+        map: Stack(
+          key: const ValueKey('pin-canvas'),
+          alignment: Alignment.center,
+          children: [
+            if (_camera == null)
+              Positioned.fill(
+                child: ColoredBox(
+                  color: nb.paper,
+                  child: Center(
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const CircularProgressIndicator.adaptive(),
+                        const SizedBox(height: 12),
+                        Text(
+                          l.pinFindingYou,
+                          style: text.bodyMedium?.copyWith(color: nb.inkSoft),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            else
+              MapLibreMap(
+                styleString: mapStyle(context),
+                initialCameraPosition: _camera!,
+                onMapCreated: _created,
+                onStyleLoadedCallback: _styleLoaded,
+                onCameraIdle: _cameraIdle,
+                trackCameraPosition: true,
+                tiltGesturesEnabled: false,
+                compassEnabled: false,
+                logoEnabled: false,
+                attributionButtonPosition: AttributionButtonPosition.topLeft,
+                attributionButtonMargins: const Point(8, 8),
+                attributionButtonColor: nb.ink.withValues(alpha: 0.3),
+              ),
+            // Google Maps style: the pin is fixed to the middle; the map moves underneath.
+            if (_camera != null)
+              IgnorePointer(
+                child: Align(
+                  alignment: Alignment.center,
+                  child: Transform.translate(
+                    offset: const Offset(0, -24),
+                    child: Icon(
+                      Icons.location_pin,
+                      size: 48,
+                      color: nb.margin,
+                      shadows: [
+                        Shadow(
+                          color: nb.ink.withValues(alpha: 0.25),
+                          blurRadius: 6,
+                          offset: const Offset(0, 2),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            if (_map != null)
+              Positioned(
+                top: 12,
+                right: 12,
+                child: ListenableBuilder(
+                  listenable: _map!,
+                  builder: (context, _) => NorthButton(
+                    bearing: _map!.cameraPosition?.bearing ?? 0,
+                    tooltip: AppLocalizations.of(context).northUp,
+                    onPressed: () => quietMap(
+                      _map!.animateCamera(CameraUpdate.bearingTo(0)),
+                    ),
+                  ),
+                ),
+              ),
+            if (_camera != null)
+              Positioned(
+                right: 16,
+                bottom: 16,
+                child: LocationButton(
+                  tooltip: l.myLocation,
+                  onPressed: _myLocation,
+                  busy: _locating,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Layout for both the saved pin and the location returned to the branch editor.
+class PinPickerBody extends StatelessWidget {
+  const PinPickerBody({
+    super.key,
+    required this.map,
+    required this.point,
+    required this.resultOnly,
+    required this.onSave,
+  });
+
+  final Widget map;
+  final LatLng? point;
+  final bool resultOnly;
+  final VoidCallback? onSave;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final nb = Notebook.of(context);
+    final text = Theme.of(context).textTheme;
+    return LayoutBuilder(
+      builder: (context, room) {
+        final side =
+            room.maxWidth > room.maxHeight && room.maxHeight < sidePanelWidth;
+        // Keep the map mounted and reserve space for moving the pin even
+        // when translated instructions take several lines.
+        return Flex(
+          direction: side ? Axis.horizontal : Axis.vertical,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(child: map),
+            ConstrainedBox(
+              constraints: side
+                  ? BoxConstraints.tightFor(
+                      width: min(sidePanelWidth, room.maxWidth / 2),
+                    )
+                  : BoxConstraints(maxHeight: room.maxHeight / 2),
+              child: SafeArea(
+                top: false,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: spaceM,
+                    vertical: spaceS,
+                  ),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Flexible(
+                        child: SingleChildScrollView(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                l.pinPickHint,
+                                style: text.bodyMedium?.copyWith(
+                                  color: nb.inkSoft,
+                                ),
                               ),
-                            ),
-                          ],
+                              if (point case final pin?)
+                                Padding(
+                                  padding: const EdgeInsets.only(top: 4),
+                                  child: Text(
+                                    '${pin.latitude.toStringAsFixed(6)}, ${pin.longitude.toStringAsFixed(6)}',
+                                    style: text.bodySmall?.copyWith(
+                                      color: nb.inkSoft,
+                                      fontFeatures: const [
+                                        FontFeature.tabularFigures(),
+                                      ],
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  )
-                else
-                  MapLibreMap(
-                    styleString: mapStyle(context),
-                    initialCameraPosition: _camera!,
-                    onMapCreated: _created,
-                    onStyleLoadedCallback: _styleLoaded,
-                    onCameraIdle: _cameraIdle,
-                    trackCameraPosition: true,
-                    tiltGesturesEnabled: false,
-                    compassEnabled: false,
-                    logoEnabled: false,
-                    attributionButtonPosition:
-                        AttributionButtonPosition.topLeft,
-                    attributionButtonMargins: const Point(8, 8),
-                    attributionButtonColor: nb.ink.withValues(alpha: 0.3),
-                  ),
-                // Google Maps style: the pin is fixed to the middle; the map moves underneath.
-                if (_camera != null)
-                  IgnorePointer(
-                    child: Align(
-                      alignment: Alignment.center,
-                      child: Transform.translate(
-                        offset: const Offset(0, -24),
-                        child: Icon(
-                          Icons.location_pin,
-                          size: 48,
-                          color: nb.margin,
-                          shadows: [
-                            Shadow(
-                              color: nb.ink.withValues(alpha: 0.25),
-                              blurRadius: 6,
-                              offset: const Offset(0, 2),
-                            ),
-                          ],
-                        ),
+                      const SizedBox(height: spaceS),
+                      FilledButton(
+                        onPressed: onSave,
+                        child: Text(resultOnly ? l.pinUse : l.pinSave),
                       ),
-                    ),
+                    ],
                   ),
-                if (_map != null)
-                  Positioned(
-                    top: 12,
-                    right: 12,
-                    child: ListenableBuilder(
-                      listenable: _map!,
-                      builder: (context, _) => NorthButton(
-                        bearing: _map!.cameraPosition?.bearing ?? 0,
-                        tooltip: AppLocalizations.of(context).northUp,
-                        onPressed: () => quietMap(
-                          _map!.animateCamera(CameraUpdate.bearingTo(0)),
-                        ),
-                      ),
-                    ),
-                  ),
-                if (_camera != null)
-                  Positioned(
-                    right: 16,
-                    bottom: 16,
-                    child: LocationButton(
-                      tooltip: l.myLocation,
-                      onPressed: _myLocation,
-                      busy: _locating,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          SafeArea(
-            top: false,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 14, 20, 12),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Text(
-                    l.pinPickHint,
-                    style: text.bodyMedium?.copyWith(color: nb.inkSoft),
-                  ),
-                  if (_pin case final pin?)
-                    Padding(
-                      padding: const EdgeInsets.only(top: 4),
-                      child: Text(
-                        '${pin.latitude.toStringAsFixed(6)}, ${pin.longitude.toStringAsFixed(6)}',
-                        style: text.bodySmall?.copyWith(
-                          color: nb.inkSoft,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
-                    ),
-                  const SizedBox(height: 12),
-                  FilledButton(
-                    onPressed: _saving || _pin == null ? null : _save,
-                    child: Text(widget.resultOnly ? l.pinUse : l.pinSave),
-                  ),
-                ],
+                ),
               ),
             ),
-          ),
-        ],
-      ),
+          ],
+        );
+      },
     );
   }
 }

@@ -22,11 +22,13 @@ class OwnerPlaceGroupPage extends StatefulWidget {
     required this.placeId,
     this.initialName,
     this.initialCover,
+    this.closePanel,
   });
 
   final String placeId;
   final String? initialName;
   final String? initialCover;
+  final VoidCallback? closePanel;
 
   @override
   State<OwnerPlaceGroupPage> createState() => _OwnerPlaceGroupPageState();
@@ -80,7 +82,7 @@ class _OwnerPlaceGroupPageState extends State<OwnerPlaceGroupPage> {
           ];
     final halalClaim =
         restaurant?.halalClaim != null && restaurant?.halalQuote != null;
-    final cover = restaurant?.cover ?? widget.initialCover;
+    final cover = page == null ? widget.initialCover : restaurant?.cover;
     final photo = cover == null
         ? null
         : ShareFill(
@@ -100,7 +102,9 @@ class _OwnerPlaceGroupPageState extends State<OwnerPlaceGroupPage> {
       height: photo == null ? 140 : null,
       title: page?.place.name ?? widget.initialName ?? '',
       heroTag: photo == null ? null : ownerPlacePhotoTag(widget.placeId),
+      showBack: widget.closePanel == null,
       actions: [
+        if (widget.closePanel case final close?) CloseButton(onPressed: close),
         if (restaurant != null)
           IconButton(
             key: const ValueKey('owner-place-group-edit'),
@@ -149,6 +153,10 @@ class _OwnerPlaceGroupPageState extends State<OwnerPlaceGroupPage> {
                           onTap: () async {
                             await context.push(
                               '/owner/places/${branch.branchId}',
+                              extra: OwnerBranchPreview(
+                                branch: branch,
+                                placeCover: cover,
+                              ),
                             );
                             if (mounted) _load();
                           },
@@ -282,6 +290,12 @@ class _PlaceSummary extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          Text(
+            place.name,
+            style: Theme.of(context).textTheme.headlineSmall
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+          const SizedBox(height: spaceXs),
           if (place.locationSummary case final location?)
             Padding(
               padding: const EdgeInsets.only(bottom: spaceS),

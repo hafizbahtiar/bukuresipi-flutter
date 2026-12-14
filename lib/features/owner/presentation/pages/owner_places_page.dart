@@ -6,6 +6,7 @@ import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/base.dart';
+import 'owner_place_group_page.dart';
 import '../../../../core/widgets/cover_app_bar.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/notebook.dart';
@@ -29,6 +30,9 @@ class _OwnerPlaceListPageState extends State<OwnerPlaceListPage> {
   final _search = TextEditingController();
   final _scroll = ScrollController();
   Timer? _debounce;
+  OwnerPlaceGroup? _selected;
+  void _closePanel() => setState(() => _selected = null);
+
   var _filter = OwnerPlaceFilter.all;
   List<OwnerPlaceGroup>? _places;
   String? _next;
@@ -136,8 +140,16 @@ class _OwnerPlaceListPageState extends State<OwnerPlaceListPage> {
       OwnerPlaceFilter.noPin: l.ownerPlacesFilterNoPin,
       OwnerPlaceFilter.closed: l.ownerPlacesFilterClosed,
     };
-    return Scaffold(
-      appBar: AppBar(toolbarHeight: 76, title: NotebookTitle(l.ownerPlaces)),
+    final media = MediaQuery.of(context);
+    final available = media.size.width - media.padding.horizontal;
+    final split = available >= 1040;
+    final selected = _selected;
+    final list = Scaffold(
+      appBar: AppBar(
+        toolbarHeight: 76,
+        title: NotebookTitle(l.ownerPlaces),
+        leading: selected == null ? null : BackButton(onPressed: _closePanel),
+      ),
       body: NotebookPage(
         child: RefreshIndicator(
           onRefresh: _load,
@@ -240,7 +252,17 @@ class _OwnerPlaceListPageState extends State<OwnerPlaceListPage> {
                   child: Text(l.ownerPlacesEmpty, textAlign: TextAlign.center),
                 )
               else ...[
-                for (final place in places) _PlaceTile(place: place),
+                for (final place in places)
+                  _PlaceTile(
+                    place: place,
+                    selected: selected?.placeId == place.placeId,
+                    select: !split
+                        ? null
+                        : () {
+                            FocusManager.instance.primaryFocus?.unfocus();
+                            setState(() => _selected = place);
+                          },
+                  ),
                 if (_loadingMore)
                   const Padding(
                     padding: EdgeInsets.all(spaceM),
@@ -252,11 +274,74 @@ class _OwnerPlaceListPageState extends State<OwnerPlaceListPage> {
         ),
       ),
     );
+    // Keep both subtrees mounted when a tablet folds with a detail open.
+    final showList = selected == null || split;
+    final side = (available * .4).clamp(400.0, 520.0);
+    Widget pane(double width, Widget child) {
+      final content = width.clamp(0.0, readableWidth);
+      return SizedBox(
+        width: width,
+        child: ColoredBox(
+          color: Notebook.of(context).mist,
+          child: Center(
+            child: SizedBox(
+              width: content,
+              child: MediaQuery(
+                data: media
+                    .removePadding(removeLeft: true, removeRight: true)
+                    .copyWith(size: Size(content, media.size.height)),
+                child: child,
+              ),
+            ),
+          ),
+        ),
+      );
+    }
+
+    return PopScope(
+      canPop: selected == null,
+      onPopInvokedWithResult: (popped, _) {
+        if (!popped && selected != null) _closePanel();
+      },
+      child: SafeArea(
+        top: false,
+        bottom: false,
+        child: Row(
+          children: [
+            Offstage(
+              offstage: !showList,
+              child: HeroMode(
+                enabled: selected == null,
+                child: pane(selected != null && split ? side : available, list),
+              ),
+            ),
+            if (selected != null) ...[
+              SizedBox(
+                width: split ? 1 : 0,
+                child: split ? const VerticalDivider(width: 1) : null,
+              ),
+              pane(
+                split ? available - side - 1 : available,
+                OwnerPlaceGroupPage(
+                  key: ValueKey(selected.placeId),
+                  placeId: selected.placeId,
+                  initialCover: selected.cover,
+                  initialName: selected.name,
+                  closePanel: _closePanel,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
   }
 }
 
 class _PlaceTile extends StatelessWidget {
-  const _PlaceTile({required this.place});
+  const _PlaceTile({required this.place, required this.selected, this.select});
+  final bool selected;
+  final VoidCallback? select;
 
   final OwnerPlaceGroup place;
 
@@ -267,18 +352,20 @@ class _PlaceTile extends StatelessWidget {
     final p = place;
     final location = p.locationSummary?.replaceAll(RegExp(r',\s*'), ', ');
     final tags = [
-      if (p.hiddenHandPinBranches > 0)
-        TileTag(l.ownerPlaceHiddenHandPin, tone: TagTone.warn),
-      if (p.hiddenBranches > p.hiddenHandPinBranches)
-        TileTag(l.ownerPlaceHiddenTextOnly, tone: TagTone.warn),
-      if (p.closedBranches > 0) TileTag(l.ownerPlaceClosed),
       if (p.openReports > 0)
-        TileTag(l.ownerReviewReportCount(p.openReports), tone: TagTone.danger),
-      if (p.saves > 0) TileTag(l.ownerPlaceSaves(p.saves)),
+        TileTag(l.ownerReviewReportCount(p.openReports), tone: TagTone.danger)
+      else if (p.hiddenHandPinBranches > 0)
+        TileTag(l.ownerPlaceHiddenHandPin, tone: TagTone.warn)
+      else if (p.hiddenBranches > 0)
+        TileTag(l.ownerPlaceHiddenTextOnly, tone: TagTone.warn)
+      else if (p.closedBranches > 0)
+        TileTag(l.ownerPlaceClosed)
+      else if (p.noPinBranches > 0)
+        TileTag(l.ownerPlacesFilterNoPin),
     ];
     return NotebookRow(
       mark: Icon(
-        Icons.storefront,
+        selected ? Icons.storefront : Icons.storefront_outlined,
         size: 20,
         color: p.noPinBranches < p.branchCount ? nb.pandan : nb.kunyit,
       ),
@@ -290,25 +377,29 @@ class _PlaceTile extends StatelessWidget {
               flightShuttleBuilder: CoverAppBar.pageShuttle,
               child: SharePhoto.place(p.placeId, p.cover!),
             ),
-      onTap: () => context.push(
-        '/owner/places/group/${p.placeId}',
-        extra: p.cover == null
-            ? null
-            : OwnerPlacePhotoFlight(name: p.name, cover: p.cover!),
-      ),
+      onTap:
+          select ??
+          () => context.push(
+            '/owner/places/group/${p.placeId}',
+            extra: p.cover == null
+                ? null
+                : OwnerPlacePhotoFlight(name: p.name, cover: p.cover!),
+          ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             p.name,
-            style: Theme.of(context).textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w600),
+            style: Theme.of(context).textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: selected ? nb.pandanDeep : null,
+            ),
           ),
           Padding(
             padding: const EdgeInsets.only(top: 2),
             child: Text(
               [l.branchesShowAll(p.branchCount), ?location].join(' · '),
-              maxLines: 1,
+              maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: Theme.of(context).textTheme.bodyMedium
                   ?.copyWith(color: nb.inkSoft),

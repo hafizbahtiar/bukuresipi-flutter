@@ -1,7 +1,9 @@
+import 'package:bukuresipi_flutter/core/widgets/content_tabs.dart';
 import 'package:bukuresipi_flutter/core/settings/locale_controller.dart';
 import 'package:bukuresipi_flutter/core/network/update_gate.dart';
 import 'package:bukuresipi_flutter/features/auth/presentation/auth_controller.dart';
 import 'package:bukuresipi_flutter/features/home/presentation/pages/home_page.dart';
+import 'package:bukuresipi_flutter/features/home/presentation/receipts_tab.dart';
 import 'package:bukuresipi_flutter/features/home/presentation/widgets/floating_nav.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/places_controller.dart';
 import 'package:bukuresipi_flutter/features/receipts/domain/receipts_repository.dart';
@@ -79,6 +81,45 @@ int selectedTab(WidgetTester t) =>
     t.widget<FloatingNav>(find.byType(FloatingNav)).selected;
 
 void main() {
+  testWidgets('folding preserves the feed filter and Calories subtab', (
+    t,
+  ) async {
+    addTearDown(t.view.reset);
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(599, 840);
+    // Home can keep painting a loading indicator. Advance only the page switch.
+    Future<void> advance() async {
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 450));
+      await t.pump(const Duration(milliseconds: 500));
+    }
+
+    await pumpHome(t);
+    await advance();
+    await t.tap(find.byKey(const ValueKey('feed-kind-recipes')));
+    await advance();
+    await t.tap(find.byKey(const ValueKey('nav-tab-2')));
+    await advance();
+    await t.tap(find.text('Calories'));
+    await advance();
+    for (final width in [600.0, 720.0, 390.0]) {
+      t.view.physicalSize = Size(width, 840);
+      await advance();
+      expect(selectedTab(t), 2);
+      final pages = find.descendant(
+        of: find.byType(ReceiptsTab),
+        matching: find.byType(PageView),
+      );
+      expect(t.widget<PageView>(pages).controller!.page, 1);
+    }
+    await t.tap(find.byKey(const ValueKey('nav-tab-0')));
+    await advance();
+    final filter = find.byWidgetPredicate(
+      (w) => w is ContentTabs && w.keyPrefix == 'feed-kind',
+    );
+    expect(t.widget<ContentTabs>(filter).selected.name, 'recipes');
+  });
+
   testWidgets('opening home loads the places without notifying during build', (
     t,
   ) async {
@@ -120,11 +161,12 @@ void main() {
       await t.pump();
       await t.pump(const Duration(milliseconds: 400));
       expect(selectedTab(t), 2);
-      final title = find.descendant(
-        of: find.byType(AppBar),
-        matching: find.text('Calories'),
+      expect(find.text('Receipts and calories'), findsOneWidget);
+      final pages = find.descendant(
+        of: find.byType(ReceiptsTab),
+        matching: find.byType(PageView),
       );
-      expect(title, findsOneWidget);
+      expect(t.widget<PageView>(pages).controller!.page, 1);
       // Already on Calories: another save reloads it.
       final loads = receipts.calorieDayRanges.length;
       expect(loads, greaterThan(0));

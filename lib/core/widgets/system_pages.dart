@@ -1,11 +1,10 @@
-import 'dart:io';
-
 import 'package:flutter/material.dart';
 
 import '../../l10n/gen/app_localizations.dart';
 import '../network/update_gate.dart';
 import '../utils/open_link.dart';
 import '../theme/app_theme.dart';
+import '../theme/app_theme_constant.dart';
 
 /// While the session is being restored at launch. Same color as the native splash (pubspec flutter_native_splash),
 /// so the hand-over does not flash.
@@ -40,34 +39,36 @@ class UpdateRequiredPage extends StatelessWidget {
     final l = AppLocalizations.of(context);
     return Scaffold(
       body: SafeArea(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                Icons.system_update_outlined,
-                size: 48,
-                color: Theme.of(context).colorScheme.primary,
-              ),
-              const SizedBox(height: 16),
-              Text(
-                l.updateTitle,
-                style: Theme.of(context).textTheme.headlineSmall,
-              ),
-              const SizedBox(height: 8),
-              Text(l.updateText),
-              if (Platform.isAndroid) ...[
-                const SizedBox(height: 24),
-                FilledButton.icon(
-                  key: const ValueKey('update-store'),
-                  icon: const Icon(Icons.shop_outlined),
-                  label: Text(l.updateButton),
-                  onPressed: () => updateApp(context),
+        child: Center(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(spaceL + spaceS),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  Icons.system_update_outlined,
+                  size: 48,
+                  color: Theme.of(context).colorScheme.primary,
                 ),
+                const SizedBox(height: 16),
+                Text(
+                  l.updateTitle,
+                  style: Theme.of(context).textTheme.headlineSmall,
+                ),
+                const SizedBox(height: 8),
+                Text(l.updateText),
+                if (Theme.of(context).platform == TargetPlatform.android) ...[
+                  const SizedBox(height: 24),
+                  FilledButton.icon(
+                    key: const ValueKey('update-store'),
+                    icon: const Icon(Icons.shop_outlined),
+                    label: Text(l.updateButton),
+                    onPressed: () => updateApp(context),
+                  ),
+                ],
               ],
-            ],
+            ),
           ),
         ),
       ),

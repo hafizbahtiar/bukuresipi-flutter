@@ -26,6 +26,30 @@ void main() {
     ),
   );
 
+  testWidgets('brand fits at 320 dp while form text stays at 200%', (t) async {
+    t.view.devicePixelRatio = 1;
+    t.view.physicalSize = const Size(320, 640);
+    addTearDown(t.view.reset);
+    t.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
+    await pump(t, FakeAuthRepository());
+    await t.pumpAndSettle();
+    final name = find.text('Bukuresipi');
+    final box = t.renderObject<RenderBox>(name);
+    expect(box.localToGlobal(Offset.zero).dx, greaterThanOrEqualTo(0));
+    expect(
+      box.localToGlobal(box.size.bottomRight(Offset.zero)).dx,
+      lessThanOrEqualTo(320),
+    );
+    expect(t.widget<Text>(name).maxLines, 1);
+    expect(
+      MediaQuery.textScalerOf(t.element(find.byType(TextFormField).first))
+          .scale(16),
+      32,
+    );
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('an invalid email is caught before any request', (t) async {
     final repo = FakeAuthRepository()
       ..loginError = StateError('must not be called');

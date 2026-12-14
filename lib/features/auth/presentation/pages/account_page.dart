@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_theme_constant.dart';
+import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/base.dart';
 import '../../../../core/widgets/cover_app_bar.dart';
 import '../../../../core/widgets/notebook.dart';
@@ -140,6 +141,15 @@ class _AccountPageState extends State<AccountPage> {
     final colors = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
     final verified = user.emailVerified;
+    final size = MediaQuery.sizeOf(context);
+    final coverHeight = size.height < 480
+        ? 144.0
+        : (size.width * .55).clamp(190.0, 220.0);
+    final status = _VerifiedChip(
+      verified: verified,
+      sending: _sending,
+      onResend: _resend,
+    );
     final coverWidth =
         (MediaQuery.sizeOf(context).width *
                 MediaQuery.devicePixelRatioOf(context))
@@ -161,17 +171,21 @@ class _AccountPageState extends State<AccountPage> {
               photo: Image.asset(
                 'assets/images/account_cover_chander_mohan_unsplash.jpg',
                 fit: BoxFit.cover,
-                alignment: Alignment.center,
+                alignment: const Alignment(0, -.45),
                 cacheWidth: coverWidth,
               ),
               title: l.accountTitle,
               showBack: false,
               fadeToBackground: true,
-              // Room below the photo for the avatar's lower half: it sits on the faded edge, inside the bar, so the
-              // whole circle takes taps.
-              height:
-                  CoverAppBar.heightFor(MediaQuery.sizeOf(context).width) +
-                  _profileAvatarSize / 2,
+              height: coverHeight,
+              actions: [
+                IconButton(
+                  key: const ValueKey('account-settings'),
+                  tooltip: l.settingsTitle,
+                  icon: const Icon(Icons.settings_outlined),
+                  onPressed: () => context.push('/settings'),
+                ),
+              ],
               overlay: Material(
                 color: colors.surface,
                 shape: const CircleBorder(),
@@ -225,21 +239,30 @@ class _AccountPageState extends State<AccountPage> {
                   children: [
                     Row(
                       children: [
-                        Flexible(
-                          child: Text(
-                            user.name ?? l.nameNotSet,
-                            maxLines: 2,
-                            overflow: TextOverflow.ellipsis,
-                            style: text.titleLarge?.copyWith(
-                              fontWeight: FontWeight.w700,
-                            ),
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  user.name ?? l.nameNotSet,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Notebook.of(context).hand
+                                      .copyWith(fontSize: 34, height: 1.1),
+                                ),
+                              ),
+                              if (verified) ...[
+                                const SizedBox(width: spaceXs),
+                                status,
+                              ],
+                            ],
                           ),
                         ),
-                        const SizedBox(width: spaceXs),
-                        _VerifiedChip(
-                          verified: verified,
-                          sending: _sending,
-                          onResend: _resend,
+                        IconButton(
+                          key: const ValueKey('account-edit-name'),
+                          tooltip: l.accountEditName,
+                          onPressed: () => askName(context),
+                          icon: const Icon(Icons.edit_outlined),
                         ),
                       ],
                     ),
@@ -252,6 +275,11 @@ class _AccountPageState extends State<AccountPage> {
                         color: colors.onSurfaceVariant,
                       ),
                     ),
+                    if (!verified)
+                      Padding(
+                        padding: const EdgeInsets.only(top: spaceS),
+                        child: status,
+                      ),
                   ],
                 ),
               ),
@@ -263,11 +291,18 @@ class _AccountPageState extends State<AccountPage> {
                   SectionHeader(l.accountProfileSection),
                   TileGroup([
                     ListTile(
-                      leading: mark(Icons.badge_outlined),
-                      title: Text(l.nameRow),
-                      subtitle: Text(user.name ?? l.nameNotSet),
+                      key: const ValueKey('account-saved'),
+                      leading: mark(Icons.bookmark_outline),
+                      title: Text(l.savedTitle),
                       trailing: const TileChevron(),
-                      onTap: () => askName(context),
+                      onTap: () => context.push('/saved'),
+                    ),
+                    ListTile(
+                      key: const ValueKey('account-shopping'),
+                      leading: mark(Icons.shopping_basket_outlined),
+                      title: Text(l.shoppingTitle),
+                      trailing: const TileChevron(),
+                      onTap: () => context.push('/shopping'),
                     ),
                     ListTile(
                       leading: mark(Icons.people_outline),
@@ -280,17 +315,6 @@ class _AccountPageState extends State<AccountPage> {
                       onTap: () => context.push('/family'),
                     ),
                   ]),
-                  if (user.isOwner) ...[
-                    SectionHeader(l.accountManagementSection),
-                    TileGroup([
-                      ListTile(
-                        leading: mark(Icons.admin_panel_settings_outlined),
-                        title: Text(l.ownerTitle),
-                        trailing: const TileChevron(),
-                        onTap: () => context.push('/owner'),
-                      ),
-                    ]),
-                  ],
                   SectionHeader(l.accountActivitySection),
                   TileGroup([
                     ListTile(
@@ -325,16 +349,17 @@ class _AccountPageState extends State<AccountPage> {
                       onTap: () => context.push('/account/einvoice'),
                     ),
                   ]),
-                  SectionHeader(l.settingsTitle),
-                  TileGroup([
-                    ListTile(
-                      key: const ValueKey('account-settings'),
-                      leading: mark(Icons.settings_outlined),
-                      title: Text(l.settingsTitle),
-                      trailing: const TileChevron(),
-                      onTap: () => context.push('/settings'),
-                    ),
-                  ]),
+                  if (user.isOwner) ...[
+                    SectionHeader(l.accountManagementSection),
+                    TileGroup([
+                      ListTile(
+                        leading: mark(Icons.admin_panel_settings_outlined),
+                        title: Text(l.ownerTitle),
+                        trailing: const TileChevron(),
+                        onTap: () => context.push('/owner'),
+                      ),
+                    ]),
+                  ],
                 ],
               ),
             ),

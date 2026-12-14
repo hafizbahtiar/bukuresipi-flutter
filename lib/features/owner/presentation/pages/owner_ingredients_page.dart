@@ -43,7 +43,12 @@ class _OwnerIngredientsPageState extends State<OwnerIngredientsPage> {
       final r = await context.read<OwnerRepository>().ingredientGaps();
       if (mounted) {
         setState(() {
-          _gaps = r.gaps;
+          _gaps = [...r.gaps]
+            ..sort(
+              (a, b) => (b.recipeLines + b.shoppingLines).compareTo(
+                a.recipeLines + a.shoppingLines,
+              ),
+            );
           _categories = r.categories;
           _error = null;
         });

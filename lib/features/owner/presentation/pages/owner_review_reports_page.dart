@@ -24,7 +24,7 @@ class _OwnerReviewReportsPageState extends State<OwnerReviewReportsPage> {
   List<ReviewReportGroup>? _groups;
   List<NoteReport> _notes = const [];
   bool _notesFailed = false;
-  Object? _error;
+  bool _reviewsFailed = false;
   bool _loading = true;
 
   @override
@@ -34,28 +34,28 @@ class _OwnerReviewReportsPageState extends State<OwnerReviewReportsPage> {
   }
 
   Future<void> _load() async {
+    if (_loading && _groups != null) return;
     setState(() => _loading = true);
+    final repo = context.read<OwnerRepository>();
+    final (groups, notes) = await (
+      _read(repo.reviewReports),
+      _read(repo.noteReports),
+    ).wait;
+    if (!mounted) return;
+    setState(() {
+      _groups = [...?(groups ?? _groups)];
+      _notes = notes ?? _notes;
+      _reviewsFailed = groups == null;
+      _notesFailed = notes == null;
+      _loading = false;
+    });
+  }
+
+  Future<List<T>?> _read<T>(Future<List<T>> Function() fetch) async {
     try {
-      final repo = context.read<OwnerRepository>();
-      final groups = await repo.reviewReports();
-      // The review queue still shows when only the notes fail to load.
-      var notesFailed = false;
-      final notes = await repo.noteReports().catchError((_) {
-        notesFailed = true;
-        return <NoteReport>[];
-      });
-      if (mounted) {
-        setState(() {
-          _groups = groups;
-          _notes = notes;
-          _notesFailed = notesFailed;
-          _error = null;
-        });
-      }
-    } catch (e) {
-      if (mounted) setState(() => _error = e);
-    } finally {
-      if (mounted) setState(() => _loading = false);
+      return await fetch();
+    } catch (_) {
+      return null;
     }
   }
 
@@ -65,6 +65,7 @@ class _OwnerReviewReportsPageState extends State<OwnerReviewReportsPage> {
     final repo = context.read<OwnerRepository>();
     final ok = await showBaseDialog(
       context,
+      title: group.author,
       message: hide ? l.ownerReviewHideConfirm : l.ownerReviewKeepConfirm,
       tone: hide ? DialogTone.danger : DialogTone.confirm,
       confirmLabel: hide ? l.ownerReviewHide : l.ownerReviewKeep,
@@ -72,7 +73,11 @@ class _OwnerReviewReportsPageState extends State<OwnerReviewReportsPage> {
     if (!ok) return;
     try {
       await repo.resolveReviewReport(reviewId: group.reviewId, hide: hide);
-      if (mounted) await _load();
+      if (mounted) {
+        setState(
+          () => _groups?.removeWhere((g) => g.reviewId == group.reviewId),
+        );
+      }
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
     }
@@ -84,6 +89,7 @@ class _OwnerReviewReportsPageState extends State<OwnerReviewReportsPage> {
     final repo = context.read<OwnerRepository>();
     final ok = await showBaseDialog(
       context,
+      title: '${report.author} · ${report.place}',
       message: hide ? l.ownerNoteHideConfirm : l.ownerNoteKeepConfirm,
       tone: hide ? DialogTone.danger : DialogTone.confirm,
       confirmLabel: hide ? l.ownerNoteHide : l.ownerNoteKeep,
@@ -113,7 +119,7 @@ class _OwnerReviewReportsPageState extends State<OwnerReviewReportsPage> {
       ),
       body: LoadView(
         loading: _loading,
-        error: _error,
+        error: null,
         onReload: _load,
         child: groups == null
             ? null
@@ -122,21 +128,24 @@ class _OwnerReviewReportsPageState extends State<OwnerReviewReportsPage> {
                   physics: const AlwaysScrollableScrollPhysics(),
                   padding: const EdgeInsets.only(bottom: 24),
                   children: [
-                    if (_notesFailed)
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(
-                          notebookGutter + 10,
-                          spaceS,
-                          spaceM,
-                          0,
-                        ),
-                        child: Text(
-                          l.ownerNoteReportsFailed,
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(color: nb.inkSoft),
+                    if (_reviewsFailed || _notesFailed)
+                      NotebookRow(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            if (_reviewsFailed) Text(l.ownerReviewsFailed),
+                            if (_notesFailed) Text(l.ownerNoteReportsFailed),
+                            TextButton(
+                              onPressed: _loading ? null : _load,
+                              child: Text(l.tryAgain),
+                            ),
+                          ],
                         ),
                       ),
-                    if (groups.isEmpty && _notes.isEmpty && !_notesFailed)
+                    if (groups.isEmpty &&
+                        _notes.isEmpty &&
+                        !_notesFailed &&
+                        !_reviewsFailed)
                       NotebookRow(
                         minHeight: 110,
                         mark: Icon(
@@ -225,7 +234,7 @@ class _ReviewReportRow extends StatelessWidget {
                   padding: const EdgeInsets.only(left: 8),
                   child: Text(
                     l.ownerReviewHidden,
-                    style: text.bodySmall?.copyWith(color: nb.margin),
+                    style: text.bodySmall?.copyWith(color: nb.errorInk),
                   ),
                 ),
             ],

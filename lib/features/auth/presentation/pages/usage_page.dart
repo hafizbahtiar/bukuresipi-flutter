@@ -11,7 +11,7 @@ import '../../../../l10n/gen/app_localizations.dart';
 import '../../data/auth_api.dart';
 import '../../domain/usage.dart';
 import '../auth_controller.dart';
-import '../auth_text.dart';
+import '../../../../core/widgets/load_view.dart';
 
 /// Account > Usage: the caller's own limits (links shared, receipt and meal photos, reports, recipes made, Find location
 /// today; the shopping list size).
@@ -30,6 +30,15 @@ class _UsagePageState extends State<UsagePage> {
   late final AuthApi _api =
       widget.api ?? AuthApi(context.read<ApiClient>().dio);
   late Future<Usage> _usage = apiCall(_api.usage);
+
+  Future<void> _reload() async {
+    final next = apiCall(_api.usage);
+    setState(() {
+      _usage = next;
+    });
+    // FutureBuilder renders the failed request and offers a retry.
+    await next.then<void>((_) {}, onError: (Object _) {});
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +63,12 @@ class _UsagePageState extends State<UsagePage> {
           future: _usage,
           builder: (context, s) {
             if (s.hasError) {
-              return Center(child: Text(errorText(l, s.error!)));
+              return LoadView(
+                loading: false,
+                error: s.error,
+                onReload: _reload,
+                child: null,
+              );
             }
             final u = s.data;
             if (u == null) {
@@ -62,14 +76,9 @@ class _UsagePageState extends State<UsagePage> {
             }
             final resets = formatTime(context, u.resetsAt);
             return RefreshIndicator(
-              onRefresh: () async {
-                final next = apiCall(_api.usage);
-                setState(() {
-                  _usage = next;
-                });
-                await next;
-              },
+              onRefresh: _reload,
               child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
                 padding: const EdgeInsets.only(bottom: 24),
                 children: [
                   Padding(
@@ -87,18 +96,27 @@ class _UsagePageState extends State<UsagePage> {
                   for (final i in u.items)
                     NotebookRow(
                       key: ValueKey('usage-${i.code}'),
-                      trailing: Text(
-                        '${i.used} / ${i.limit}',
-                        style: text.titleSmall?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          color: i.used >= i.limit ? nb.kunyit : null,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                      ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(label(i.code), style: text.titleMedium),
+                          OverflowBar(
+                            alignment: MainAxisAlignment.spaceBetween,
+                            overflowAlignment: OverflowBarAlignment.start,
+                            spacing: 8,
+                            children: [
+                              Text(label(i.code), style: text.titleMedium),
+                              Text(
+                                '${i.used} / ${i.limit}',
+                                style: text.titleSmall?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: i.used >= i.limit ? nb.ink : null,
+                                  fontFeatures: const [
+                                    FontFeature.tabularFigures(),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                           const SizedBox(height: 6),
                           LinearProgressIndicator(
                             value: i.limit == 0

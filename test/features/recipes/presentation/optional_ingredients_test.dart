@@ -74,84 +74,89 @@ void main() {
     expect(repo.linked, isEmpty); // the link is left alone
   });
 
-  testWidgets('Add to list asks about optional lines; closing adds nothing', (
+  Future<void> add(WidgetTester t) async {
+    await t.tap(find.byKey(const ValueKey('recipe-add-to-list')));
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('Add to shopping list sits in Ingredients, not behind ⋮', (
     t,
   ) async {
     await pump(t, recipeDetail(ingredients: _lines));
-    Future<void> add() async {
-      await t.tap(find.byKey(const ValueKey('more-menu')));
-      await t.pumpAndSettle();
-      await t.tap(find.text('Add to list'));
-      await t.pumpAndSettle();
-    }
-
-    await add();
-    expect(find.textContaining('1 optional ingredient.'), findsOneWidget);
-    await t.tap(find.text("Only what's needed"));
-    await t.pumpAndSettle();
-    expect(shop.skippedOptional, [true]);
-
-    await add();
-    await t.tap(find.text('Everything, optional too'));
-    await t.pumpAndSettle();
-    expect(shop.skippedOptional, [true, false]);
-
-    await add();
-    await t.tapAt(const Offset(5, 5)); // outside the sheet
-    await t.pumpAndSettle();
-    expect(shop.skippedOptional, [true, false]);
-  });
-
-  testWidgets('Add to list sends Serves N only when it was changed', (t) async {
-    await pump(t, recipeDetail(servings: 4));
-    Future<void> add() async {
-      await t.tap(find.byKey(const ValueKey('more-menu')));
-      await t.pumpAndSettle();
-      await t.tap(find.text('Add to list'));
-      await t.pumpAndSettle();
-    }
-
-    await add();
-    await t.tap(find.byKey(const ValueKey('recipe-serves-more')));
-    await t.pump();
-    await add();
-    expect(shop.servingsAsked, [null, 5]);
-  });
-
-  testWidgets('no optional lines: nothing is asked', (t) async {
-    await pump(t, recipeDetail());
+    expect(find.byKey(const ValueKey('recipe-add-to-list')), findsOneWidget);
     await t.tap(find.byKey(const ValueKey('more-menu')));
     await t.pumpAndSettle();
-    await t.tap(find.text('Add to list'));
-    await t.pumpAndSettle();
-    expect(shop.skippedOptional, [false]);
+    // The button's own label only: the menu adds no second one.
+    expect(find.text('Add to shopping list'), findsOneWidget);
   });
 
   testWidgets(
-    'a kitchen list on the phone: Add to list asks, and sends it only on yes',
+    'optional lines: one sheet, only what is needed unless switched on; closing adds nothing',
     (t) async {
-      SharedPreferences.setMockInitialValues({
-        'pantry.ingredients': ['Beras putih', 'Garam'],
-      });
-      await pump(t, recipeDetail());
-      Future<void> add(String answer) async {
-        await t.tap(find.byKey(const ValueKey('more-menu')));
-        await t.pumpAndSettle();
-        await t.tap(find.text('Add to list'));
-        await t.pumpAndSettle();
-        expect(find.text("Leave out what's in my kitchen?"), findsOneWidget);
-        await t.tap(find.text(answer));
-        await t.pumpAndSettle();
-      }
+      await pump(t, recipeDetail(ingredients: _lines));
+      await add(t);
+      expect(find.text('Add the optional ingredient too'), findsOneWidget);
+      // Only the question that applies: no family, no kitchen list.
+      expect(find.byKey(const ValueKey('add-list')), findsNothing);
+      expect(find.byKey(const ValueKey('add-skip-have')), findsNothing);
+      await t.tap(find.byKey(const ValueKey('add-confirm')));
+      await t.pumpAndSettle();
+      expect(shop.skippedOptional, [true]);
 
-      await add("Yes, only what I don't have");
-      await add('No, add everything');
-      expect(shop.haves, [
-        ['Beras putih', 'Garam'],
-        <String>[],
-      ]);
+      await add(t);
+      await t.tap(find.byKey(const ValueKey('add-optional')));
+      await t.pump();
+      await t.tap(find.byKey(const ValueKey('add-confirm')));
+      await t.pumpAndSettle();
+      expect(shop.skippedOptional, [true, false]);
+
+      await add(t);
+      await t.tapAt(const Offset(5, 5)); // outside the sheet
+      await t.pumpAndSettle();
+      expect(shop.skippedOptional, [true, false]);
     },
   );
+
+  testWidgets('Add to list sends Serves N only when it was changed', (t) async {
+    await pump(t, recipeDetail(servings: 4));
+    await add(t);
+    await t.tap(find.byKey(const ValueKey('recipe-serves-more')));
+    await t.pump();
+    await add(t);
+    expect(shop.servingsAsked, [null, 5]);
+  });
+
+  testWidgets('nothing to ask: one tap adds, and the note opens the list', (
+    t,
+  ) async {
+    await pump(t, recipeDetail());
+    await add(t);
+    expect(shop.skippedOptional, [false]);
+    expect(find.byKey(const ValueKey('add-confirm')), findsNothing);
+    expect(find.text('Open list'), findsOneWidget);
+  });
+
+  testWidgets('a kitchen list on the phone: left out unless switched off', (
+    t,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'pantry.ingredients': ['Beras putih', 'Garam'],
+    });
+    await pump(t, recipeDetail());
+    await add(t);
+    expect(find.text("Leave out what's in my kitchen"), findsOneWidget);
+    await t.tap(find.byKey(const ValueKey('add-confirm')));
+    await t.pumpAndSettle();
+    await add(t);
+    await t.tap(find.byKey(const ValueKey('add-skip-have')));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('add-confirm')));
+    await t.pumpAndSettle();
+    expect(shop.haves, [
+      ['Beras putih', 'Garam'],
+      <String>[],
+    ]);
+  });
 
   testWidgets(
     'a line with products opens them; my brand for it is tagged; choosing one reads the recipe again',

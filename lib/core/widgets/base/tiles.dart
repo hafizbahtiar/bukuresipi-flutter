@@ -196,7 +196,7 @@ class BaseTile extends StatelessWidget {
           if (actions.isNotEmpty)
             IconButton(
               tooltip: MaterialLocalizations.of(context).moreButtonTooltip,
-              visualDensity: VisualDensity.compact,
+              visualDensity: VisualDensity.standard,
               icon: Icon(Icons.more_vert, color: nb.inkSoft),
               onPressed: () => _openActions(context),
             ),

@@ -63,6 +63,9 @@ class _ChangeEmailPageState extends State<ChangeEmailPage> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final sentTo = _sentTo;
+    final current = context.select<AuthController, String?>(
+      (auth) => auth.user?.email,
+    );
     void toAccount() {
       if (context.canPop()) {
         context.pop();
@@ -77,70 +80,67 @@ class _ChangeEmailPageState extends State<ChangeEmailPage> {
         title: NotebookTitle(l.changeEmailTitle),
         leading: BackButton(onPressed: toAccount),
       ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final width = constraints.maxWidth < readableWidth
-              ? constraints.maxWidth
-              : readableWidth;
-          return Center(
-            child: SizedBox(
-              width: width,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(spaceM),
-                child: sentTo != null
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          FormMessage(l.changeEmailSent(sentTo), success: true),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(spaceM),
+          child: sentTo != null
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    FormMessage(l.changeEmailSent(sentTo), success: true),
+                    const SizedBox(height: spaceM),
+                    FilledButton(
+                      onPressed: toAccount,
+                      child: Text(l.backToAccount),
+                    ),
+                  ],
+                )
+              : Form(
+                  key: _form,
+                  child: AutofillGroup(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (current != null) ...[
+                          Text(
+                            l.currentEmail,
+                            style: Theme.of(context).textTheme.labelMedium,
+                          ),
+                          Text(current),
                           const SizedBox(height: spaceM),
-                          FilledButton(
-                            onPressed: toAccount,
-                            child: Text(l.backToAccount),
-                          ),
                         ],
-                      )
-                    : Form(
-                        key: _form,
-                        child: AutofillGroup(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              TextFormField(
-                                controller: _email,
-                                keyboardType: TextInputType.emailAddress,
-                                autocorrect: false,
-                                textInputAction: TextInputAction.next,
-                                autofillHints: const [AutofillHints.email],
-                                decoration: InputDecoration(
-                                  labelText: l.newEmail,
-                                ),
-                                validator: (v) => emailError(l, v),
-                              ),
-                              const SizedBox(height: spaceM),
-                              PasswordField(
-                                controller: _password,
-                                label: l.currentPassword,
-                                textInputAction: TextInputAction.done,
-                                onSubmitted: (_) => _submit(),
-                                validator: (v) => (v ?? '').isEmpty
-                                    ? l.errWrongCurrentPassword
-                                    : null,
-                              ),
-                              const SizedBox(height: spaceL),
-                              BusyButton(
-                                label: l.changeEmailButton,
-                                busy: _busy,
-                                onPressed: _submit,
-                              ),
-                              FormMessage(_error),
-                            ],
-                          ),
+                        TextFormField(
+                          autofocus: true,
+                          controller: _email,
+                          keyboardType: TextInputType.emailAddress,
+                          autocorrect: false,
+                          textInputAction: TextInputAction.next,
+                          autofillHints: const [AutofillHints.email],
+                          decoration: InputDecoration(labelText: l.newEmail),
+                          validator: (v) => emailError(l, v),
                         ),
-                      ),
-              ),
-            ),
-          );
-        },
+                        const SizedBox(height: spaceM),
+                        PasswordField(
+                          controller: _password,
+                          label: l.currentPassword,
+                          textInputAction: TextInputAction.done,
+                          onSubmitted: (_) => _submit(),
+                          validator: (v) => (v ?? '').isEmpty
+                              ? l.errWrongCurrentPassword
+                              : null,
+                        ),
+                        const SizedBox(height: spaceL),
+                        BusyButton(
+                          label: l.changeEmailButton,
+                          busy: _busy,
+                          onPressed: _submit,
+                        ),
+                        FormMessage(_error),
+                      ],
+                    ),
+                  ),
+                ),
+        ),
       ),
     );
   }

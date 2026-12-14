@@ -250,7 +250,7 @@ class HalalCertRow extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final day = DateFormat.yMMMd(Localizations.localeOf(context).toString());
     final expired = cert.expiredAt(DateTime.now());
-    final color = expired ? nb.margin : nb.pandanDeep;
+    final color = expired ? nb.errorInk : nb.pandanDeep;
     return HalalBadge(
       expired ? HalalKind.expired : HalalKind.jakim,
       variant: HalalBadgeVariant.full,

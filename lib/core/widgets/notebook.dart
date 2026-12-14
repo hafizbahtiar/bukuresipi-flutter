@@ -20,6 +20,7 @@ class NotebookPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final nb = Notebook.of(context);
     return GestureDetector(
+      excludeFromSemantics: true,
       onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
       child: Stack(
         children: [
@@ -111,7 +112,9 @@ class NotebookRow extends StatelessWidget {
 
 /// The page's title, handwritten, as on a notebook cover.
 class NotebookTitle extends StatelessWidget {
-  const NotebookTitle(this.text, {super.key});
+  const NotebookTitle(this.text, {super.key, this.highlight = false});
+
+  final bool highlight;
 
   final String text;
 
@@ -119,12 +122,36 @@ class NotebookTitle extends StatelessWidget {
   Widget build(BuildContext context) => Transform.rotate(
     angle: -0.012, // written by hand: never quite level
     alignment: Alignment.centerLeft,
-    child: Text(
-      text,
-      maxLines: 1,
-      overflow: TextOverflow
-          .ellipsis, // a long name is cut, never wrapped under the actions
-      style: Notebook.of(context).hand.copyWith(fontSize: 34, height: 1),
+    child: Stack(
+      children: [
+        if (highlight)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 1,
+            height: 8,
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: Notebook.of(context).kunyit.withValues(
+                  alpha: Theme.of(context).brightness == Brightness.dark
+                      ? 0.3
+                      : 0.65,
+                ),
+                borderRadius: const BorderRadius.only(
+                  topLeft: Radius.circular(10),
+                  bottomRight: Radius.circular(10),
+                ),
+              ),
+            ),
+          ),
+        Text(
+          text,
+          maxLines: 1,
+          overflow: TextOverflow
+              .ellipsis, // a long name is cut, never wrapped under the actions
+          style: Notebook.of(context).hand.copyWith(fontSize: 34, height: 1),
+        ),
+      ],
     ),
   );
 }
@@ -360,7 +387,9 @@ class _DockButton extends StatelessWidget {
 
 /// One choice in a [NotebookSegmented].
 class NotebookSegment<T> {
-  const NotebookSegment({required this.value, required this.label});
+  const NotebookSegment({required this.value, required this.label, this.key});
+
+  final Key? key;
 
   final T value;
   final String label;
@@ -372,11 +401,13 @@ class NotebookSegment<T> {
 class NotebookSegmented<T> extends StatefulWidget {
   const NotebookSegmented({
     super.key,
+    this.minTarget = 0,
     required this.segments,
     required this.selected,
     required this.onChanged,
   });
 
+  final double minTarget;
   final List<NotebookSegment<T>> segments;
   final T selected;
   final ValueChanged<T> onChanged;
@@ -512,8 +543,14 @@ class _NotebookSegmentedState<T> extends State<NotebookSegmented<T>>
       selected: active,
       child: InkWell(
         borderRadius: BorderRadius.circular(4),
+        key: segment.key,
         onTap: () => widget.onChanged(segment.value),
-        child: Padding(
+        child: Container(
+          constraints: BoxConstraints(
+            minWidth: math.max(widget.minTarget, kMinInteractiveDimension),
+            minHeight: math.max(widget.minTarget, kMinInteractiveDimension),
+          ),
+          alignment: widget.minTarget > 0 ? Alignment.center : null,
           padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
           child: Text(
             segment.label,

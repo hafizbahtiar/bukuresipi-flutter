@@ -29,6 +29,62 @@ void main() {
     return ctx;
   }
 
+  testWidgets('reduced motion opens and closes a form without a slide', (
+    t,
+  ) async {
+    t.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    final ctx = await pump(t);
+    final answer = showBaseSheet<String>(
+      ctx,
+      floating: false,
+      builder: (_) => const SizedBox(height: 120),
+    );
+    await t.pump();
+    final sheet = find.byType(BottomSheet);
+    final first = t.getRect(sheet);
+    expect(first.bottom, MediaQuery.sizeOf(ctx).height);
+    await t.pumpAndSettle();
+    expect(t.getRect(sheet), first);
+    Navigator.of(ctx).pop('saved');
+    await t.pump();
+    expect(sheet, findsNothing);
+    expect(await answer, 'saved');
+  });
+
+  testWidgets(
+    'reduced motion restores a partially dragged floating sheet immediately',
+    (t) async {
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          const FakeAccessibilityFeatures(disableAnimations: true);
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      final ctx = await pump(t);
+      const key = ValueKey('drag-content');
+      final answer = showBaseSheet<void>(
+        ctx,
+        builder: (_) => const SizedBox(key: key, width: 240, height: 240),
+      );
+      await t.pumpAndSettle();
+      final card = find
+          .ancestor(of: find.byKey(key), matching: find.byType(Material))
+          .first;
+      final open = t.getRect(card);
+      final drag = await t.startGesture(open.center);
+      await drag.moveBy(const Offset(0, 24));
+      await t.pump();
+      await drag.moveBy(const Offset(0, 28));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(t.getRect(card).height, lessThan(open.height));
+      await drag.up();
+      await t.pump();
+      expect(t.getRect(card), open);
+      Navigator.of(ctx).pop();
+      await t.pumpAndSettle();
+      await answer;
+    },
+  );
+
   testWidgets('dialog: confirm = true, cancel = false, info has no cancel', (
     t,
   ) async {

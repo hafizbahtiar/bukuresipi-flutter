@@ -348,7 +348,7 @@ class _ShareProblemRowState extends State<ShareProblemRow> {
         mark: Icon(
           s.nothingFound ? Icons.search_off : Icons.error_outline,
           size: 20,
-          color: s.nothingFound ? nb.inkSoft : nb.margin,
+          color: s.nothingFound ? nb.inkSoft : nb.errorInk,
         ),
         child: Padding(
           padding: const EdgeInsets.only(top: 8),

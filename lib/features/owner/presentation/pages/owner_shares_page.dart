@@ -78,7 +78,17 @@ class _OwnerSharesPageState extends State<OwnerSharesPage> {
                   final at = s.createdAt.toLocal();
                   // What went wrong first: the error code, else the gaps.
                   final why = s.error ?? s.gaps.join(', ');
+                  final uri = Uri.tryParse(s.sourceUrl ?? '');
+                  final link =
+                      uri != null &&
+                          {'https', 'http'}.contains(uri.scheme) &&
+                          uri.host.isNotEmpty
+                      ? uri.toString()
+                      : null;
                   return ListTile(
+                    trailing: link == null
+                        ? null
+                        : const Icon(Icons.open_in_new),
                     isThreeLine: s.caption != null,
                     title: Text(
                       why,
@@ -87,19 +97,15 @@ class _OwnerSharesPageState extends State<OwnerSharesPage> {
                     subtitle: Text(
                       [
                         '${m.formatShortDate(at)} ${formatTime(context, at)}, ${s.platform ?? s.input}, ${s.kind}',
-                        ?s.sourceUrl,
+                        ?link,
                         ?s.caption,
                       ].join('\n'),
                       maxLines: 4,
                       overflow: TextOverflow.ellipsis,
                     ),
-                    onTap: s.sourceUrl == null
+                    onTap: link == null
                         ? null
-                        : () => openLink(
-                            context,
-                            s.sourceUrl!,
-                            failed: l.openFailed,
-                          ),
+                        : () => openLink(context, link, failed: l.openFailed),
                   );
                 },
               ),

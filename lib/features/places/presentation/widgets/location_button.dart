@@ -29,7 +29,7 @@ class LocationButton extends StatelessWidget {
           customBorder: const CircleBorder(),
           onTap: busy ? null : onPressed,
           child: SizedBox.square(
-            dimension: 40,
+            dimension: kMinInteractiveDimension,
             child: Center(
               child: busy
                   ? const SizedBox.square(

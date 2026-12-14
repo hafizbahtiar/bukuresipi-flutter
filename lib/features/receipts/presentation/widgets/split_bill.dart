@@ -471,7 +471,7 @@ class _SplitBillState extends State<SplitBill> {
           padding: const EdgeInsets.fromLTRB(spaceM, 8, spaceM, 0),
           child: TextButton(
             key: const ValueKey('split-stop'),
-            style: TextButton.styleFrom(foregroundColor: nb.margin),
+            style: TextButton.styleFrom(foregroundColor: nb.errorInk),
             onPressed: _saving ? null : _stop,
             child: Text(l.splitStop),
           ),

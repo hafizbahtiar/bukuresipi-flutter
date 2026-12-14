@@ -552,6 +552,7 @@ class _BranchEditPageState extends State<BranchEditPage> {
     final latError = _latError(l);
     final lngError = _lngError(l);
     final canSave = !_saving && latError == null && lngError == null;
+    final compact = compactWhileTyping(context);
     final owner = widget.canEditShared;
     Widget tab(List<Widget> children) => Padding(
       padding: const EdgeInsets.symmetric(horizontal: spaceM),
@@ -560,15 +561,30 @@ class _BranchEditPageState extends State<BranchEditPage> {
         children: children,
       ),
     );
+    final title = NotebookTitle(
+      _scope == BranchEditScope.shared ? l.editBranch : l.editBranchMine,
+    );
+    final strip = _scope == BranchEditScope.shared
+        ? OwnerStrip(l.ownerEditsEveryone)
+        : null;
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 76,
-        title: NotebookTitle(
-          _scope == BranchEditScope.shared ? l.editBranch : l.editBranchMine,
-        ),
-        bottom: _scope == BranchEditScope.shared
-            ? OwnerStrip(l.ownerEditsEveryone)
-            : null,
+        toolbarHeight: compact ? kMinInteractiveDimension : 76,
+        title: compact && strip != null
+            ? Row(
+                children: [
+                  Flexible(
+                    child: FittedBox(fit: BoxFit.scaleDown, child: title),
+                  ),
+                  const SizedBox(width: spaceS),
+                  Expanded(
+                    flex: 2,
+                    child: Tooltip(message: l.ownerEditsEveryone, child: strip),
+                  ),
+                ],
+              )
+            : title,
+        bottom: compact ? null : strip,
         actions: [
           if (_saving)
             const Padding(
@@ -590,9 +606,11 @@ class _BranchEditPageState extends State<BranchEditPage> {
         ],
       ),
       body: GestureDetector(
+        excludeFromSemantics: true,
         onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
         // Keep the owner's tabs focused: branch info, location/search, halal, then business details.
         child: EditTabs(
+          hideTabs: compact,
           sections: [
             DetailSection(
               id: 'branch-tab-details',

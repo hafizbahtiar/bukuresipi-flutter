@@ -75,11 +75,11 @@ class _SessionsPageState extends State<SessionsPage> {
     }
   }
 
-  Future<void> _endOthers() async {
+  Future<void> _endOthers(int count) async {
     final l = AppLocalizations.of(context);
     if (await showBaseDialog(
       context,
-      message: l.sessionsEndOthersConfirm,
+      message: l.sessionsEndOthersConfirm(count),
       tone: DialogTone.danger,
       confirmLabel: l.sessionsEndOthers,
     )) {
@@ -112,6 +112,7 @@ class _SessionsPageState extends State<SessionsPage> {
     final dates = MaterialLocalizations.of(context);
     String when(DateTime d) => dates.formatMediumDate(d);
     final sessions = _sessions;
+    final others = sessions?.where((s) => !s.current).length ?? 0;
 
     return Scaffold(
       appBar: AppBar(toolbarHeight: 76, title: NotebookTitle(l.sessionsTitle)),
@@ -165,12 +166,13 @@ class _SessionsPageState extends State<SessionsPage> {
                                   : l.sessionsLastUsed(when(s.lastUsedAt)),
                               style: text.bodySmall?.copyWith(
                                 color: s.current ? nb.pandanDeep : nb.inkSoft,
+                                fontWeight: s.current ? FontWeight.w700 : null,
                               ),
                             ),
                           ],
                         ),
                       ),
-                    if (sessions.length > 1)
+                    if (others > 0)
                       Padding(
                         padding: EdgeInsets.fromLTRB(
                           notebookGutter + 10,
@@ -181,7 +183,7 @@ class _SessionsPageState extends State<SessionsPage> {
                         child: SizedBox(
                           width: double.infinity,
                           child: OutlinedButton(
-                            onPressed: _endOthers,
+                            onPressed: () => _endOthers(others),
                             child: Text(l.sessionsEndOthers),
                           ),
                         ),

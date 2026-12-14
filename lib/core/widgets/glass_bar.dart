@@ -15,6 +15,9 @@ class GlassBar extends StatelessWidget {
   final bool vertical;
 
   static const height = 56.0;
+  // The border adds one logical pixel to the padding.
+  static const _padding = 2.0;
+  static const inset = _padding + 1;
   static const _radius = BorderRadius.all(Radius.circular(28));
 
   @override
@@ -39,7 +42,7 @@ class GlassBar extends StatelessWidget {
           child: Container(
             height: vertical ? null : height,
             width: vertical ? height : null,
-            padding: const EdgeInsets.all(2),
+            padding: const EdgeInsets.all(_padding),
             decoration: BoxDecoration(
               borderRadius: _radius,
               gradient: LinearGradient(

@@ -11,6 +11,38 @@ import 'package:go_router/go_router.dart';
 import '../places_fixtures.dart';
 
 void main() {
+  testWidgets('failed search keeps local pins and retries once', (t) async {
+    var calls = 0;
+    await t.pumpWidget(
+      MaterialApp(
+        theme: ThemeData(extensions: const [Notebook.light]),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        home: Scaffold(
+          body: MapSearchBar(
+            places: [place(id: 'a', name: 'Nasi A')],
+            search: (q, {required submit}) async {
+              if (++calls == 1) throw Exception('offline');
+              return const <PlaceHit>[];
+            },
+            onPicked: (_) {},
+          ),
+        ),
+      ),
+    );
+    await t.enterText(find.byType(TextField), 'nasi');
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 350));
+    await t.pumpAndSettle();
+    expect(find.text('Nasi A'), findsOneWidget);
+    final retry = find.byKey(const ValueKey('map-search-retry'));
+    expect(calls, 1);
+    await t.tap(retry);
+    await t.pump();
+    await t.pump(const Duration(milliseconds: 350));
+    await t.pumpAndSettle();
+    expect(calls, 2);
+    expect(retry, findsNothing);
+  });
   test('map search finds pinned branches by name or label, any case, and skips unpinned ones', () {
     final places = [
       place(id: 'p-1', name: 'Nasi Kandar Pelita'),
@@ -22,6 +54,68 @@ void main() {
     expect(searchPins(places, ''), isEmpty);
     expect(searchPins(places, 'sushi'), isEmpty);
   });
+
+  testWidgets(
+    'reduced motion shows results immediately but keeps the typing delay',
+    (t) async {
+      final asked = <String>[];
+      await t.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(320, 640),
+              disableAnimations: true,
+            ),
+            child: Scaffold(
+              body: MapSearchBar(
+                places: [
+                  place(id: 'a', name: 'Nasi A'),
+                  place(id: 'b', name: 'Nasi B'),
+                ],
+                search: (q, {required submit}) async {
+                  asked.add(q);
+                  return const <PlaceHit>[];
+                },
+                onPicked: (_) {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await t.enterText(find.byType(TextField), 'nasi');
+      await t.pump();
+      await t.pump();
+      expect(find.text('Nasi B').hitTestable(), findsOneWidget);
+      expect(
+        find.ancestor(
+          of: find.text('Nasi B'),
+          matching: find.byType(TweenAnimationBuilder<double>),
+        ),
+        findsNothing,
+      );
+      expect(
+        t
+            .widget<AnimatedPadding>(
+              find
+                  .descendant(
+                    of: find.byType(MapSearchBar),
+                    matching: find.byType(AnimatedPadding),
+                  )
+                  .first,
+            )
+            .duration,
+        Duration.zero,
+      );
+      expect(asked, isEmpty);
+      await t.pump(const Duration(milliseconds: 301));
+      expect(asked, ['nasi']);
+      await t.tap(find.byKey(const ValueKey('map-search-back')));
+      await t.pump();
+      await t.pump();
+      expect(find.byKey(const ValueKey('map-search-results')), findsNothing);
+    },
+  );
 
   testWidgets(
     'the bar asks the server: ours while typing, OpenStreetMap on Search; a pick is returned and the bar empties',
@@ -52,6 +146,8 @@ void main() {
           ),
         ),
       );
+      await expectLater(t, meetsGuideline(androidTapTargetGuideline));
+      await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
       expect(find.byKey(const ValueKey('map-search-results')), findsNothing);
       await t.enterText(find.byType(TextField), 'family mart');
       await t.pump(const Duration(milliseconds: 350));

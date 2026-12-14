@@ -60,7 +60,7 @@ class MapSearchBar extends StatefulWidget {
   final VoidCallback? onBack;
 
   /// The bar's own height: the page lays its buttons out below it.
-  static const height = 44.0;
+  static const height = kMinInteractiveDimension;
 
   @override
   State<MapSearchBar> createState() => _MapSearchBarState();
@@ -88,7 +88,8 @@ class _MapSearchBarState extends State<MapSearchBar> {
     }
   }
 
-  // One request per query and kind, kept while the bar lives.
+  // Rebuilds during map updates must not restart the active search.
+  int _revision = 0;
   final _asked = <(String, bool), Future<List<PlaceHit>>>{};
 
   @override
@@ -97,6 +98,8 @@ class _MapSearchBarState extends State<MapSearchBar> {
     _text.addListener(() {
       if (_text.text.trim() == _query) return; // a cursor move
       setState(() {
+        _revision++;
+        _asked.clear();
         _query = _text.text.trim();
         _submitted = false;
       });
@@ -120,16 +123,16 @@ class _MapSearchBarState extends State<MapSearchBar> {
       ? _focus.hasFocus || _submitted
       : _focus.hasFocus && _recent.isNotEmpty;
 
-  Future<List<PlaceHit>> _ask(String q, bool submit) => _asked[(q, submit)] ??=
-      // Typing: wait for a pause, and drop the request if the query moved on.
-      Future<void>.delayed(Duration(milliseconds: submit ? 0 : 300)).then(
-        (_) => q != _query
-            ? const <PlaceHit>[]
-            : widget.search(q, submit: submit).catchError((Object _) {
-                _asked.remove((q, submit)); // tried again next time
-                return const <PlaceHit>[];
-              }),
-      );
+  Future<List<PlaceHit>> _ask(String q, bool submit) =>
+      _asked[(q, submit)] ??= _search(q, submit, _revision);
+
+  Future<List<PlaceHit>> _search(String q, bool submit, int revision) async {
+    if (!submit) await Future<void>.delayed(const Duration(milliseconds: 300));
+    if (!mounted || revision != _revision || (!submit && _submitted)) {
+      return const <PlaceHit>[];
+    }
+    return widget.search(q, submit: submit);
+  }
 
   void _close() {
     _text.clear();
@@ -147,6 +150,7 @@ class _MapSearchBarState extends State<MapSearchBar> {
     final nb = Notebook.of(context);
     final mq = MediaQuery.of(context);
     final typing = _text.text.isNotEmpty;
+    final motion = mq.disableAnimations ? Duration.zero : _morph;
     return PopScope(
       canPop: !_open && !_focus.hasFocus,
       onPopInvokedWithResult: (popped, _) {
@@ -195,16 +199,17 @@ class _MapSearchBarState extends State<MapSearchBar> {
                     child: Stack(
                       children: [
                         AnimatedPadding(
-                          duration: _morph,
+                          duration: motion,
                           curve: Curves.easeOutCubic,
                           padding: EdgeInsets.only(
-                            left: typing ? 16 : 40,
-                            right: typing ? 40 : 16,
+                            left: typing ? 16 : MapSearchBar.height,
+                            right: typing ? MapSearchBar.height : 16,
                           ),
                           child: Align(
                             alignment: Alignment.centerLeft,
                             child: TextField(
                               key: const ValueKey('map-search'),
+                              textAlignVertical: TextAlignVertical.center,
                               controller: _text,
                               focusNode: _focus,
                               textInputAction: TextInputAction.search,
@@ -218,7 +223,7 @@ class _MapSearchBarState extends State<MapSearchBar> {
                                 errorBorder: InputBorder.none,
                                 focusedErrorBorder: InputBorder.none,
                                 filled: false,
-                                isDense: true,
+                                isDense: false,
                                 contentPadding: EdgeInsets.zero,
                               ),
                               onSubmitted: (_) => setState(() {
@@ -229,7 +234,7 @@ class _MapSearchBarState extends State<MapSearchBar> {
                           ),
                         ),
                         AnimatedAlign(
-                          duration: _morph,
+                          duration: motion,
                           curve: Curves.easeOutCubic,
                           alignment: typing
                               ? Alignment.centerRight
@@ -246,12 +251,12 @@ class _MapSearchBarState extends State<MapSearchBar> {
                                   : l.mapSearchHint,
                               color: nb.inkSoft,
                               iconSize: 20,
-                              visualDensity: VisualDensity.compact,
+                              visualDensity: VisualDensity.standard,
                               onPressed: typing
                                   ? _text.clear
                                   : _focus.requestFocus,
                               icon: AnimatedSwitcher(
-                                duration: _morph,
+                                duration: motion,
                                 transitionBuilder: (child, a) =>
                                     RotationTransition(
                                       turns: Tween(
@@ -283,7 +288,7 @@ class _MapSearchBarState extends State<MapSearchBar> {
             ],
           ),
           AnimatedSwitcher(
-            duration: const Duration(milliseconds: 260),
+            duration: motion,
             switchInCurve: Curves.easeOutCubic,
             switchOutCurve: Curves.easeInCubic,
             transitionBuilder: (child, a) => FadeTransition(
@@ -376,6 +381,7 @@ class _MapSearchBarState extends State<MapSearchBar> {
         side: BorderSide(color: nb.line),
       ),
       child: FutureBuilder<List<PlaceHit>>(
+        key: ValueKey((q, submit)),
         future: ask,
         builder: (context, s) {
           final others = [
@@ -392,6 +398,15 @@ class _MapSearchBarState extends State<MapSearchBar> {
                 title: p.restaurant.name,
                 subtitle: b.label ?? b.where,
                 onTap: () => _pick((p, b)),
+              ),
+            if (!waiting && s.hasError)
+              TextButton.icon(
+                key: const ValueKey('map-search-retry'),
+                onPressed: () => setState(() {
+                  _asked.remove((q, submit));
+                }),
+                icon: const Icon(Icons.refresh),
+                label: Text('${l.mapSearchFailed} ${l.tryAgain}'),
               ),
             for (final h in others)
               _Row(
@@ -579,14 +594,20 @@ class _Rise extends StatelessWidget {
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => TweenAnimationBuilder<double>(
-    tween: Tween(begin: 0, end: 1),
-    duration: Duration(milliseconds: 220 + delay),
-    curve: Interval(delay / (220 + delay), 1, curve: Curves.easeOutCubic),
-    builder: (_, v, child) => Opacity(
-      opacity: v,
-      child: Transform.translate(offset: Offset(0, (1 - v) * 10), child: child),
-    ),
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    if (MediaQuery.disableAnimationsOf(context)) return child;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 220 + delay),
+      curve: Interval(delay / (220 + delay), 1, curve: Curves.easeOutCubic),
+      builder: (_, v, child) => Opacity(
+        opacity: v,
+        child: Transform.translate(
+          offset: Offset(0, (1 - v) * 10),
+          child: child,
+        ),
+      ),
+      child: child,
+    );
+  }
 }

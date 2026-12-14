@@ -26,6 +26,10 @@ void main() {
     expect(find.text('Credits'), findsOneWidget);
     expect(find.text('For my lovely wife'), findsOneWidget);
     expect(find.text('OpenFreeMap'), findsOneWidget);
+    expect(find.text('Chander Mohan'), findsOneWidget);
+    await t.tap(find.widgetWithText(ActionChip, 'Data'));
+    await t.pumpAndSettle();
+    expect(find.text('OpenFreeMap').hitTestable(), findsOneWidget);
     await t.scrollUntilVisible(find.text('OpenStreetMap contributors'), 200);
     await t.scrollUntilVisible(find.text('Overture Maps'), 200);
     await t.scrollUntilVisible(find.text('Google Fonts'), 200);

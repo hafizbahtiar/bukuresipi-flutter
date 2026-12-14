@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -15,6 +16,7 @@ import '../../../places/presentation/widgets/halal_status.dart';
 import '../../../shares/presentation/widgets/share_image.dart';
 import '../../domain/receipt.dart';
 import '../../domain/receipts_repository.dart';
+import '../widgets/ledger_layout.dart';
 import '../widgets/spend_chart.dart';
 
 /// The user's own spending (last 12 months, from saved receipts) above their receipts, newest first. Private.
@@ -101,14 +103,23 @@ class ReceiptsSectionState extends State<ReceiptsSection> {
           return const SliverToBoxAdapter(child: SkeletonRows());
         }
         final (stats, first) = data;
-        final receipts = [...first, ..._more];
-        return SliverMainAxisGroup(
-          slivers: [
+        final loaded = [...first, ..._more];
+        // Preserve chronology inside each group and never count an unconfirmed receipt in the budget.
+        final receipts = [
+          ...loaded.where((r) => r.inReview),
+          ...loaded.where((r) => !r.inReview),
+        ];
+        return LedgerLayout(
+          summary: [
             SliverToBoxAdapter(
               key: const ValueKey('receipts-header'),
               child: _Spending(stats: stats),
             ),
             SliverToBoxAdapter(child: _TopPlaces(stats: stats)),
+          ],
+          activity: [
+            if (receipts.isNotEmpty)
+              SliverToBoxAdapter(child: SectionHeader(l.recentReceipts)),
             if (receipts.isEmpty)
               SliverToBoxAdapter(
                 child: Padding(
@@ -132,7 +143,7 @@ class ReceiptsSectionState extends State<ReceiptsSection> {
                       r.failed
                           ? Icons.error_outline
                           : Icons.receipt_long_outlined,
-                      color: r.failed ? nb.margin : null,
+                      color: r.failed ? nb.errorInk : null,
                     ),
                     title: r.place?.name ?? r.shop ?? l.addReceipt,
                     subtitle: r.visitedAt == null
@@ -196,22 +207,32 @@ class _Spending extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          _Budget(stats: stats),
+          const SizedBox(height: spaceM),
+          const Divider(height: 1),
+          const SizedBox(height: spaceM),
           Text(
             l.spendingTitle,
             style: text.titleMedium?.copyWith(fontWeight: FontWeight.w700),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: spaceS),
           Wrap(
-            spacing: 24,
-            runSpacing: 8,
+            spacing: spaceL,
+            runSpacing: spaceS,
             children: [
-              _Figure(label: l.spendingSpent, value: rm(stats.totalSen)),
-              _Figure(label: l.spendingVisits, value: '${stats.visits}'),
+              _Figure(
+                label: l.spendingSpent,
+                value: rm(stats.totalSen),
+                small: true,
+              ),
+              _Figure(
+                label: l.spendingVisits,
+                value: '${stats.visits}',
+                small: true,
+              ),
             ],
           ),
-          const SizedBox(height: 12),
-          _Budget(stats: stats),
-          const SizedBox(height: 12),
+          const SizedBox(height: spaceS),
           SpendChart(months: stats.months, budget: budget),
         ],
       ),
@@ -262,64 +283,91 @@ class _Budget extends StatelessWidget {
     final budget = context.select<AuthController, int?>(
       (a) => a.user?.foodBudgetSen,
     );
-    if (budget == null) {
-      return OutlinedButton.icon(
-        key: const ValueKey('budget-set'),
-        onPressed: () => _edit(context, null),
-        icon: const Icon(Icons.savings_outlined),
-        label: Text(l.spendingBudgetSet),
-      );
-    }
     final my = DateTime.now().toUtc().add(const Duration(hours: 8));
     final month = '${my.year}-${my.month.toString().padLeft(2, '0')}';
     final spent =
         stats.months.where((m) => m.month == month).firstOrNull?.totalSen ?? 0;
-    final over = spent > budget;
-    return InkWell(
-      key: const ValueKey('budget'),
-      onTap: () => _edit(context, budget),
-      borderRadius: BorderRadius.circular(8),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 4),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    l.spendingBudgetOf(rm(spent), rm(budget)),
-                    style: text.bodyMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+    final period = MaterialLocalizations.of(context).formatMonthYear(my);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(period, style: text.bodyMedium?.copyWith(color: nb.inkSoft)),
+        const SizedBox(height: spaceXs),
+        Text(
+          rm(spent),
+          key: const ValueKey('month-spending'),
+          style: text.headlineLarge?.copyWith(
+            color: nb.pandanDeep,
+            fontWeight: FontWeight.w700,
+            fontFeatures: const [FontFeature.tabularFigures()],
+          ),
+        ),
+        const SizedBox(height: spaceS),
+        if (budget == null || budget <= 0)
+          OutlinedButton.icon(
+            key: const ValueKey('budget-set'),
+            onPressed: () => _edit(context, null),
+            icon: const Icon(Icons.savings_outlined),
+            label: Text(l.spendingBudgetSet),
+          )
+        else
+          InkWell(
+            key: const ValueKey('budget'),
+            onTap: () => _edit(context, budget),
+            borderRadius: BorderRadius.circular(spaceS),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: spaceS),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  LinearProgressIndicator(
+                    value: (spent / budget).clamp(0.0, 1.0),
+                    semanticsLabel: l.spendingBudgetOf(rm(spent), rm(budget)),
+                    minHeight: spaceS,
+                    color: spent > budget ? nb.margin : nb.pandan,
+                    backgroundColor: nb.mist,
+                    borderRadius: BorderRadius.circular(spaceXs),
                   ),
-                ),
-                Text(
-                  over
-                      ? l.spendingBudgetOver(rm(spent - budget))
-                      : l.spendingBudgetLeft(rm(budget - spent)),
-                  style: text.bodySmall?.copyWith(
-                    color: over ? nb.margin : nb.inkSoft,
-                    fontWeight: over ? FontWeight.w700 : null,
+                  const SizedBox(height: spaceS),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    spacing: spaceS,
+                    runSpacing: spaceXs,
+                    children: [
+                      Text(
+                        spent > budget
+                            ? l.spendingBudgetOver(rm(spent - budget))
+                            : l.spendingBudgetLeft(rm(budget - spent)),
+                        style: text.titleSmall?.copyWith(
+                          color: spent > budget ? nb.errorInk : nb.pandanDeep,
+                        ),
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Flexible(
+                            child: Text(
+                              l.spendingLimitLabel(rm(budget)),
+                              style: text.bodyMedium?.copyWith(
+                                color: nb.inkSoft,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: spaceXs),
+                          Icon(
+                            Icons.edit_outlined,
+                            size: 16,
+                            color: nb.inkSoft,
+                          ),
+                        ],
+                      ),
+                    ],
                   ),
-                ),
-                const SizedBox(width: 4),
-                Icon(Icons.edit_outlined, size: 16, color: nb.inkSoft),
-              ],
-            ),
-            const SizedBox(height: 6),
-            ClipRRect(
-              borderRadius: BorderRadius.circular(4),
-              child: LinearProgressIndicator(
-                value: (spent / budget).clamp(0.0, 1.0),
-                minHeight: 8,
-                color: over ? nb.margin : nb.pandan,
-                backgroundColor: nb.mist,
+                ],
               ),
             ),
-          ],
-        ),
-      ),
+          ),
+      ],
     );
   }
 }

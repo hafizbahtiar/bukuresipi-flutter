@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../core/theme/app_theme_constant.dart';
 
 /// Inside the map's sheet, a content's "done" (saved, edited, deleted) goes back to the sheet's list; in a modal
 /// sheet (Home's nearby sheet) it pops as before.
@@ -47,7 +46,7 @@ ValueChanged<Object?> sheetCloser(BuildContext context) {
 
 /// The map's sheet, as Google Maps': always on screen, never closed, only lowered to its peek (the handle and the
 /// first line of what it shows). Three heights: peek, half, full (the map's top stays in view); on a wide screen the
-/// map page puts it in a left column ([sidePanelWidth]) and a pick opens it full. Its content's own
+/// map page puts it in a left column that stays open. Its content's own
 /// list scrolls it (the content's ListView takes the sheet's controller as its primary one); anywhere else drags it.
 class MapSheet extends StatefulWidget {
   const MapSheet({
@@ -56,6 +55,7 @@ class MapSheet extends StatefulWidget {
     required this.peek,
     required this.top,
     this.contentBottomInset = 0,
+    this.sidePanel = false,
     required this.shown,
     required this.child,
     required this.onClose,
@@ -69,6 +69,7 @@ class MapSheet extends StatefulWidget {
 
   /// Space reserved after the scrollable content for Home's floating nav or the system inset.
   final double contentBottomInset;
+  final bool sidePanel;
 
   /// Kept clear at the top when full (the search bar).
   final double top;
@@ -84,6 +85,7 @@ class MapSheet extends StatefulWidget {
   /// The X beside the handle (something picked; the list has none).
   final bool showClose;
 
+  static const handleHeight = kMinInteractiveDimension;
   static const half = 0.5;
 
   @override
@@ -92,7 +94,7 @@ class MapSheet extends StatefulWidget {
 
 class _MapSheetState extends State<MapSheet>
     with SingleTickerProviderStateMixin {
-  static const _handle = 36.0;
+  static const _handle = MapSheet.handleHeight;
   static const _corner = 20.0;
   double _height = 1;
 
@@ -147,7 +149,9 @@ class _MapSheetState extends State<MapSheet>
     super.dispose();
   }
 
-  double get _min => (widget.peek / _height).clamp(0.05, MapSheet.half - 0.05);
+  double get _min => widget.sidePanel
+      ? _max
+      : (widget.peek / _height).clamp(0.05, MapSheet.half - 0.05);
   double get _max =>
       (1 - widget.top / _height).clamp(MapSheet.half + 0.05, 1.0);
 
@@ -179,17 +183,13 @@ class _MapSheetState extends State<MapSheet>
         });
       }
     }
-    if (old.shown != widget.shown) {
-      WidgetsBinding.instance.addPostFrameCallback(
-        // A wide screen's side panel rises all the way: half of a phone on its side is a few lines.
-        (_) => _to(
-          !widget.showClose
-              ? _min
-              : isWide(context)
-              ? _max
-              : MapSheet.half,
-        ),
-      );
+    if (old.sidePanel != widget.sidePanel) _move.stop();
+    if (!widget.sidePanel && (old.sidePanel || old.shown != widget.shown)) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !widget.sidePanel) {
+          _to(widget.showClose ? MapSheet.half : _min);
+        }
+      });
     }
   }
 
@@ -248,7 +248,9 @@ class _MapSheetState extends State<MapSheet>
   static const _headerFrom = 0.1;
 
   /// The top's paper: 0 until the sheet is [_headerFrom] below full, 1 at full.
-  double get _header => widget.controller.isAttached
+  double get _header => widget.sidePanel
+      ? 1
+      : widget.controller.isAttached
       ? ((widget.controller.size - (_max - _headerFrom)) / _headerFrom).clamp(
           0.0,
           1.0,
@@ -292,8 +294,8 @@ class _MapSheetState extends State<MapSheet>
     initialChildSize: _min,
     minChildSize: _min,
     maxChildSize: _max,
-    snap: true,
-    snapSizes: const [MapSheet.half],
+    snap: !widget.sidePanel,
+    snapSizes: widget.sidePanel ? null : const [MapSheet.half],
     // Its round corners and shadow go with the top's paper: at full, the sheet and the top are one page.
     builder: (context, scroll) => ListenableBuilder(
       listenable: widget.controller,
@@ -319,8 +321,8 @@ class _MapSheetState extends State<MapSheet>
         // A list that scrolls wins the drag (it moves the sheet first); the rest of the sheet drags it here.
         child: GestureDetector(
           behavior: HitTestBehavior.opaque,
-          onVerticalDragUpdate: _drag,
-          onVerticalDragEnd: _settle,
+          onVerticalDragUpdate: widget.sidePanel ? null : _drag,
+          onVerticalDragEnd: widget.sidePanel ? null : _settle,
           child: Column(
             children: [
               SizedBox(
@@ -329,14 +331,15 @@ class _MapSheetState extends State<MapSheet>
                 child: Stack(
                   alignment: Alignment.center,
                   children: [
-                    Container(
-                      width: 36,
-                      height: 4,
-                      decoration: BoxDecoration(
-                        color: nb.line,
-                        borderRadius: BorderRadius.circular(2),
+                    if (!widget.sidePanel)
+                      Container(
+                        width: _handle,
+                        height: 4,
+                        decoration: BoxDecoration(
+                          color: nb.inkSoft.withValues(alpha: 0.65),
+                          borderRadius: BorderRadius.circular(2),
+                        ),
                       ),
-                    ),
                     if (widget.showClose)
                       Positioned(
                         right: 4,
@@ -345,8 +348,8 @@ class _MapSheetState extends State<MapSheet>
                           key: const ValueKey('map-sheet-close'),
                           padding: EdgeInsets.zero,
                           constraints: const BoxConstraints.tightFor(
-                            width: 40,
-                            height: 36,
+                            width: _handle,
+                            height: _handle,
                           ),
                           tooltip: MaterialLocalizations.of(context)
                               .closeButtonTooltip,

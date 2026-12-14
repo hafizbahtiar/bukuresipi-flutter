@@ -114,6 +114,10 @@ void main() {
     repo.current = aFamily();
     await pump(t, '/family');
     expect(find.text('2 of 3 people'), findsOneWidget);
+    expect(
+      t.getTopLeft(find.text('2 of 3 people')).dy,
+      lessThan(t.getTopLeft(find.text(l.familyInvite)).dy),
+    );
     expect(find.text('1 more person can join'), findsOneWidget);
     repo.current = aFamily(
       members: const [
@@ -137,6 +141,7 @@ void main() {
       ..membership = 'this'
       ..current = aFamily();
     await pump(t, '/family/join?t=abc');
+    expect(find.text(l.familyInvitation), findsOneWidget);
     expect(find.text(l.familyJoinAlreadyHere), findsOneWidget);
     expect(find.byKey(const ValueKey('join-join')), findsNothing);
     await t.tap(find.byKey(const ValueKey('join-open-family')));

@@ -117,6 +117,50 @@ void main() {
     await t.pump();
   }
 
+  testWidgets(
+    'short landscape keeps the focused name and draft when the keyboard opens',
+    (t) async {
+      addTearDown(t.view.reset);
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(600, 320);
+      t.view.padding = const FakeViewPadding(top: 24);
+      final saved = place();
+      repo = FakePlaces()..places = [saved];
+      await pump(
+        t,
+        BranchEditPage(
+          placeId: saved.id,
+          branch: saved.branches.first,
+          canEditShared: true,
+          onSave: (_, _) async {},
+        ),
+        role: 'owner',
+      );
+      final field = find.byKey(const ValueKey('branch-label'));
+      await t.ensureVisible(field);
+      await t.enterText(field, 'Draft');
+      t.view.viewInsets = const FakeViewPadding(bottom: 160);
+      await t.pumpAndSettle();
+      expect(field.hitTestable(), findsOneWidget);
+      final input = find.descendant(
+        of: field,
+        matching: find.byType(EditableText),
+      );
+      expect(t.widget<EditableText>(input).focusNode.hasFocus, isTrue);
+      expect(t.widget<TextField>(field).controller!.text, 'Draft');
+      expect(find.byKey(const ValueKey('owner-strip')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('branch-save')).hitTestable(),
+        findsOneWidget,
+      );
+      t.view.resetViewInsets();
+      await t.pumpAndSettle();
+      expect(find.byKey(const ValueKey('branch-tab-details')), findsOneWidget);
+      expect(t.widget<TextField>(field).controller!.text, 'Draft');
+      expect(t.takeException(), isNull);
+    },
+  );
+
   testWidgets('the book lists saved places; a place without a pin says so', (
     t,
   ) async {
@@ -702,7 +746,7 @@ void main() {
   );
 
   testWidgets(
-    'Book: one filter row; Been there / Want to try with counts, tap again for all',
+    'Book: Been there / Want to try with counts behind Filter, tap again for all',
     (t) async {
       repo = FakePlaces()
         ..places = [
@@ -711,6 +755,9 @@ void main() {
           place(id: 'c', name: 'Kedai Tiga'),
         ];
       await pump(t, const PlacesListPage());
+      // One chip row on the page; the rest is in the Filter sheet.
+      expect(find.text('Been there · 1'), findsNothing);
+      await tapKey(t, 'saved-filter-more');
       expect(find.text('Been there · 1'), findsOneWidget);
       expect(find.text('Want to try · 2'), findsOneWidget);
       await tapKey(t, 'book-visit-toTry');
@@ -772,6 +819,7 @@ void main() {
       expect(find.text('Kedai Satu'), findsOneWidget);
       expect(find.text('Kedai Dua'), findsOneWidget);
       expect(find.text('Warung Orang'), findsOneWidget);
+      await tapKey(t, 'saved-filter-more');
       await tapKey(t, 'book-filter-mine');
       expect(find.text('Kedai Satu'), findsOneWidget);
       expect(find.text('Kedai Dua'), findsNothing);
@@ -788,10 +836,11 @@ void main() {
   ) async {
     repo = FakePlaces()..places = [place(id: 'a')];
     await pump(t, PlacesListPage(locate: () async => null));
-    expect(find.byKey(const ValueKey('book-filters')), findsNothing);
+    expect(find.byKey(const ValueKey('saved-filter-more')), findsNothing);
     final family = FamilyController(FakeFamily()..current = aFamily());
     await family.load();
     await pump(t, PlacesListPage(locate: () async => null), family: family);
+    await tapKey(t, 'saved-filter-more');
     expect(find.byKey(const ValueKey('book-filter-mine')), findsOneWidget);
     expect(find.byKey(const ValueKey('book-filter-family')), findsOneWidget);
   });
@@ -805,8 +854,29 @@ void main() {
     await pump(t, PlacesListPage(locate: () async => (lat: 3.1, lng: 101.7)));
     await t.pumpAndSettle();
     expect(find.text('Warung Orang'), findsOneWidget);
+    await tapKey(t, 'saved-filter-more');
     await tapKey(t, 'book-visit-been');
     expect(find.text('Warung Orang'), findsNothing);
+  });
+
+  testWidgets('Filter counts what is on; its × clears it all', (t) async {
+    repo = FakePlaces()
+      ..places = [
+        place(id: 'a', name: 'Kedai Satu', visited: true),
+        place(id: 'b', name: 'Kedai Dua'),
+      ];
+    await pump(t, PlacesListPage(locate: () async => null));
+    await tapKey(t, 'saved-filter-more');
+    await tapKey(t, 'book-visit-been');
+    await closeMenu(t);
+    InputChip chip() =>
+        t.widget<InputChip>(find.byKey(const ValueKey('saved-filter-more')));
+    expect(chip().selected, isTrue);
+    expect(find.text('Kedai Dua'), findsNothing);
+    await t.tap(find.byTooltip('Clear filters'));
+    await t.pumpAndSettle();
+    expect(chip().selected, isFalse);
+    expect(find.text('Kedai Dua'), findsOneWidget);
   });
 
   testWidgets('list All with no known position is the book only', (t) async {
@@ -2085,6 +2155,10 @@ void main() {
     }
 
     // Picking a map asks nothing (HERE and GrabMaps are metered): it says what the map is, Search asks it.
+    await t.ensureVisible(find.byKey(const ValueKey('pin-source-osm')));
+    await tapKey(t, 'pin-source-osm');
+    expect(find.textContaining('monthly quota'), findsNothing);
+    await t.ensureVisible(find.byKey(const ValueKey('pin-source-here')));
     await tapKey(t, 'pin-source-here');
     expect(repo.pinSearches, isEmpty);
     expect(find.textContaining('monthly quota'), findsOneWidget);
@@ -2244,6 +2318,31 @@ void main() {
       shared = [];
     },
   );
+
+  testWidgets('two posts being read fold into one line; a tap shows each', (
+    t,
+  ) async {
+    repo = FakePlaces();
+    shared = [
+      for (final id in ['s1', 's2'])
+        Share(
+          id: id,
+          status: 'processing',
+          kind: 'unknown',
+          platform: 'tiktok',
+          attempts: 1,
+        ),
+    ];
+    await pump(t, const PlacesListPage());
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('Reading 2 posts…'), findsOneWidget);
+    expect(find.text('Reading your TikTok post…'), findsNothing);
+    await t.tap(find.byKey(const ValueKey('reading-summary')));
+    await t.pump(); // the rows start sliding in
+    await t.pump(const Duration(milliseconds: 400));
+    expect(find.text('Reading your TikTok post…'), findsNWidgets(2));
+    shared = [];
+  });
 
   testWidgets(
     'Save note under the note is off until the note changes, then saves it',

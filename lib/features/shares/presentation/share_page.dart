@@ -61,6 +61,20 @@ class SharePage extends StatelessWidget {
         ? null
         : platformOfUrl(item?.value ?? '');
     final state = intake.state;
+    final still = MediaQuery.disableAnimationsOf(context);
+    Future<void> screenshot() async {
+      try {
+        final photo = await pickScreenshot();
+        if (photo == null || !context.mounted || intake.state != state) return;
+        intake.add(Incoming.image(photo.path));
+      } catch (e) {
+        if (context.mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(SnackBar(content: Text(errorText(l, e))));
+        }
+      }
+    }
+
     final Widget body = switch (state) {
       ShareIdle() => _Note(text: l.shareNone, icon: Icons.ios_share),
       ShareWaitingForLogin() => _Note(
@@ -84,6 +98,17 @@ class SharePage extends StatelessWidget {
                 icon: const Icon(Icons.refresh),
                 label: Text(l.tryAgain),
               )
+            : const {
+                'story_link',
+                'invalid_url',
+                'no_link',
+                'invalid_image',
+              }.contains(f.code)
+            ? TextButton.icon(
+                onPressed: screenshot,
+                icon: const Icon(Icons.image_outlined),
+                label: Text(l.shareSendScreenshot),
+              )
             : null,
       ),
     };
@@ -102,7 +127,9 @@ class SharePage extends StatelessWidget {
                   child: Center(
                     child: SingleChildScrollView(
                       child: AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 350),
+                        duration: still
+                            ? Duration.zero
+                            : const Duration(milliseconds: 350),
                         switchInCurve: Curves.easeOutCubic,
                         switchOutCurve: Curves.easeInCubic,
                         transitionBuilder: (child, a) => FadeTransition(
@@ -124,11 +151,13 @@ class SharePage extends StatelessWidget {
                   ),
                 ),
                 FilledButton(
-                  onPressed: () => close(
-                    saved: state is ShareAccepted || state is ShareFailed,
-                  ),
+                  onPressed: () => close(saved: state is ShareAccepted),
                   child: Text(
-                    state is ShareAccepted ? l.savedOpen : l.doneButton,
+                    state is ShareAccepted
+                        ? l.savedOpen
+                        : state is ShareFailed
+                        ? MaterialLocalizations.of(context).closeButtonLabel
+                        : l.doneButton,
                   ),
                 ),
               ],
@@ -162,6 +191,7 @@ class _SentState extends State<_Sent> with SingleTickerProviderStateMixin {
   late final _c =
       AnimationController(
         vsync: this,
+        animationBehavior: AnimationBehavior.preserve,
         duration: const Duration(milliseconds: 1800),
       )..addStatusListener((s) {
         if (s == AnimationStatus.completed) widget.leave();
@@ -192,6 +222,7 @@ class _SentState extends State<_Sent> with SingleTickerProviderStateMixin {
     final nb = Notebook.of(context);
     final text = Theme.of(context).textTheme;
     final accepted = widget.acceptedId != null;
+    final still = MediaQuery.disableAnimationsOf(context);
     final source = shareSource(l, widget.platform);
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -226,7 +257,9 @@ class _SentState extends State<_Sent> with SingleTickerProviderStateMixin {
               top: -14,
               child: AnimatedScale(
                 scale: accepted ? 1 : 0,
-                duration: const Duration(milliseconds: 420),
+                duration: still
+                    ? Duration.zero
+                    : const Duration(milliseconds: 420),
                 curve: Curves.easeOutBack,
                 child: CircleAvatar(
                   radius: 22,
@@ -249,21 +282,22 @@ class _SentState extends State<_Sent> with SingleTickerProviderStateMixin {
         const SizedBox(height: 16),
         AnimatedOpacity(
           opacity: accepted ? 1 : 0,
-          duration: const Duration(milliseconds: 250),
+          duration: still ? Duration.zero : const Duration(milliseconds: 250),
           child: Column(
             children: [
-              AnimatedBuilder(
-                animation: _c,
-                builder: (context, _) => ClipRRect(
-                  borderRadius: BorderRadius.circular(2),
-                  child: LinearProgressIndicator(
-                    value: _c.value,
-                    minHeight: 3,
-                    color: nb.kunyit,
-                    backgroundColor: nb.line,
+              if (!still)
+                AnimatedBuilder(
+                  animation: _c,
+                  builder: (context, _) => ClipRRect(
+                    borderRadius: BorderRadius.circular(2),
+                    child: LinearProgressIndicator(
+                      value: _c.value,
+                      minHeight: 3,
+                      color: nb.kunyit,
+                      backgroundColor: nb.line,
+                    ),
                   ),
                 ),
-              ),
               const SizedBox(height: 8),
               Text(
                 l.shareBackSoon,

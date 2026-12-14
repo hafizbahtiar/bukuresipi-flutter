@@ -31,6 +31,8 @@ Future<void> showPhotoDialog(
 }) async {
   final navigator = Navigator.of(context, rootNavigator: true);
   final label = MaterialLocalizations.of(context).modalBarrierDismissLabel;
+  // Reduce motion: the photo opens and closes in place.
+  final still = MediaQuery.disableAnimationsOf(context);
   // Decoded before the flight: the flying copy (Image.memory) and the landed one (ExtendedImage) are different
   // cache keys, and a full photo decoded mid-flight showed as a blank, jerky first open.
   await Future.wait([
@@ -41,8 +43,12 @@ Future<void> showPhotoDialog(
     PageRouteBuilder<void>(
       opaque: false,
       barrierLabel: label,
-      transitionDuration: const Duration(milliseconds: 420),
-      reverseTransitionDuration: const Duration(milliseconds: 360),
+      transitionDuration: still
+          ? Duration.zero
+          : const Duration(milliseconds: 420),
+      reverseTransitionDuration: still
+          ? Duration.zero
+          : const Duration(milliseconds: 360),
       pageBuilder: (context, _, _) => _PhotoPage(
         bytes: bytes,
         heroTag: heroTag,

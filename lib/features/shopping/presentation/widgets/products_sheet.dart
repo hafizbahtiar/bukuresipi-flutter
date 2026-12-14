@@ -176,7 +176,7 @@ class _ProductsSheetState extends State<ProductsSheet> {
                   leading: Icon(Icons.block, color: nb.margin),
                   title: Text(
                     l.brandsAvoid(p.brand!),
-                    style: TextStyle(color: nb.margin),
+                    style: TextStyle(color: nb.errorInk),
                   ),
                   onTap: () =>
                       _change((r) => r.avoid((brand: p.brand, maker: null))),
@@ -187,7 +187,7 @@ class _ProductsSheetState extends State<ProductsSheet> {
                     leading: Icon(Icons.domain_disabled, color: nb.margin),
                     title: Text(
                       l.brandsAvoidMaker(p.manufacturer!),
-                      style: TextStyle(color: nb.margin),
+                      style: TextStyle(color: nb.errorInk),
                     ),
                     onTap: () => _change(
                       (r) => r.avoid((brand: null, maker: p.manufacturer)),

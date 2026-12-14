@@ -10,7 +10,6 @@ import '../../../../core/utils/open_link.dart';
 import '../../../../core/widgets/base.dart';
 import '../../../../core/widgets/cover_app_bar.dart';
 import '../../../../core/widgets/load_view.dart';
-import '../../../../core/widgets/notebook.dart' show NotebookTitle;
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../auth/presentation/auth_text.dart';
 import '../../../auth/presentation/widgets/avatar.dart';
@@ -29,16 +28,18 @@ import '../../../places/presentation/widgets/place_category.dart';
 import '../../../shares/presentation/widgets/share_image.dart';
 import '../../domain/owner.dart';
 import '../../domain/owner_repository.dart';
-import 'owner_place_photo_flight.dart' show ownerPlacePhotoTag;
+import 'owner_place_photo_flight.dart'
+    show ownerPlacePhotoTag, OwnerBranchPreview;
 import 'owner_reports_page.dart' show reportFieldLabel;
 
 /// Owner > Places > one branch: what the server holds (shared row, never a personal edit), who saved it by real name,
 /// open reports. Opened from a restaurant's branch list. Edit (for everyone) is the main action; the rest is behind ⋮.
 /// A user's place pages show the owner exactly what any user sees.
 class OwnerPlacePage extends StatefulWidget {
-  const OwnerPlacePage({super.key, required this.branchId});
+  const OwnerPlacePage({super.key, required this.branchId, this.preview});
 
   final String branchId;
+  final OwnerBranchPreview? preview;
 
   @override
   State<OwnerPlacePage> createState() => _OwnerPlacePageState();
@@ -238,41 +239,71 @@ class _OwnerPlacePageState extends State<OwnerPlacePage> {
       SaveVisibility.family => l.visibilityFamily,
       SaveVisibility.private => l.visibilityOnlyMe,
     };
-    if (d == null) {
-      return Scaffold(
-        appBar: AppBar(toolbarHeight: 76, title: const NotebookTitle('')),
-        body: LoadView(
-          loading: _loading,
-          error: _error,
-          onReload: _load,
-          child: null,
-        ),
-      );
-    }
-    final text = Theme.of(context).textTheme;
-    final r = d.restaurant;
-    // The place's cover, as the user's place page shows it; none = a short banner (⋮ > Change cover adds one).
-    final photo = switch (r.cover) {
-      final c? => ShareFill(
-        key: ValueKey('owner-place-cover-$c'),
-        id: c,
-        placeId: d.placeId,
-        fallback: ColoredBox(color: nb.mist),
+    final initial = widget.preview;
+    final placeId = d?.placeId ?? initial?.branch.placeId;
+    final parentCover = d == null ? initial?.placeCover : d.restaurant.cover;
+    final ownCover = d == null ? initial?.branch.cover : d.branchCover;
+    final shared =
+        parentCover != null && (ownCover == null || ownCover == parentCover);
+    final fallback = ColoredBox(color: nb.mist);
+    final Widget? photo;
+    if (shared) {
+      photo = ShareFill(
+        key: ValueKey('owner-place-cover-$parentCover'),
+        id: parentCover,
+        placeId: placeId,
+        fallback: fallback,
         cacheWidth:
             (MediaQuery.sizeOf(context).width *
                     MediaQuery.devicePixelRatioOf(context))
                 .round()
                 .clamp(600, 1600),
-      ),
-      null => null,
-    };
+      );
+      ShareFill.warm(context, photo);
+    } else if (ownCover != null) {
+      photo = BranchPhoto(
+        branchId: widget.branchId,
+        cover: ownCover,
+        fallback: fallback,
+      );
+    } else {
+      photo = null;
+    }
+    final tag = shared && placeId != null && initial?.placeCover == parentCover
+        ? ownerPlacePhotoTag(placeId)
+        : null;
+    if (d == null) {
+      return Scaffold(
+        body: CustomScrollView(
+          slivers: [
+            CoverAppBar(
+              photo: photo ?? const _NoCover(),
+              height: photo == null ? 140 : null,
+              title: initial?.branch.name ?? '',
+              heroTag: tag,
+            ),
+            SliverFillRemaining(
+              hasScrollBody: false,
+              child: LoadView(
+                loading: _loading,
+                error: _error,
+                onReload: _load,
+                child: null,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    final text = Theme.of(context).textTheme;
+    final r = d.restaurant;
     return Scaffold(
       body: DetailTabs(
         coverBar: CoverAppBar(
           photo: photo ?? const _NoCover(),
           height: photo == null ? 140 : null,
           title: d.name,
-          heroTag: photo == null ? null : ownerPlacePhotoTag(d.placeId),
+          heroTag: tag,
           actions: [
             IconButton(
               key: const ValueKey('owner-place-edit'),

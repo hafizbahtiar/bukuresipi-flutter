@@ -53,7 +53,15 @@ class _ReceiptsTabState extends State<ReceiptsTab> {
       : _receipts.currentState?.refresh();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(builder: _layout);
+
+  Widget _layout(BuildContext context, BoxConstraints room) {
+    // Home can already have consumed the keyboard inset. Measure the space
+    // the tab actually received instead of relying on screen size alone.
+    final media = MediaQuery.of(context);
+    final compact =
+        room.maxHeight - media.padding.top - media.viewInsets.bottom <
+        shortViewportHeight;
     final l = AppLocalizations.of(context);
     Widget page(Widget section, Future<void> Function() refresh) => _KeepAlive(
       child: RefreshIndicator(
@@ -69,34 +77,42 @@ class _ReceiptsTabState extends State<ReceiptsTab> {
     );
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: 76,
-        title: NotebookTitle(_calories ? l.navCalories : l.receiptsTitle),
+        toolbarHeight: compact ? kMinInteractiveDimension : 76,
+        title: NotebookTitle(l.receiptsTitle, highlight: true),
       ),
       body: Column(
         children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(spaceM, spaceS, spaceM, spaceS),
-            child: PillSwitch<bool>(
-              key: const ValueKey('receipts-switch'),
-              expand: true,
-              value: _calories,
-              onChanged: (_) {}, // with pages, onPageChanged reports the change
-              pages: _pages,
-              options: [
-                (
-                  false,
-                  PillLabel(Icons.receipt_long_outlined, l.navReceipts),
-                  null,
-                ),
-                (
-                  true,
-                  PillLabel(
-                    Icons.local_fire_department_outlined,
-                    l.navCalories,
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: readableWidth),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: spaceM,
+                vertical: compact ? 0 : spaceS,
+              ),
+              child: PillSwitch<bool>(
+                key: const ValueKey('receipts-switch'),
+                expand: true,
+                value: _calories,
+                onChanged: (
+                  _,
+                ) {}, // with pages, onPageChanged reports the change
+                pages: _pages,
+                options: [
+                  (
+                    false,
+                    PillLabel(Icons.receipt_long_outlined, l.navReceipts),
+                    null,
                   ),
-                  null,
-                ),
-              ],
+                  (
+                    true,
+                    PillLabel(
+                      Icons.local_fire_department_outlined,
+                      l.navCalories,
+                    ),
+                    null,
+                  ),
+                ],
+              ),
             ),
           ),
           Expanded(

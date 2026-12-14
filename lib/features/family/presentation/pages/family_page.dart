@@ -263,39 +263,11 @@ class _FamilyPageState extends State<FamilyPage> {
             ],
           ),
         ),
-        for (final m in f.members)
-          NotebookRow(
-            mark: Avatar(
-              userId: m.id,
-              avatar: m.avatar,
-              name: m.name,
-              size: 28,
-            ),
-            onTap: f.isOwner && !m.isMe && !_busy
-                ? () => _memberMenu(f, m)
-                : null,
-            trailing: f.isOwner && !m.isMe
-                ? Icon(Icons.more_vert, size: 18, color: nb.inkSoft)
-                : null,
-            child: Text.rich(
-              TextSpan(
-                children: [
-                  TextSpan(text: m.name ?? '?'),
-                  if (m.isOwner || m.isMe)
-                    TextSpan(
-                      text:
-                          '  ${[if (m.isOwner) l.familyOwner, if (m.isMe) l.familyYou].join(' · ')}',
-                      style: text.bodySmall?.copyWith(color: nb.inkSoft),
-                    ),
-                ],
-              ),
-            ),
-          ),
         NotebookRow(
           child: Text(
             l.familyCount(f.members.length, f.maxMembers),
             style: text.bodySmall?.copyWith(
-              color: f.isFull ? nb.margin : nb.inkSoft,
+              color: f.isFull ? nb.errorInk : nb.inkSoft,
               fontWeight: f.isFull ? FontWeight.w600 : null,
             ),
           ),
@@ -343,10 +315,38 @@ class _FamilyPageState extends State<FamilyPage> {
               ),
             ),
         ],
+        for (final m in f.members)
+          NotebookRow(
+            mark: Avatar(
+              userId: m.id,
+              avatar: m.avatar,
+              name: m.name,
+              size: 28,
+            ),
+            onTap: f.isOwner && !m.isMe && !_busy
+                ? () => _memberMenu(f, m)
+                : null,
+            trailing: f.isOwner && !m.isMe
+                ? Icon(Icons.more_vert, size: 18, color: nb.inkSoft)
+                : null,
+            child: Text.rich(
+              TextSpan(
+                children: [
+                  TextSpan(text: m.name ?? '?'),
+                  if (m.isOwner || m.isMe)
+                    TextSpan(
+                      text:
+                          '  ${[if (m.isOwner) l.familyOwner, if (m.isMe) l.familyYou].join(' · ')}',
+                      style: text.bodySmall?.copyWith(color: nb.inkSoft),
+                    ),
+                ],
+              ),
+            ),
+          ),
         NotebookRow(
           mark: Icon(Icons.logout, size: 20, color: nb.margin),
           onTap: _busy ? null : () => _leave(f),
-          child: Text(l.familyLeave, style: TextStyle(color: nb.margin)),
+          child: Text(l.familyLeave, style: TextStyle(color: nb.errorInk)),
         ),
       ];
     }

@@ -121,6 +121,7 @@ class AuthCover extends StatelessWidget {
           statusBarBrightness: Brightness.dark,
         ),
         child: GestureDetector(
+          excludeFromSemantics: true,
           onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
           child: Stack(
             fit: StackFit.expand,
@@ -167,7 +168,7 @@ class AuthCover extends StatelessWidget {
                               const SizedBox(height: 28),
                             ],
                             SizedBox(
-                              height: 40,
+                              height: kMinInteractiveDimension,
                               child: Stack(
                                 clipBehavior: Clip.none,
                                 alignment: Alignment.center,
@@ -185,19 +186,21 @@ class AuthCover extends StatelessWidget {
                                         icon: const Icon(Icons.arrow_back),
                                         color: Notebook.light.paper,
                                         iconSize: 20,
-                                        visualDensity: VisualDensity.compact,
+                                        visualDensity: VisualDensity.standard,
                                         padding: EdgeInsets.zero,
                                         constraints:
                                             const BoxConstraints.tightFor(
-                                              width: 40,
-                                              height: 40,
+                                              width: kMinInteractiveDimension,
+                                              height: kMinInteractiveDimension,
                                             ),
                                       ),
                                     ),
-                                  // Clear of the 40 px Back button: on a narrow phone a long label would cover it and take its tap.
+                                  // Clear of the 48 px Back button: on a narrow phone a long label would cover it and take its tap.
                                   Padding(
                                     padding: EdgeInsets.symmetric(
-                                      horizontal: showBack ? 44 : 0,
+                                      horizontal: showBack
+                                          ? kMinInteractiveDimension
+                                          : 0,
                                     ),
                                     child: FittedBox(
                                       fit: BoxFit.scaleDown, // one line, smaller if it must
@@ -217,10 +220,13 @@ class AuthCover extends StatelessWidget {
                                   crossAxisAlignment:
                                       CrossAxisAlignment.stretch,
                                   children: [
-                                    Text(
-                                      l.appName,
-                                      textAlign: TextAlign.center,
-                                      style: hand,
+                                    FittedBox(
+                                      fit: BoxFit.scaleDown,
+                                      child: Text(
+                                        l.appName,
+                                        maxLines: 1,
+                                        style: hand,
+                                      ),
                                     ),
                                     if (subtitle != null) ...[
                                       const SizedBox(height: 4),
@@ -295,13 +301,17 @@ class CoverBrand extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 14),
-      Text(
-        AppLocalizations.of(context).appName.toUpperCase(),
-        style: TextStyle(
-          fontSize: 11,
-          letterSpacing: 6.5,
-          fontWeight: FontWeight.w800,
-          color: Notebook.light.paper.withValues(alpha: 0.88),
+      FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(
+          AppLocalizations.of(context).appName.toUpperCase(),
+          maxLines: 1,
+          style: TextStyle(
+            fontSize: 11,
+            letterSpacing: 6.5,
+            fontWeight: FontWeight.w800,
+            color: Notebook.light.paper.withValues(alpha: 0.88),
+          ),
         ),
       ),
       const SizedBox(height: 8),

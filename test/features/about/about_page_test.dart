@@ -25,13 +25,16 @@ void main() {
     );
     await t.pumpAndSettle();
     expect(find.text('Bukuresipi'), findsOneWidget);
+    expect(find.byIcon(Icons.open_in_new), findsNWidgets(4));
+    expect(find.byIcon(Icons.chevron_right), findsOneWidget);
+    expect(find.text('Legal information'), findsOneWidget);
     expect(find.textContaining('does not certify'), findsOneWidget);
     for (final label in [
       'Website',
       'Credits',
       'Privacy policy',
       'Terms of use',
-      'Delete my account',
+      'Account deletion on the website',
     ]) {
       expect(find.text(label), findsOneWidget);
     }

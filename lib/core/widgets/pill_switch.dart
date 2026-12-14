@@ -4,6 +4,7 @@ import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+import '../theme/app_theme_constant.dart';
 
 const _motion = Duration(milliseconds: 260);
 const _curve = Curves.easeOutCubic;
@@ -196,93 +197,109 @@ class _PillSwitchState<T> extends State<PillSwitch<T>> {
         : nb.paper;
     final rects = _rects;
     final sel = _shown;
-    final chipBox = DecoratedBox(
-      decoration: BoxDecoration(
-        color: chipColor,
-        borderRadius: BorderRadius.circular(999),
-        border: dark
-            ? Border.all(color: nb.pandan.withValues(alpha: 0.55))
-            : null,
-        boxShadow: [
-          BoxShadow(
-            color: nb.ink.withValues(alpha: 0.12),
-            blurRadius: 4,
-            offset: const Offset(0, 1),
-          ),
-        ],
+    // Leave the ink compact while the entire row accepts taps.
+    final chipBox = Padding(
+      padding: const EdgeInsets.symmetric(vertical: spaceS),
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: chipColor,
+          borderRadius: BorderRadius.circular(999),
+          border: dark
+              ? Border.all(color: nb.pandan.withValues(alpha: 0.55))
+              : null,
+          boxShadow: [
+            BoxShadow(
+              color: nb.ink.withValues(alpha: 0.12),
+              blurRadius: 4,
+              offset: const Offset(0, 1),
+            ),
+          ],
+        ),
       ),
     );
     final pages = widget.pages;
-    final track = Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: nb.mist,
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: nb.line),
-      ),
-      child: Stack(
-        key: _track,
-        children: [
-          if (rects != null && pages != null)
-            // Follows the pages frame by frame: no animation of its own.
-            AnimatedBuilder(
-              animation: pages,
-              builder: (_, child) => Positioned.fromRect(
-                rect: _chipAt(
-                  rects,
-                  pages.hasClients && pages.position.hasContentDimensions
-                      ? pages.page ?? sel.toDouble()
-                      : sel.toDouble(),
-                ),
-                child: child!,
-              ),
-              child: chipBox,
-            )
-          else if (rects != null && sel >= 0)
-            Builder(
-              builder: (_) {
-                final at = _dragAt;
-                final r = at == null ? rects[sel] : _chipAt(rects, at);
-                return AnimatedPositioned(
-                  // Under the finger: no lag. Released or tapped: it slides.
-                  duration: at != null || !_slide || still
-                      ? Duration.zero
-                      : _motion,
-                  curve: _curve,
-                  left: r.left,
-                  top: r.top,
-                  width: r.width,
-                  height: r.height,
-                  child: chipBox,
-                );
-              },
+    final track = Stack(
+      children: [
+        Positioned.fill(
+          top: spaceXs,
+          bottom: spaceXs,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: nb.mist,
+              borderRadius: BorderRadius.circular(999),
+              border: Border.all(color: nb.line),
             ),
-          Row(
-            mainAxisSize: widget.expand ? MainAxisSize.max : MainAxisSize.min,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: spaceXs),
+          child: Stack(
+            key: _track,
             children: [
-              for (final (i, (code, shown, name)) in widget.options.indexed)
-                _segment(
-                  Semantics(
-                    button: true,
-                    selected: i == sel,
-                    label: name,
-                    child: GestureDetector(
-                      key: _keys[i],
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => _tap(i, code),
-                      child: _Option(
+              if (rects != null && pages != null)
+                // Follows the pages frame by frame: no animation of its own.
+                AnimatedBuilder(
+                  animation: pages,
+                  builder: (_, child) => Positioned.fromRect(
+                    rect: _chipAt(
+                      rects,
+                      pages.hasClients && pages.position.hasContentDimensions
+                          ? pages.page ?? sel.toDouble()
+                          : sel.toDouble(),
+                    ),
+                    child: child!,
+                  ),
+                  child: chipBox,
+                )
+              else if (rects != null && sel >= 0)
+                Builder(
+                  builder: (_) {
+                    final at = _dragAt;
+                    final r = at == null ? rects[sel] : _chipAt(rects, at);
+                    return AnimatedPositioned(
+                      // Under the finger: no lag. Released or tapped: it slides.
+                      duration: at != null || !_slide || still
+                          ? Duration.zero
+                          : _motion,
+                      curve: _curve,
+                      left: r.left,
+                      top: r.top,
+                      width: r.width,
+                      height: r.height,
+                      child: chipBox,
+                    );
+                  },
+                ),
+              Row(
+                mainAxisSize: widget.expand
+                    ? MainAxisSize.max
+                    : MainAxisSize.min,
+                children: [
+                  for (final (i, (code, shown, name)) in widget.options.indexed)
+                    _segment(
+                      Semantics(
+                        button: true,
                         selected: i == sel,
-                        still: still,
-                        name: name,
-                        child: shown,
+                        label: name,
+                        child: GestureDetector(
+                          key: _keys[i],
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _tap(i, code),
+                          child: _Option(
+                            selected: i == sel,
+                            still: still,
+                            name: name,
+                            child: shown,
+                          ),
+                        ),
                       ),
                     ),
-                  ),
-                ),
+                ],
+              ),
             ],
           ),
-        ],
-      ),
+        ),
+      ],
     );
     return GestureDetector(
       // From the touch, so the chip stays under the finger.
@@ -317,7 +334,10 @@ class _Option extends StatelessWidget {
   Widget build(BuildContext context) {
     final nb = Notebook.of(context);
     return ConstrainedBox(
-      constraints: const BoxConstraints(minWidth: 40, minHeight: 32),
+      constraints: const BoxConstraints(
+        minWidth: kMinInteractiveDimension,
+        minHeight: kMinInteractiveDimension,
+      ),
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10),
         child: Center(

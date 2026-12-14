@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
@@ -19,30 +17,33 @@ class WidePage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final media = MediaQuery.of(context);
-    if (media.size.width <= maxWidth) return child;
+    // Keep the same ancestors across a fold so the form retains its State.
+    final wide = media.size.width > maxWidth;
     final nb = Notebook.of(context);
     return ColoredBox(
-      color: nb.mist,
+      color: wide ? nb.mist : Colors.transparent,
       child: Center(
         child: DecoratedBox(
           decoration: BoxDecoration(
-            color: nb.paper,
-            boxShadow: [
-              BoxShadow(color: nb.ink.withValues(alpha: 0.12), blurRadius: 16),
-            ],
+            color: wide ? nb.paper : null,
+            boxShadow: !wide
+                ? null
+                : [
+                    BoxShadow(
+                      color: nb.ink.withValues(alpha: 0.12),
+                      blurRadius: 16,
+                    ),
+                  ],
           ),
           child: SizedBox(
-            width: maxWidth,
+            width: wide ? maxWidth : media.size.width,
             child: MediaQuery(
               // The side insets (a notch on its side) are outside the column now.
-              data: media
-                  .removePadding(removeLeft: true, removeRight: true)
-                  .copyWith(
-                    size: Size(
-                      math.min(maxWidth, media.size.width),
-                      media.size.height,
-                    ),
-                  ),
+              data: !wide
+                  ? media
+                  : media
+                        .removePadding(removeLeft: true, removeRight: true)
+                        .copyWith(size: Size(maxWidth, media.size.height)),
               child: child,
             ),
           ),

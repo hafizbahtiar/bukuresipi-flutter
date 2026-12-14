@@ -49,11 +49,54 @@ void main() {
       find.byKey(const ValueKey('receipts-more')),
       200,
     );
+    await t.ensureVisible(find.byKey(const ValueKey('receipts-more')));
+    await t.pumpAndSettle();
     await t.tap(find.byKey(const ValueKey('receipts-more')));
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('receipt-r-3')), findsOneWidget);
     expect(find.byKey(const ValueKey('receipts-more')), findsNothing);
   });
+
+  testWidgets(
+    'the current month is separate from the year and reviews lead the activity pane',
+    (t) async {
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(1280, 800);
+      addTearDown(t.view.reset);
+      final my = DateTime.now().toUtc().add(const Duration(hours: 8));
+      final month = '${my.year}-${my.month.toString().padLeft(2, '0')}';
+      final repo = FakeReceipts()
+        ..stats_ = ReceiptStats(
+          totalSen: 99900,
+          visits: 10,
+          months: [(month: month, visits: 1, totalSen: 1250)],
+          places: const [],
+        )
+        ..items = [
+          receipt(id: 'a', status: 'saved'),
+          receipt(id: 'b', status: 'review'),
+        ];
+      await pump(t, repo);
+      final current = find.byKey(const ValueKey('month-spending'));
+      final pending = find.byKey(const ValueKey('receipt-b'));
+      expect(t.widget<Text>(current).data, 'RM 12.50');
+      expect(find.text('RM 999.00'), findsOneWidget);
+      expect(t.getTopLeft(pending).dx, greaterThan(t.getTopRight(current).dx));
+      expect(
+        t.getTopLeft(pending).dy,
+        lessThan(t.getTopLeft(find.byKey(const ValueKey('receipt-a'))).dy),
+      );
+      t.view.physicalSize = const Size(320, 640);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+      expect(
+        t.getTopLeft(pending).dy,
+        greaterThan(
+          t.getBottomLeft(find.byKey(const ValueKey('spend-chart'))).dy,
+        ),
+      );
+    },
+  );
 
   testWidgets('a monthly budget: set it, then this month against it', (
     t,
@@ -75,7 +118,11 @@ void main() {
     await t.tap(find.text('Save'));
     await t.pumpAndSettle();
     expect(authRepo.budgets, [80000]);
-    expect(find.text('This month: RM 900.00 of RM 800.00'), findsOneWidget);
+    expect(find.text('Budget RM 800.00'), findsOneWidget);
+    expect(
+      t.widget<Text>(find.byKey(const ValueKey('month-spending'))).data,
+      'RM 900.00',
+    );
     expect(find.text('RM 100.00 over'), findsOneWidget);
   });
 

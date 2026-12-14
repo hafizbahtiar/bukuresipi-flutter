@@ -74,6 +74,51 @@ Rect _chip(WidgetTester t) {
 double _chipX(WidgetTester t) => _chip(t).center.dx;
 
 void main() {
+  for (final vertical in [true, false]) {
+    testWidgets(
+      'compact navigation retains full tap targets (rail: $vertical)',
+      (t) async {
+        t.view.physicalSize = vertical
+            ? const Size(800, 320)
+            : const Size(280, 640);
+        t.view.devicePixelRatio = 1;
+        addTearDown(t.view.reset);
+        final picks = <int>[];
+        final bar = FloatingNav(
+          items: _items,
+          vertical: vertical,
+          compact: true,
+          selected: 0,
+          onSelected: picks.add,
+          addLabel: 'Add',
+          onAdd: () => picks.add(-1),
+        );
+        await t.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: vertical
+                  ? Align(alignment: Alignment.centerLeft, child: bar)
+                  : null,
+              bottomNavigationBar: vertical ? null : bar,
+            ),
+          ),
+        );
+        await t.pumpAndSettle();
+        await expectLater(t, meetsGuideline(androidTapTargetGuideline));
+        await expectLater(t, meetsGuideline(labeledTapTargetGuideline));
+        for (final i in [0, 1, -1, 2, 3]) {
+          final target = find.byKey(
+            ValueKey(i == -1 ? 'nav-add' : 'nav-tab-$i'),
+          );
+          final rect = t.getRect(target);
+          await t.tapAt(rect.topLeft + const Offset(2, 2));
+          await t.pump();
+        }
+        expect(picks, [0, 1, -1, 2, 3]);
+      },
+    );
+  }
+
   testWidgets(
     'icons only, names as tooltips; a tap picks a tab, "+" is not a tab',
     (t) async {

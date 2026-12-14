@@ -9,6 +9,7 @@ import 'package:bukuresipi_flutter/features/receipts/domain/einvoice_details.dar
 import 'package:bukuresipi_flutter/features/receipts/domain/receipt.dart';
 import 'package:bukuresipi_flutter/features/receipts/domain/receipts_repository.dart';
 import 'package:bukuresipi_flutter/features/receipts/presentation/pages/receipt_page.dart';
+import 'package:bukuresipi_flutter/features/receipts/presentation/widgets/split_bill.dart';
 import 'package:bukuresipi_flutter/l10n/gen/app_localizations.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -162,6 +163,8 @@ void main() {
         ),
       ];
     await pump(t, repo);
+    await t.pump();
+    await t.scrollUntilVisible(find.text('Items'), 150, scrollable: _vertical);
     await t.pump();
     expect(find.text('Items'), findsOneWidget);
     expect(find.text('2 ×'), findsOneWidget);
@@ -417,6 +420,7 @@ void main() {
         findsNothing,
       ); // blank = no button
       await t.ensureVisible(find.byKey(const ValueKey('einvoice-copy-tin')));
+      await t.pumpAndSettle();
       await t.tap(find.byKey(const ValueKey('einvoice-copy-tin')));
       await t.pump();
       expect(copied, 'IG12345678090');
@@ -689,7 +693,19 @@ void main() {
       await t.pumpAndSettle();
       // Opened for the first time: a draft with Me who pays it all; nothing saved (the calorie ticks stay).
       expect(repo.savedSplits, isEmpty);
+      await t.scrollUntilVisible(
+        find.byKey(const ValueKey('split-share-0')),
+        150,
+        scrollable: _vertical,
+      );
+      await t.pumpAndSettle();
       expect(find.text('RM 41.15'), findsWidgets);
+      await t.scrollUntilVisible(
+        find.byKey(const ValueKey('split-add-person')),
+        -150,
+        scrollable: _vertical,
+      );
+      await t.pumpAndSettle();
 
       await t.tap(find.byKey(const ValueKey('split-add-person')));
       await t.pumpAndSettle();
@@ -758,6 +774,22 @@ void main() {
     await t.tap(paid);
     await t.pumpAndSettle();
     expect(repo.savedSplits.single.people[1].paid, isTrue);
+  });
+
+  testWidgets('reduced motion returns to Receipt without sliding after stop', (
+    t,
+  ) async {
+    t.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    await pump(t, FakeReceipts()..answers = [receipt(status: 'saved')]);
+    await t.tap(find.text('Split bill'));
+    await t.pumpAndSettle();
+    final pages = t.widget<PageView>(find.byType(PageView)).controller!;
+    expect(pages.page, 1);
+    t.widget<SplitBill>(find.byType(SplitBill)).onStop();
+    expect(pages.page, 0);
+    await t.pumpAndSettle();
   });
 
   testWidgets('split: stopping removes it and returns to the receipt', (

@@ -69,6 +69,12 @@ void main() {
     );
     expect(find.text('This phone'), findsOneWidget);
     expect(find.text('Unknown device'), findsOneWidget);
+    await t.tap(find.text('Sign out all other devices'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('Sign out 1 other session?'), findsOneWidget);
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
+    expect(api.ended, isEmpty);
     await t.tap(
       find.widgetWithText(TextButton, 'Sign out'),
     ); // only the other device has one

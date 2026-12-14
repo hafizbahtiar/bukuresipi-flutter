@@ -57,7 +57,7 @@ class MapLegendButton extends StatelessWidget {
           onTap: () =>
               showBaseSheet<void>(context, builder: (_) => const MapLegend()),
           child: SizedBox.square(
-            dimension: 40,
+            dimension: kMinInteractiveDimension,
             child: Icon(Icons.legend_toggle, size: 20, color: nb.pandanDeep),
           ),
         ),

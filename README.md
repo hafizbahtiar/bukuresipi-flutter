@@ -19,29 +19,35 @@ flutter test
 `~/.keystore`; its backup is `~/Documents/Keystore` in iCloud, which the build never reads: macOS guards Documents). Raise `version:` in `pubspec.yaml` before every upload: the `+code` must go up each time.
 
 Updates: Home shows an **Update** chip when Google Play has a newer version (`in_app_update`; only on a build installed
-from Play: the closed test track, not a sideloaded APK). The backend's `MIN_APP_VERSION` forces an update (426 screen);
+from Play: production or a test track, not a sideloaded APK). The backend's `MIN_APP_VERSION` forces an update (426 screen);
 raise it only after this version is live on Play, or that screen has nothing to install.
 
 ### Release notes (Play Console)
 
 Paste the whole block into "Release notes". Play keeps each language to 500 characters.
 
-#### Next: public places (draft)
+#### 1.0.57 (60): first production release
+
+Closed test passed (12 testers, 14 days, 2026-12): this build goes to the Production track.
 
 ```
 <ms-MY>
-• Peta dan senarai kini menunjukkan tempat yang dikongsi semua orang (yang lain lebih kecil dan pucat). Tapis senarai: Semua, Saya, Keluarga.
-• Pilih siapa nampak simpanan anda: Semua orang, Keluarga atau Saya sahaja.
-• "Disimpan oleh": lihat siapa menyimpan tempat itu dan nota mereka; laporkan nota yang tidak sesuai.
-• Hantar ulasan tanpa nama.
-• Nota pertama anda menerangkan pilihan ini.
+Bukuresipi kini dibuka untuk semua! Terima kasih kepada semua penguji kami.
+• Kongsi pautan atau tangkapan skrin: kami jadikan resipi atau simpan kedai makan.
+• Peta tempat makan dan pasar berdekatan, dikongsi semua orang. Pilih siapa nampak simpanan anda.
+• Resit: simpan lawatan, imbas e-invois dan lihat perbelanjaan anda.
+• Buku keluarga dan senarai beli-belah.
+• Peti notifikasi baharu.
+• Pembaikan dan prestasi.
 </ms-MY>
 <en-US>
-• The map and list now show places everyone shares (others look smaller and lighter). List filter: All, Mine, Family.
-• Choose who sees your save: Everyone, Family or Only me.
-• "Saved by": see who saved a place and their notes; report a note that is not right.
-• Post reviews anonymously.
-• Your first note explains these choices.
+Bukuresipi is now open to everyone! Thank you to all our testers.
+• Share a link or a screenshot: we turn it into a recipe or save the restaurant.
+• A map of places to eat and markets nearby, shared by everyone. Choose who sees your saves.
+• Receipts: save the visit, scan the e-invoice and see your spending.
+• Family book and shopping list.
+• A new notifications inbox.
+• Fixes and speed.
 </en-US>
 ```
 

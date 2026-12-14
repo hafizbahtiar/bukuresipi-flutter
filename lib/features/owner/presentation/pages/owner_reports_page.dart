@@ -69,6 +69,11 @@ class _OwnerReportsPageState extends State<OwnerReportsPage> {
     final repo = context.read<OwnerRepository>();
     final ok = await showBaseDialog(
       context,
+      title: [
+        ticket.targetName,
+        ?ticket.targetLabel,
+        reportFieldLabel(l, ticket.field),
+      ].join(' · '),
       message: apply ? l.ownerReportApplyConfirm : l.ownerReportRejectConfirm,
       tone: apply ? DialogTone.confirm : DialogTone.danger,
       confirmLabel: apply ? l.ownerReportApply : l.ownerReportReject,
@@ -235,7 +240,7 @@ class _TicketRow extends StatelessWidget {
       mark: Icon(
         ready ? Icons.rate_review_outlined : Icons.flag_outlined,
         size: 18,
-        color: ready ? nb.margin : nb.inkSoft,
+        color: ready ? nb.errorInk : nb.inkSoft,
       ),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
@@ -282,7 +287,7 @@ class _TicketRow extends StatelessWidget {
                   verified == null ? status : '$status · $verified',
               ].join(' · '),
               style: text.bodySmall?.copyWith(
-                color: ready ? nb.margin : nb.inkSoft,
+                color: ready ? nb.errorInk : nb.inkSoft,
                 fontWeight: ready ? FontWeight.w600 : null,
               ),
             ),
@@ -295,26 +300,43 @@ class _TicketRow extends StatelessWidget {
                 border: Border.all(color: nb.line),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _Value(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final current = _Value(
                     label: l.ownerReportCurrent,
                     value: shown(ticket.current),
                     style: text.bodyMedium?.copyWith(color: nb.inkSoft),
-                  ),
-                  if (ticket.proposed case final proposed?) ...[
-                    Divider(height: 14, color: nb.line),
-                    _Value(
-                      label: l.ownerReportProposed,
-                      value: shown(proposed),
-                      style: text.bodyMedium?.copyWith(
-                        color: nb.pandanDeep,
-                        fontWeight: FontWeight.w700,
-                      ),
+                  );
+                  final proposed = ticket.proposed;
+                  if (proposed == null) return current;
+                  final suggestion = _Value(
+                    label: l.ownerReportProposed,
+                    value: shown(proposed),
+                    style: text.bodyMedium?.copyWith(
+                      color: nb.pandanDeep,
+                      fontWeight: FontWeight.w700,
                     ),
-                  ],
-                ],
+                  );
+                  if (constraints.maxWidth >= 480 &&
+                      MediaQuery.textScalerOf(context).scale(16) <= 22) {
+                    return Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Expanded(child: current),
+                        const SizedBox(width: spaceM),
+                        Expanded(child: suggestion),
+                      ],
+                    );
+                  }
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      current,
+                      Divider(height: 14, color: nb.line),
+                      suggestion,
+                    ],
+                  );
+                },
               ),
             ),
             if (ticket.latestNote case final note? when note.isNotEmpty)
@@ -361,7 +383,7 @@ class _TicketRow extends StatelessWidget {
   }
 }
 
-/// One line of the now/suggested box: a fixed-width label, then the value (wraps under itself).
+/// Keep each label with its value, including at larger text sizes.
 class _Value extends StatelessWidget {
   const _Value({required this.label, required this.value, this.style});
 
@@ -372,19 +394,16 @@ class _Value extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
-    return Row(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          width: 84,
-          child: Text(
-            label,
-            style: text.labelMedium?.copyWith(
-              color: Notebook.of(context).inkSoft,
-            ),
+        Text(
+          label,
+          style: text.labelMedium?.copyWith(
+            color: Notebook.of(context).inkSoft,
           ),
         ),
-        Expanded(child: Text(value, style: style)),
+        Text(value, style: style),
       ],
     );
   }

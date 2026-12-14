@@ -47,7 +47,8 @@ class _PasswordFieldState extends State<PasswordField> {
         labelText: widget.label,
         helperText: widget.helper,
         suffixIcon: IconButton(
-          tooltip: _hidden ? l.showPassword : l.hidePassword,
+          tooltip:
+              '${_hidden ? l.showPassword : l.hidePassword} · ${widget.label}',
           icon: Icon(
             _hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined,
           ),

@@ -52,6 +52,7 @@ void main() {
       await shopping.addRecipe('r-1');
       await shopping.addText('Sabun');
       await pump(t);
+      expect(find.text('0 of 2 bought'), findsOneWidget);
       expect(find.text('For Nasi Lemak Ayam'), findsOneWidget);
       expect(
         find.textContaining(
@@ -63,6 +64,7 @@ void main() {
 
       await t.tap(find.text('2 cawan beras putih'));
       await t.pumpAndSettle();
+      expect(find.text('1 of 2 bought'), findsOneWidget);
       expect(shopping.items.map((i) => i.text), [
         'Sabun',
         '2 cawan beras putih',
@@ -111,6 +113,16 @@ void main() {
     (t) async {
       await shopping.addRecipe('r-1');
       await pump(t);
+      final link = find
+          .ancestor(
+            of: find.textContaining('See all'),
+            matching: find.byType(InkWell),
+          )
+          .first;
+      expect(
+        t.getSize(link).height,
+        greaterThanOrEqualTo(kMinInteractiveDimension),
+      );
       await t.tap(find.textContaining('See all'));
       await t.pumpAndSettle();
       expect(find.text('Products: Beras putih'), findsOneWidget);

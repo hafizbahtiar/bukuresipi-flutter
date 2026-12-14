@@ -73,64 +73,54 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
         title: NotebookTitle(l.changePasswordTitle),
         leading: BackButton(onPressed: toAccount),
       ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final width = constraints.maxWidth < readableWidth
-              ? constraints.maxWidth
-              : readableWidth;
-          return Center(
-            child: SizedBox(
-              width: width,
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.all(spaceM),
-                child: _done
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          FormMessage(l.changePasswordDone, success: true),
-                          const SizedBox(height: spaceM),
-                          FilledButton(
-                            onPressed: toAccount,
-                            child: Text(l.backToAccount),
-                          ),
-                        ],
-                      )
-                    : Form(
-                        key: _form,
-                        child: AutofillGroup(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              PasswordField(
-                                controller: _current,
-                                label: l.currentPassword,
-                                textInputAction: TextInputAction.next,
-                                validator: (v) => (v ?? '').isEmpty
-                                    ? l.errWrongCurrentPassword
-                                    : null,
-                              ),
-                              const SizedBox(height: spaceM),
-                              NewPasswordFields(
-                                password: _next,
-                                confirm: _confirm,
-                                label: l.newPassword,
-                                onSubmitted: _submit,
-                              ),
-                              const SizedBox(height: spaceL),
-                              BusyButton(
-                                label: l.changePasswordButton,
-                                busy: _busy,
-                                onPressed: _submit,
-                              ),
-                              FormMessage(_error),
-                            ],
-                          ),
+      body: Center(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(spaceM),
+          child: _done
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    FormMessage(l.changePasswordDone, success: true),
+                    const SizedBox(height: spaceM),
+                    FilledButton(
+                      onPressed: toAccount,
+                      child: Text(l.backToAccount),
+                    ),
+                  ],
+                )
+              : Form(
+                  key: _form,
+                  child: AutofillGroup(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        PasswordField(
+                          controller: _current,
+                          label: l.currentPassword,
+                          textInputAction: TextInputAction.next,
+                          validator: (v) => (v ?? '').isEmpty
+                              ? l.errWrongCurrentPassword
+                              : null,
                         ),
-                      ),
-              ),
-            ),
-          );
-        },
+                        const SizedBox(height: spaceM),
+                        NewPasswordFields(
+                          password: _next,
+                          confirm: _confirm,
+                          label: l.newPassword,
+                          onSubmitted: _submit,
+                        ),
+                        const SizedBox(height: spaceL),
+                        BusyButton(
+                          label: l.changePasswordButton,
+                          busy: _busy,
+                          onPressed: _submit,
+                        ),
+                        FormMessage(_error),
+                      ],
+                    ),
+                  ),
+                ),
+        ),
       ),
     );
   }

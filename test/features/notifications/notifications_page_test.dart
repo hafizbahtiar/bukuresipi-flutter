@@ -84,6 +84,17 @@ void main() {
       expect(find.text('New badge'), findsOneWidget);
       expect(find.text('Hai'), findsOneWidget);
       expect(api.seenCalls, 1);
+      expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);
+      final date = MaterialLocalizations.of(t.element(find.text('Hai')))
+          .formatMediumDate(api.items.first.createdAt);
+      expect(find.text(date), findsOneWidget);
+      Color? marker() =>
+          t.widget<Icon>(find.byIcon(Icons.notifications_outlined)).color;
+      final initial = marker();
+      await t.fling(find.text('New badge'), const Offset(0, 400), 1000);
+      await t.pumpAndSettle();
+      expect(marker(), initial);
+      expect(api.seenCalls, 1);
       await t.tap(find.text('Hai')); // the owner's message: all of it is here
       await t.pumpAndSettle();
       expect(find.text('BADGES'), findsNothing);

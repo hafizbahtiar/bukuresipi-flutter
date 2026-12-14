@@ -53,7 +53,10 @@ class _FamilyJoinPageState extends State<FamilyJoinPage> {
     final nb = Notebook.of(context);
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(),
+      appBar: AppBar(
+        toolbarHeight: 76,
+        title: NotebookTitle(l.familyInvitation),
+      ),
       body: NotebookPage(
         child: FutureBuilder(
           future: _preview,
@@ -104,7 +107,7 @@ class _FamilyJoinPageState extends State<FamilyJoinPage> {
                         ? l.familyJoinFull(p.maxMembers)
                         : l.familyJoinBody,
                     style: blocked && !inThis
-                        ? TextStyle(color: nb.margin)
+                        ? TextStyle(color: nb.errorInk)
                         : null,
                   ),
                 ),

@@ -271,37 +271,38 @@ class _HomePageState extends State<HomePage> with RouteAware {
                 )
           else
             const SizedBox.shrink(),
-          WidePage(child: ReceiptsTab(open: widget.open)),
+          ReceiptsTab(open: widget.open),
           const WidePage(child: AccountPage()),
         ],
       ),
     );
-    if (!rail) {
-      return Scaffold(
-        // The nav floats: the tabs run under it (each pads its list by navRoom).
-        extendBody: true,
-        body: tabs,
-        bottomNavigationBar: nav,
-      );
-    }
-    final media = MediaQuery.of(context);
+    // The same parent chain keeps filters, page controllers and the native map
+    // mounted when the navigation moves to or from the side.
     return Scaffold(
+      extendBody: !rail,
+      bottomNavigationBar: rail ? null : nav,
       body: Row(
         children: [
-          // On the desk the readable column (WidePage) sits on: one surface beside a list, a sidebar beside the feed.
-          ColoredBox(
-            color: Notebook.of(context).mist,
-            child: Center(child: nav),
-          ),
+          if (rail)
+            ColoredBox(
+              color: Notebook.of(context).mist,
+              child: Center(child: nav),
+            ),
           Expanded(
             child: LayoutBuilder(
-              // The tabs see the screen beside the rail (the feed's columns, WidePage); the notch is the rail's.
-              builder: (context, room) => MediaQuery(
-                data: media
-                    .removePadding(removeLeft: true)
-                    .copyWith(size: Size(room.maxWidth, media.size.height)),
-                child: tabs,
-              ),
+              builder: (context, room) {
+                final media = MediaQuery.of(context);
+                return MediaQuery(
+                  data: rail
+                      ? media
+                            .removePadding(removeLeft: true)
+                            .copyWith(
+                              size: Size(room.maxWidth, media.size.height),
+                            )
+                      : media,
+                  child: tabs,
+                );
+              },
             ),
           ),
         ],

@@ -61,6 +61,14 @@ class _PasskeysPageState extends State<PasskeysPage> {
   void _say(String text) =>
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 
+  final _addFocus = FocusNode();
+
+  @override
+  void dispose() {
+    _addFocus.dispose();
+    super.dispose();
+  }
+
   Future<void> _add(PasskeyAuth phone) async {
     final l = AppLocalizations.of(context);
     setState(() => _busy = true);
@@ -68,7 +76,14 @@ class _PasskeysPageState extends State<PasskeysPage> {
       final response = await phone.create(
         await apiCall(_api.passkeyRegisterOptions),
       );
-      if (response == null) return; // closed the sheet
+      if (response == null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && ModalRoute.of(context)?.isCurrent == true) {
+            _addFocus.requestFocus();
+          }
+        });
+        return;
+      }
       await apiCall(() => _api.addPasskey(response));
       if (mounted) _say(l.passkeysAdded);
     } catch (e) {
@@ -116,6 +131,22 @@ class _PasskeysPageState extends State<PasskeysPage> {
             : ListView(
                 padding: const EdgeInsets.only(bottom: spaceM),
                 children: [
+                  if (phone == null)
+                    InfoCard(icon: Icons.phone_android, text: l.passkeysNoPhone)
+                  else if (list.length < _max)
+                    Padding(
+                      padding: const EdgeInsets.all(spaceM),
+                      child: SizedBox(
+                        width: double.infinity,
+                        child: FilledButton.icon(
+                          key: const ValueKey('passkey-add'),
+                          focusNode: _addFocus,
+                          onPressed: _busy ? null : () => _add(phone),
+                          icon: const Icon(Icons.add),
+                          label: Text(l.passkeysAdd),
+                        ),
+                      ),
+                    ),
                   InfoCard(icon: Icons.fingerprint, text: l.passkeysInfo),
                   if (list.isEmpty)
                     InfoCard(
@@ -144,21 +175,6 @@ class _PasskeysPageState extends State<PasskeysPage> {
                         ),
                         onPressed: () => _remove(p),
                         child: Text(l.passkeysRemove),
-                      ),
-                    ),
-                  if (phone == null)
-                    InfoCard(icon: Icons.phone_android, text: l.passkeysNoPhone)
-                  else if (list.length < _max)
-                    Padding(
-                      padding: const EdgeInsets.all(spaceM),
-                      child: SizedBox(
-                        width: double.infinity,
-                        child: FilledButton.icon(
-                          key: const ValueKey('passkey-add'),
-                          onPressed: _busy ? null : () => _add(phone),
-                          icon: const Icon(Icons.add),
-                          label: Text(l.passkeysAdd),
-                        ),
                       ),
                     ),
                 ],

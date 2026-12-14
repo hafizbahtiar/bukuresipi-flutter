@@ -25,7 +25,10 @@ class PinnedBar extends SliverPersistentHeaderDelegate {
   ) => ColoredBox(
     color: Theme.of(context).scaffoldBackgroundColor,
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: spaceM, vertical: spaceS),
+      padding: const EdgeInsets.symmetric(
+        horizontal: spaceM,
+        vertical: spaceXs,
+      ),
       child: Center(child: child),
     ),
   );
@@ -47,13 +50,31 @@ class DetailSection {
   final List<Widget> rows;
 }
 
+/// Tabs that come or go (Price arriving after Notes was picked) keep the picked tab: the pages follow it by its id.
+void _keepPicked(
+  List<DetailSection> old,
+  List<DetailSection> now,
+  String? picked,
+  PageController pages,
+) {
+  final id = picked ?? old.firstOrNull?.id;
+  final from = old.indexWhere((s) => s.id == id);
+  final to = now.indexWhere((s) => s.id == id);
+  if (from == to || to < 0) return;
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (pages.hasClients) pages.jumpToPage(to);
+  });
+}
+
 /// An edit page's body in its detail page's segments (the same pill, the same [DetailSection]s): one page per section,
 /// swiped or picked on the pill, each a plain scroll view kept alive once shown, so fields keep what was typed and a
 /// field scrolled into view (Scrollable.ensureVisible) lands right, which DetailTabs' nested scroll does not do. A
 /// section is built the first time it comes into view (its work, e.g. a search, waits until then). One section = no
 /// pill.
 class EditTabs extends StatefulWidget {
-  const EditTabs({super.key, required this.sections});
+  const EditTabs({super.key, required this.sections, this.hideTabs = false});
+
+  final bool hideTabs;
 
   final List<DetailSection> sections;
 
@@ -68,6 +89,7 @@ class _EditTabsState extends State<EditTabs> {
   @override
   void didUpdateWidget(EditTabs old) {
     super.didUpdateWidget(old);
+    _keepPicked(old.sections, widget.sections, _selected, _pages);
     if (widget.sections.length <= old.sections.length) return;
     // A page added after the built ones does not lay the PageView out again: a tap on it would stop at the old end.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -106,33 +128,40 @@ class _EditTabsState extends State<EditTabs> {
         : sections.first.id;
     return Column(
       children: [
-        Padding(
-          // A fixed gap under the pill: scrolled content never runs up against it.
-          padding: const EdgeInsets.fromLTRB(spaceM, spaceS, spaceM, spaceS),
-          child: PillSwitch<String>(
-            expand: true,
-            value: selected,
-            onChanged: (v) => setState(() => _selected = v),
-            pages: _pages,
-            options: [
-              for (final s in sections)
-                (
-                  s.id,
-                  // A small phone with four tabs: the label shrinks a little rather than losing its end.
-                  FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Text(s.label, key: ValueKey(s.id), maxLines: 1),
+        if (!widget.hideTabs)
+          Padding(
+            padding: const EdgeInsets.symmetric(
+              horizontal: spaceM,
+              vertical: spaceXs,
+            ),
+            child: PillSwitch<String>(
+              expand: true,
+              value: selected,
+              onChanged: (v) => setState(() => _selected = v),
+              pages: _pages,
+              options: [
+                for (final s in sections)
+                  (
+                    s.id,
+                    // A small phone with four tabs: the label shrinks a little rather than losing its end.
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(s.label, key: ValueKey(s.id), maxLines: 1),
+                    ),
+                    null,
                   ),
-                  null,
-                ),
-            ],
+              ],
+            ),
           ),
-        ),
         Expanded(
           child: PageView(
             controller: _pages,
             onPageChanged: (i) => setState(() => _selected = sections[i].id),
-            children: [for (final s in sections) _KeepAlive(child: body(s))],
+            // Keyed: a tab added before this one keeps what was typed here with its own tab.
+            children: [
+              for (final s in sections)
+                _KeepAlive(key: ValueKey(('page', s.id)), child: body(s)),
+            ],
           ),
         ),
       ],
@@ -142,7 +171,7 @@ class _EditTabsState extends State<EditTabs> {
 
 /// Keeps a swiped-away page (its fields, its scroll) instead of building it again.
 class _KeepAlive extends StatefulWidget {
-  const _KeepAlive({required this.child});
+  const _KeepAlive({super.key, required this.child});
 
   final Widget child;
 
@@ -187,6 +216,12 @@ class _DetailTabsState extends State<DetailTabs> {
   /// For its outer scroll: how far the photo bar has collapsed.
   final _nested = GlobalKey<NestedScrollViewState>();
   String? _selected;
+
+  @override
+  void didUpdateWidget(DetailTabs old) {
+    super.didUpdateWidget(old);
+    _keepPicked(old.sections, widget.sections, _selected, _pages);
+  }
 
   @override
   void dispose() {
@@ -234,7 +269,7 @@ class _DetailTabsState extends State<DetailTabs> {
     final pill = SliverPersistentHeader(
       pinned: true,
       delegate: PinnedBar(
-        height: MediaQuery.textScalerOf(context).scale(40) + 16,
+        height: MediaQuery.textScalerOf(context).scale(40) + 2 * spaceS,
         child: PillSwitch<String>(
           expand: true,
           value: selected,
@@ -274,6 +309,7 @@ class _DetailTabsState extends State<DetailTabs> {
         children: [
           for (final s in sections)
             Builder(
+              key: ValueKey(('page', s.id)),
               builder: (context) => CustomScrollView(
                 key: PageStorageKey(s.id),
                 slivers: [

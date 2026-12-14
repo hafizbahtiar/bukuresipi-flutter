@@ -37,12 +37,13 @@ Future<T?> showBaseSheet<T>(
   required WidgetBuilder builder,
   bool floating = true,
 }) {
+  final still = MediaQuery.disableAnimationsOf(context);
   if (!floating) {
     return showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true, // as tall as its content, up to the screen
       useSafeArea: true,
-      sheetAnimationStyle: sheetMotion,
+      sheetAnimationStyle: still ? AnimationStyle.noAnimation : sheetMotion,
       // The standard sheet stays under the keyboard by itself: lift the form above it.
       builder: (sheet) => Padding(
         padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheet).bottom),
@@ -56,9 +57,7 @@ Future<T?> showBaseSheet<T>(
     barrierDismissible: true,
     barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
     barrierColor: Colors.black54,
-    transitionDuration: MediaQuery.disableAnimationsOf(context)
-        ? Duration.zero
-        : _floatMotion,
+    transitionDuration: still ? Duration.zero : _floatMotion,
     // The card animates itself (it grows); no fade or slide of the whole page.
     transitionBuilder: (_, _, _, child) => child,
     pageBuilder: (_, animation, _) => _FloatingSheet(
@@ -109,6 +108,8 @@ class _FloatingSheetState extends State<_FloatingSheet>
     // Far enough or flicked: close from where it is (the route folds on from the finger's point).
     if ((d.primaryVelocity ?? 0) > 700 || _drag.value < 0.7) {
       Navigator.maybePop(context);
+    } else if (MediaQuery.disableAnimationsOf(context)) {
+      _drag.value = 1;
     } else {
       _drag.animateTo(
         1,

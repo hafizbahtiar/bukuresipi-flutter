@@ -6,8 +6,32 @@ import '../../../../core/widgets/notebook.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 
 /// Every data source, service and open-source credit the app relies on, the licences, and who makes it.
-class CreditsPage extends StatelessWidget {
+class CreditsPage extends StatefulWidget {
   const CreditsPage({super.key});
+
+  @override
+  State<CreditsPage> createState() => _CreditsPageState();
+}
+
+class _CreditsPageState extends State<CreditsPage> {
+  final _photos = GlobalKey();
+  final _data = GlobalKey();
+  final _licenses = GlobalKey();
+
+  Widget _jump(String label, GlobalKey section) => ActionChip(
+    label: Text(label),
+    onPressed: () {
+      final target = section.currentContext;
+      if (target == null) return;
+      Scrollable.ensureVisible(
+        target,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    },
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -135,71 +159,107 @@ class CreditsPage extends StatelessWidget {
     return Scaffold(
       appBar: AppBar(toolbarHeight: 76, title: NotebookTitle(l.creditsTitle)),
       body: NotebookPage(
-        child: ListView(
+        child: SingleChildScrollView(
           padding: const EdgeInsets.only(bottom: 24),
-          children: [
-            const _Dedication(),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(notebookGutter + 10, 8, 20, 0),
-              child: Text(
-                l.creditsIntro,
-                style: text.bodyMedium?.copyWith(color: nb.inkSoft),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const _Dedication(),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  notebookGutter + 10,
+                  8,
+                  20,
+                  0,
+                ),
+                child: Text(
+                  l.creditsIntro,
+                  style: text.bodyMedium?.copyWith(color: nb.inkSoft),
+                ),
               ),
-            ),
-            NotebookHeading(l.creditsMap),
-            for (final credit in map) _CreditRow(credit: credit),
-            NotebookHeading(l.creditsPlaces),
-            for (final credit in places) _CreditRow(credit: credit),
-            NotebookHeading(l.creditsProducts),
-            for (final credit in products) _CreditRow(credit: credit),
-            NotebookHeading(l.creditsTypography),
-            for (final credit in type) _CreditRow(credit: credit),
-            NotebookHeading(l.creditsApp),
-            for (final credit in app) _CreditRow(credit: credit),
-            NotebookRow(
-              key: const Key('credits-licenses'),
-              mark: Icon(
-                Icons.description_outlined,
-                size: 18,
-                color: nb.inkSoft,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  notebookGutter + 10,
+                  8,
+                  20,
+                  0,
+                ),
+                child: Wrap(
+                  spacing: 8,
+                  children: [
+                    _jump(l.creditsPhotos, _photos),
+                    _jump(l.creditsData, _data),
+                    _jump(l.creditsLicenseJump, _licenses),
+                  ],
+                ),
               ),
-              trailing: Icon(Icons.chevron_right, color: nb.inkSoft),
-              // Flutter's own page: every package's licence text, which MIT/BSD/Apache ask us to carry.
-              onTap: () => showLicensePage(
-                context: context,
-                applicationName: 'Bukuresipi',
-                applicationLegalese:
-                    '© ${DateTime.now().year} Tri Digital Niaga',
+              NotebookHeading(l.creditsPhotos, key: _photos),
+              _CreditRow(
+                credit: _Credit(
+                  icon: Icons.photo_outlined,
+                  title: 'Chander Mohan',
+                  detail: l.creditsCover,
+                  url: 'https://unsplash.com/photos/arO-dPwRolA',
+                ),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l.creditsLicenses,
-                    style: text.bodyLarge?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
+              NotebookHeading(l.creditsMap, key: _data),
+              for (final credit in map) _CreditRow(credit: credit),
+              NotebookHeading(l.creditsPlaces),
+              for (final credit in places) _CreditRow(credit: credit),
+              NotebookHeading(l.creditsProducts),
+              for (final credit in products) _CreditRow(credit: credit),
+              NotebookHeading(l.creditsTypography),
+              for (final credit in type) _CreditRow(credit: credit),
+              NotebookHeading(l.creditsApp),
+              for (final credit in app) _CreditRow(credit: credit),
+              KeyedSubtree(
+                key: _licenses,
+                child: NotebookRow(
+                  key: const Key('credits-licenses'),
+                  mark: Icon(
+                    Icons.description_outlined,
+                    size: 18,
+                    color: nb.inkSoft,
                   ),
-                  Text(
-                    l.creditsLicensesDetail,
-                    style: text.bodySmall?.copyWith(color: nb.inkSoft),
+                  trailing: Icon(Icons.chevron_right, color: nb.inkSoft),
+                  // Flutter's own page: every package's licence text, which MIT/BSD/Apache ask us to carry.
+                  onTap: () => showLicensePage(
+                    context: context,
+                    applicationName: 'Bukuresipi',
+                    applicationLegalese:
+                        '© ${DateTime.now().year} Tri Digital Niaga',
                   ),
-                ],
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        l.creditsLicenses,
+                        style: text.bodyLarge?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        l.creditsLicensesDetail,
+                        style: text.bodySmall?.copyWith(color: nb.inkSoft),
+                      ),
+                    ],
+                  ),
+                ),
               ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                notebookGutter + 10,
-                24,
-                20,
-                16,
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  notebookGutter + 10,
+                  24,
+                  20,
+                  16,
+                ),
+                child: Text(
+                  '${l.dataCredits}\n\n${l.creditsMaker}',
+                  style: text.bodySmall?.copyWith(color: nb.inkSoft),
+                ),
               ),
-              child: Text(
-                '${l.dataCredits}\n\n${l.creditsMaker}',
-                style: text.bodySmall?.copyWith(color: nb.inkSoft),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

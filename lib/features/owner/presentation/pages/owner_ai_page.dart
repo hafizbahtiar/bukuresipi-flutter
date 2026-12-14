@@ -139,7 +139,7 @@ class _OwnerAiPageState extends State<OwnerAiPage> {
                     ),
                     row(
                       l.aiDefault,
-                      _line(l, ai, ai.defaults),
+                      '${_line(l, ai, ai.defaults)}\n${l.ownerDefaultScope}',
                       () => _edit(ai, l.aiDefault, null),
                       key: const ValueKey('ai-default'),
                     ),
@@ -147,10 +147,7 @@ class _OwnerAiPageState extends State<OwnerAiPage> {
                     for (final u in ai.uses)
                       row(
                         _useLabel(l, u.id),
-                        switch (u.setting) {
-                          final s? => _line(l, ai, s),
-                          null => l.aiDefault,
-                        },
+                        '${u.setting == null ? l.ownerUseGlobal : l.ownerUseCustom} · ${_line(l, ai, u.setting ?? ai.defaults)}',
                         () => _edit(ai, _useLabel(l, u.id), u),
                         key: ValueKey('ai-use-${u.id}'),
                       ),

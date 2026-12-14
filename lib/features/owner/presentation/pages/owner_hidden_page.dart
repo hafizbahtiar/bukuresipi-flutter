@@ -55,6 +55,7 @@ class _OwnerHiddenPageState extends State<OwnerHiddenPage> {
 
   Future<void> _show(
     String id, {
+    required String target,
     bool recipe = false,
     bool note = false,
   }) async {
@@ -63,6 +64,7 @@ class _OwnerHiddenPageState extends State<OwnerHiddenPage> {
     final repo = context.read<OwnerRepository>();
     final ok = await showBaseDialog(
       context,
+      title: target,
       message: note
           ? l.ownerUnhideNoteConfirm
           : recipe
@@ -80,9 +82,13 @@ class _OwnerHiddenPageState extends State<OwnerHiddenPage> {
           : repo.unhideReview(id));
       if (mounted) {
         setState(() {
-          _recipes = [...?_recipes?.where((r) => r.id != id)];
-          _reviews = [..._reviews.where((r) => r.id != id)];
-          _notes = [..._notes.where((n) => n.saveId != id)];
+          if (recipe) {
+            _recipes = [...?_recipes?.where((r) => r.id != id)];
+          } else if (note) {
+            _notes = [..._notes.where((n) => n.saveId != id)];
+          } else {
+            _reviews = [..._reviews.where((r) => r.id != id)];
+          }
         });
       }
     } catch (e) {
@@ -121,7 +127,9 @@ class _OwnerHiddenPageState extends State<OwnerHiddenPage> {
                         child: Text(l.ownerHiddenEmpty),
                       ),
                     if (recipes.isNotEmpty)
-                      NotebookHeading(l.ownerHiddenRecipes),
+                      NotebookHeading(
+                        '${l.ownerHiddenRecipes} (${recipes.length})',
+                      ),
                     for (final r in recipes)
                       _HiddenRow(
                         title: r.name,
@@ -131,10 +139,12 @@ class _OwnerHiddenPageState extends State<OwnerHiddenPage> {
                         ].join(' · '),
                         note: r.public ? null : l.ownerHiddenNotPublic,
                         busy: _busy.contains(r.id),
-                        onShow: () => _show(r.id, recipe: true),
+                        onShow: () => _show(r.id, target: r.name, recipe: true),
                       ),
                     if (_reviews.isNotEmpty)
-                      NotebookHeading(l.ownerHiddenReviews),
+                      NotebookHeading(
+                        '${l.ownerHiddenReviews} (${_reviews.length})',
+                      ),
                     for (final r in _reviews)
                       _HiddenRow(
                         title: r.author,
@@ -146,9 +156,13 @@ class _OwnerHiddenPageState extends State<OwnerHiddenPage> {
                         body: r.text,
                         note: r.text == null ? l.ownerHiddenTextRemoved : null,
                         busy: _busy.contains(r.id),
-                        onShow: () => _show(r.id),
+                        onShow: () =>
+                            _show(r.id, target: '${r.author} · ${r.place}'),
                       ),
-                    if (_notes.isNotEmpty) NotebookHeading(l.ownerHiddenNotes),
+                    if (_notes.isNotEmpty)
+                      NotebookHeading(
+                        '${l.ownerHiddenNotes} (${_notes.length})',
+                      ),
                     for (final n in _notes)
                       _HiddenRow(
                         title: n.author,
@@ -158,7 +172,11 @@ class _OwnerHiddenPageState extends State<OwnerHiddenPage> {
                         ].join(' · '),
                         body: n.note,
                         busy: _busy.contains(n.saveId),
-                        onShow: () => _show(n.saveId, note: true),
+                        onShow: () => _show(
+                          n.saveId,
+                          target: '${n.author} · ${n.place}',
+                          note: true,
+                        ),
                       ),
                   ],
                 ),

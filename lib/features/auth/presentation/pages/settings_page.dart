@@ -261,17 +261,8 @@ class _SettingsPageState extends State<SettingsPage> {
               leading: mark(Icons.favorite_outline),
               title: Text(l.creditsTitle),
               onTap: () => context.push('/credits'),
+              trailing: const TileChevron(),
             ),
-            if (!user.isOwner)
-              ListTile(
-                leading: mark(Icons.delete_forever_outlined, colors.error),
-                title: Text(
-                  l.deleteAccountTitle,
-                  style: TextStyle(color: colors.error),
-                ),
-                onTap: () => context.push('/auth/delete'),
-                trailing: const TileChevron(),
-              ),
           ]),
           const SizedBox(height: spaceS),
           TileGroup([
@@ -297,6 +288,21 @@ class _SettingsPageState extends State<SettingsPage> {
               },
             ),
           ]),
+          if (!user.isOwner) ...[
+            const SizedBox(height: spaceL),
+            SectionHeader(l.settingsDanger),
+            TileGroup([
+              ListTile(
+                leading: mark(Icons.delete_forever_outlined, colors.error),
+                title: Text(
+                  l.deleteAccountTitle,
+                  style: TextStyle(color: colors.error),
+                ),
+                onTap: () => context.push('/settings/delete'),
+                trailing: const TileChevron(),
+              ),
+            ]),
+          ],
         ],
       ),
     );

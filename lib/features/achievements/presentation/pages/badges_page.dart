@@ -6,9 +6,9 @@ import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/base.dart';
+import '../../../../core/widgets/load_view.dart';
 import '../../../../core/widgets/notebook.dart' show NotebookTitle;
 import '../../../../l10n/gen/app_localizations.dart';
-import '../../../auth/presentation/auth_text.dart';
 import '../../data/achievements_api.dart';
 import '../../domain/achievement.dart';
 import '../widgets/achievement_badge.dart';
@@ -44,6 +44,15 @@ class _BadgesPageState extends State<BadgesPage> {
     return list;
   }
 
+  Future<void> _reload() async {
+    final next = _load();
+    setState(() {
+      _badges = next;
+    });
+    // FutureBuilder owns the error state, including a failed pull to refresh.
+    await next.then<void>((_) {}, onError: (Object _) {});
+  }
+
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
@@ -55,7 +64,12 @@ class _BadgesPageState extends State<BadgesPage> {
         future: _badges,
         builder: (context, s) {
           if (s.hasError) {
-            return Center(child: Text(errorText(l, s.error!)));
+            return LoadView(
+              loading: false,
+              error: s.error,
+              onReload: _reload,
+              child: null,
+            );
           }
           final list = s.data;
           if (list == null) {
@@ -63,15 +77,18 @@ class _BadgesPageState extends State<BadgesPage> {
           }
           final earned = list.fold(0, (n, a) => n + a.tier);
           final total = list.length * AchievementTier.values.length;
+          final closest = list
+              .where((a) => a.next != null)
+              .fold<Achievement?>(
+                null,
+                (best, a) =>
+                    best == null || a.progress > best.progress ? a : best,
+              );
+          final ordered = [?closest, ...list.where((a) => a != closest)];
           return RefreshIndicator(
-            onRefresh: () async {
-              final next = _load();
-              setState(() {
-                _badges = next;
-              });
-              await next;
-            },
+            onRefresh: _reload,
             child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: const EdgeInsets.fromLTRB(
                 spaceM,
                 spaceS,
@@ -92,24 +109,34 @@ class _BadgesPageState extends State<BadgesPage> {
                   style: text.bodySmall?.copyWith(color: nb.inkSoft),
                 ),
                 const SizedBox(height: 16),
-                GridView.count(
-                  crossAxisCount: 2,
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
-                  mainAxisSpacing: 12,
-                  crossAxisSpacing: 12,
-                  childAspectRatio: 0.78,
-                  children: [
-                    for (final a in list)
-                      _BadgeCard(
-                        key: ValueKey('badge-${a.category.name}'),
-                        badge: a,
-                        onTap: () => showBaseSheet<void>(
-                          context,
-                          builder: (_) => _TiersSheet(badge: a),
-                        ),
-                      ),
-                  ],
+                LayoutBuilder(
+                  builder: (context, box) {
+                    const gap = 12.0;
+                    final minWidth =
+                        160 + MediaQuery.textScalerOf(context).scale(14) - 14;
+                    final count = ((box.maxWidth + gap) / (minWidth + gap))
+                        .floor()
+                        .clamp(1, 3);
+                    final width = (box.maxWidth - gap * (count - 1)) / count;
+                    return Wrap(
+                      spacing: gap,
+                      runSpacing: gap,
+                      children: [
+                        for (final a in ordered)
+                          SizedBox(
+                            width: width,
+                            child: _BadgeCard(
+                              key: ValueKey('badge-${a.category.name}'),
+                              badge: a,
+                              onTap: () => showBaseSheet<void>(
+                                context,
+                                builder: (_) => _TiersSheet(badge: a),
+                              ),
+                            ),
+                          ),
+                      ],
+                    );
+                  },
                 ),
               ],
             ),
@@ -162,53 +189,58 @@ class _BadgeCard extends StatelessWidget {
     return Card(
       margin: EdgeInsets.zero,
       clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-          child: Column(
-            children: [
-              Expanded(
-                child: AchievementBadge(
-                  category: a.category,
-                  tier: a.shown,
-                  locked: !a.earned,
-                  size: 96,
-                  label: a.earned
-                      ? '$name, ${tierName(l, a.shown)}'
-                      : '$name, ${l.badgeNone}',
+      child: MergeSemantics(
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(12),
+            child: Column(
+              children: [
+                ExcludeSemantics(
+                  child: AchievementBadge(
+                    category: a.category,
+                    tier: a.shown,
+                    locked: !a.earned,
+                    size: 96,
+                    label: a.earned
+                        ? '$name, ${tierName(l, a.shown)}'
+                        : '$name, ${l.badgeNone}',
+                  ),
                 ),
-              ),
-              Text(
-                name,
-                style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              Text(
-                a.earned ? tierName(l, a.shown) : l.badgeNone,
-                style: text.bodySmall?.copyWith(
-                  color: a.earned ? nb.pandan : nb.inkSoft,
-                  fontWeight: FontWeight.w600,
+                Text(
+                  name,
+                  textAlign: TextAlign.center,
+                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
                 ),
-              ),
-              const SizedBox(height: 8),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(99),
-                child: LinearProgressIndicator(
-                  value: a.progress,
-                  minHeight: 6,
-                  backgroundColor: nb.line,
-                  color: nb.pandan,
+                Text(
+                  a.earned ? tierName(l, a.shown) : l.badgeNone,
+                  style: text.bodySmall?.copyWith(
+                    color: a.earned ? nb.pandan : nb.inkSoft,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
-              ),
-              const SizedBox(height: 4),
-              Text(
-                a.next == null ? l.badgeTop : l.badgeProgress(a.count, a.next!),
-                style: text.labelSmall?.copyWith(
-                  color: nb.inkSoft,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+                const SizedBox(height: 8),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(99),
+                  child: LinearProgressIndicator(
+                    value: a.progress,
+                    minHeight: 6,
+                    backgroundColor: nb.line,
+                    color: nb.pandan,
+                  ),
                 ),
-              ),
-            ],
+                const SizedBox(height: 4),
+                Text(
+                  a.next == null
+                      ? l.badgeTop
+                      : l.badgeProgress(a.count, a.next!),
+                  style: text.labelSmall?.copyWith(
+                    color: nb.inkSoft,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

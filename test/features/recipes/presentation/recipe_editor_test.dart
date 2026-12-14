@@ -55,6 +55,41 @@ bool focused(WidgetTester t, Finder field) =>
     t.widget<TextField>(field).focusNode!.hasFocus;
 
 void main() {
+  testWidgets(
+    'short landscape keeps the focused name and draft when the keyboard opens',
+    (t) async {
+      addTearDown(t.view.reset);
+      t.view.devicePixelRatio = 1;
+      t.view.physicalSize = const Size(600, 320);
+      t.view.padding = const FakeViewPadding(top: 24);
+      await pumpEditor(t);
+      final field = find.byType(TextField).first;
+      await t.ensureVisible(field);
+      await t.enterText(field, 'Draft');
+      t.view.viewInsets = const FakeViewPadding(bottom: 160);
+      await t.pumpAndSettle();
+      expect(field.hitTestable(), findsOneWidget);
+      final input = find.descendant(
+        of: field,
+        matching: find.byType(EditableText),
+      );
+      expect(t.widget<EditableText>(input).focusNode.hasFocus, isTrue);
+      expect(t.widget<TextField>(field).controller!.text, 'Draft');
+      expect(
+        find.byKey(const ValueKey('recipe-save')).hitTestable(),
+        findsOneWidget,
+      );
+      t.view.resetViewInsets();
+      await t.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('recipe-edit-tab-details')),
+        findsOneWidget,
+      );
+      expect(t.widget<TextField>(field).controller!.text, 'Draft');
+      expect(t.takeException(), isNull);
+    },
+  );
+
   test('splitLine reads a line as the server does; joinLine puts it back', () {
     expect(splitLine('1 1/2 cawan tepung gandum'), (
       amount: '1 1/2',

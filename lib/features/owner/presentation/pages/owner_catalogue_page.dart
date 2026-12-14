@@ -30,6 +30,28 @@ class OwnerCataloguePage extends StatefulWidget {
 
 class _OwnerCataloguePageState extends State<OwnerCataloguePage> {
   final _search = TextEditingController();
+  final _queries = <CatalogueKind?, String>{};
+  final _pages = <CatalogueKind?, (List<Object>, int?)>{};
+
+  void _select(CatalogueKind? kind) {
+    if (_kind == kind) return;
+    _debounce?.cancel();
+    _queries[_kind] = _search.text;
+    if (!_loading && _error == null) _pages[_kind] = (_rows, _next);
+    ++_asked;
+    final saved = _pages[kind];
+    setState(() {
+      _kind = kind;
+      _search.text = _queries[kind] ?? '';
+      _rows = saved?.$1 ?? const [];
+      _next = saved?.$2;
+      _more = false;
+      _error = null;
+      _loading = saved == null;
+    });
+    if (saved == null) _load();
+  }
+
   CatalogueKind? _kind = CatalogueKind
       .products; // null = Suggested (opened from the Products tab's row)
   int _waiting = 0; // open suggestions
@@ -60,30 +82,37 @@ class _OwnerCataloguePageState extends State<OwnerCataloguePage> {
 
   Future<(List<Object>, int?)> _page(int offset) async {
     final q = _search.text;
+    final request = _asked;
     switch (_kind) {
       case null:
         final open = await _repo.catalogueSuggestions();
-        _waiting = open.length;
+        if (request == _asked) _waiting = open.length;
         return (open, null);
       case CatalogueKind.makers:
         final p = await _repo.makers(query: q, offset: offset);
         return (p.items, p.next);
       case CatalogueKind.brands:
         final (p, countries) = await _repo.brands(query: q, offset: offset);
-        _countries = countries;
+        if (request == _asked) _countries = countries;
         return (p.items, p.next);
       case CatalogueKind.products:
         if (offset == 0) {
           // shortcut: a second call per Products load; a count field on /products if this list grows slow
-          _waiting = (await _repo.catalogueSuggestions()).length;
+          final waiting = (await _repo.catalogueSuggestions()).length;
+          if (!mounted || request != _asked) return (const <Object>[], null);
+          _waiting = waiting;
         }
         final (p, units) = await _repo.products(query: q, offset: offset);
-        _units = units;
+        if (request == _asked) _units = units;
         return (p.items, p.next);
     }
   }
 
   Future<void> _load() async {
+    if (!mounted) return;
+    _debounce?.cancel();
+    _pages.remove(_kind);
+    _more = false;
     final mine = ++_asked;
     setState(() => _loading = true);
     try {
@@ -115,14 +144,22 @@ class _OwnerCataloguePageState extends State<OwnerCataloguePage> {
         });
       }
     } catch (e) {
-      if (mounted) _snack(errorText(l, e));
+      if (mounted && mine == _asked) _snack(errorText(l, e));
     } finally {
-      if (mounted) setState(() => _more = false);
+      if (mounted && mine == _asked) setState(() => _more = false);
     }
   }
 
   void _searchChanged(String _) {
     _debounce?.cancel();
+    ++_asked;
+    _pages.remove(_kind);
+    setState(() {
+      _rows = const [];
+      _next = null;
+      _error = null;
+      _loading = true;
+    });
     _debounce = Timer(const Duration(milliseconds: 300), _load);
   }
 
@@ -142,6 +179,7 @@ class _OwnerCataloguePageState extends State<OwnerCataloguePage> {
       ),
     );
     if (done == null || !mounted) return;
+    _pages.clear();
     _snack(done == 'deleted' ? l.catalogueDeleted : l.catalogueSaved);
     _load();
   }
@@ -208,6 +246,7 @@ class _OwnerCataloguePageState extends State<OwnerCataloguePage> {
     );
     final name = saved?.toLowerCase();
     if (done != 'saved' || name == null || !mounted) return;
+    _pages.clear();
     try {
       final id = kind == CatalogueKind.brands
           ? (await _repo.brands(query: name)).$1.items
@@ -232,6 +271,7 @@ class _OwnerCataloguePageState extends State<OwnerCataloguePage> {
     final l = AppLocalizations.of(context);
     try {
       final linked = await _repo.resolveSuggestion(s.name, target);
+      _pages.clear();
       if (mounted) _snack(l.catalogueLinked(linked));
     } catch (e) {
       if (mounted) _snack(errorText(l, e));
@@ -295,11 +335,7 @@ class _OwnerCataloguePageState extends State<OwnerCataloguePage> {
       canPop: _kind != null,
       onPopInvokedWithResult: (popped, _) {
         if (popped) return;
-        setState(() {
-          _kind = CatalogueKind.products;
-          _rows = const [];
-        });
-        _load();
+        _select(CatalogueKind.products);
       },
       child: Scaffold(
         appBar: AppBar(
@@ -331,134 +367,156 @@ class _OwnerCataloguePageState extends State<OwnerCataloguePage> {
           ],
         ),
         body: WidePage(
-          child: Column(
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(spaceM, spaceS, spaceM, 0),
-                child: NotebookSegmented<CatalogueKind?>(
-                  segments: [
-                    NotebookSegment(
-                      value: CatalogueKind.products,
-                      label: l.catalogueProducts,
-                    ),
-                    NotebookSegment(
-                      value: CatalogueKind.brands,
-                      label: l.catalogueBrands,
-                    ),
-                    NotebookSegment(
-                      value: CatalogueKind.makers,
-                      label: l.catalogueMakers,
-                    ),
-                  ],
-                  selected: _kind,
-                  onChanged: (k) {
-                    setState(() {
-                      _kind = k;
-                      _rows = const [];
-                    });
-                    _load();
-                  },
-                ),
-              ),
-              if (_kind != null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(spaceM, spaceM, spaceM, 0),
-                  child: TextField(
-                    key: const ValueKey('catalogue-search'),
-                    controller: _search,
-                    decoration: InputDecoration(
-                      labelText: l.catalogueSearch,
-                      prefixIcon: const Icon(Icons.search),
-                    ),
-                    onChanged: _searchChanged,
-                  ),
-                ),
-              if (_kind == CatalogueKind.products && _waiting > 0)
-                Padding(
-                  padding: const EdgeInsets.only(top: spaceM),
-                  child: BaseTile(
-                    key: const ValueKey('catalogue-suggested'),
-                    title: l.catalogueSuggestedWaiting(_waiting),
-                    dense: true,
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () {
-                      setState(() {
-                        _kind = null;
-                        _rows = const [];
-                      });
-                      _load();
-                    },
-                  ),
-                ),
-              if (_kind == null)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(spaceM, spaceM, spaceM, 0),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(l.catalogueSuggested, style: text.titleMedium),
-                  ),
-                ),
-              Expanded(
-                child: LoadView(
-                  loading: _loading && _rows.isEmpty,
-                  error: _error,
-                  onReload: _load,
-                  child: _rows.isEmpty
-                      ? (_loading
-                            ? null
-                            : ListView(
-                                children: [
-                                  Padding(
-                                    padding: const EdgeInsets.all(spaceL),
-                                    child: Text(
-                                      _kind == null
-                                          ? l.catalogueSuggestedEmpty
-                                          : l.catalogueEmpty,
-                                      textAlign: TextAlign.center,
-                                      style: text.bodyMedium?.copyWith(
-                                        color: nb.inkSoft,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ))
-                      : ListView.builder(
-                          padding: const EdgeInsets.only(
-                            top: spaceM,
-                            bottom: spaceL,
+          child: NestedScrollView(
+            headerSliverBuilder: (context, _) => [
+              SliverToBoxAdapter(
+                child: Column(
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        spaceM,
+                        spaceS,
+                        spaceM,
+                        0,
+                      ),
+                      child: NotebookSegmented<CatalogueKind?>(
+                        segments: [
+                          NotebookSegment(
+                            value: CatalogueKind.products,
+                            label: l.catalogueProducts,
                           ),
-                          itemCount: _rows.length + (_next == null ? 0 : 1),
-                          itemBuilder: (context, i) {
-                            if (i == _rows.length) {
-                              return Center(
-                                child: TextButton(
-                                  key: const ValueKey('catalogue-load-more'),
-                                  onPressed: _more ? null : _loadMore,
-                                  child: Text(l.loadMore),
-                                ),
-                              );
-                            }
-                            final row = _rows[i];
-                            final d = _describe(row);
-                            return Padding(
-                              padding: const EdgeInsets.only(bottom: spaceXs),
-                              child: BaseTile(
-                                key: ValueKey('catalogue-row-${d.title}'),
-                                title: d.title,
-                                subtitle: d.subtitle,
-                                dense: true,
-                                onTap: () => switch (row) {
-                                  final CatalogueSuggestion s =>
-                                    _suggestionActions(s),
-                                  _ => _edit(row),
-                                },
-                              ),
-                            );
-                          },
+                          NotebookSegment(
+                            value: CatalogueKind.brands,
+                            label: l.catalogueBrands,
+                          ),
+                          NotebookSegment(
+                            value: CatalogueKind.makers,
+                            label: l.catalogueMakers,
+                          ),
+                        ],
+                        selected: _kind,
+                        onChanged: _select,
+                      ),
+                    ),
+                    if (_kind != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          spaceM,
+                          spaceM,
+                          spaceM,
+                          0,
                         ),
+                        child: TextField(
+                          key: const ValueKey('catalogue-search'),
+                          controller: _search,
+                          decoration: InputDecoration(
+                            labelText: l.catalogueSearch,
+                            prefixIcon: const Icon(Icons.search),
+                          ),
+                          onChanged: _searchChanged,
+                        ),
+                      ),
+                    if (_kind == CatalogueKind.products && _waiting > 0)
+                      Padding(
+                        padding: const EdgeInsets.only(top: spaceM),
+                        child: BaseTile(
+                          key: const ValueKey('catalogue-suggested'),
+                          title: l.catalogueSuggestedWaiting(_waiting),
+                          dense: true,
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => _select(null),
+                        ),
+                      ),
+                    if (_kind == null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(
+                          spaceM,
+                          spaceM,
+                          spaceM,
+                          0,
+                        ),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: Text(
+                            l.catalogueSuggested,
+                            style: text.titleMedium,
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             ],
+            // Keep the inner viewport scrollable even when the keyboard covers the results.
+            body: RefreshIndicator(
+              onRefresh: _load,
+              child: _rows.isEmpty
+                  ? ListView(
+                      children: [
+                        if (_loading || _error != null)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(
+                              vertical: spaceL,
+                            ),
+                            child: LoadView(
+                              loading: _loading,
+                              error: _error,
+                              onReload: _load,
+                              child: null,
+                            ),
+                          )
+                        else
+                          Padding(
+                            padding: const EdgeInsets.all(spaceL),
+                            child: Text(
+                              _kind == null
+                                  ? l.catalogueSuggestedEmpty
+                                  : l.catalogueEmpty,
+                              textAlign: TextAlign.center,
+                              style: text.bodyMedium?.copyWith(
+                                color: nb.inkSoft,
+                              ),
+                            ),
+                          ),
+                      ],
+                    )
+                  : ListView.builder(
+                      key: PageStorageKey((_kind, _search.text)),
+                      padding: const EdgeInsets.only(
+                        top: spaceM,
+                        bottom: spaceL,
+                      ),
+                      itemCount: _rows.length + (_next == null ? 0 : 1),
+                      itemBuilder: (context, i) {
+                        if (i == _rows.length) {
+                          return Center(
+                            child: TextButton(
+                              key: const ValueKey('catalogue-load-more'),
+                              onPressed: _more ? null : _loadMore,
+                              child: Text(l.loadMore),
+                            ),
+                          );
+                        }
+                        final row = _rows[i];
+                        final d = _describe(row);
+                        return Padding(
+                          padding: const EdgeInsets.only(bottom: spaceXs),
+                          child: BaseTile(
+                            key: ValueKey('catalogue-row-${d.title}'),
+                            title: d.title,
+                            subtitle: d.subtitle,
+                            dense: true,
+                            onTap: () => switch (row) {
+                              final CatalogueSuggestion s => _suggestionActions(
+                                s,
+                              ),
+                              _ => _edit(row),
+                            },
+                          ),
+                        );
+                      },
+                    ),
+            ),
           ),
         ),
       ),

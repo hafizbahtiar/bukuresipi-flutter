@@ -1127,6 +1127,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
+    final compact = compactWhileTyping(context);
     return PopScope(
       canPop: _saving || !_dirty,
       onPopInvokedWithResult: (didPop, _) {
@@ -1134,7 +1135,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
       },
       child: Scaffold(
         appBar: AppBar(
-          toolbarHeight: 76,
+          toolbarHeight: compact ? kMinInteractiveDimension : 76,
           title: NotebookTitle(
             widget.recipe == null ? l.recipeNew : l.recipeEdit,
           ),
@@ -1167,39 +1168,40 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
         ),
         body: Column(
           children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                spaceM,
-                spaceS,
-                spaceM,
-                spaceS,
-              ),
-              child: PillSwitch(
-                expand: true,
-                value: _tab,
-                onChanged: (v) => setState(() => _tab = v),
-                pages: _pages,
-                options: [
-                  for (final tab in _EditTab.values)
-                    (
-                      tab,
-                      Text(
-                        switch (tab) {
-                          _EditTab.details => l.recipeDetails,
-                          _EditTab.ingredients =>
-                            '${l.recipeIngredients} (${_ingredients.where((r) => !r.isEmpty).length})',
-                          _EditTab.steps =>
-                            '${l.recipeSteps} (${_steps.where((s) => s.text.text.trim().isNotEmpty).length})',
-                        },
-                        key: ValueKey('recipe-edit-tab-${tab.name}'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
+            if (!compact)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(
+                  spaceM,
+                  spaceS,
+                  spaceM,
+                  spaceS,
+                ),
+                child: PillSwitch(
+                  expand: true,
+                  value: _tab,
+                  onChanged: (v) => setState(() => _tab = v),
+                  pages: _pages,
+                  options: [
+                    for (final tab in _EditTab.values)
+                      (
+                        tab,
+                        Text(
+                          switch (tab) {
+                            _EditTab.details => l.recipeDetails,
+                            _EditTab.ingredients =>
+                              '${l.recipeIngredients} (${_ingredients.where((r) => !r.isEmpty).length})',
+                            _EditTab.steps =>
+                              '${l.recipeSteps} (${_steps.where((s) => s.text.text.trim().isNotEmpty).length})',
+                          },
+                          key: ValueKey('recipe-edit-tab-${tab.name}'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                        null,
                       ),
-                      null,
-                    ),
-                ],
+                  ],
+                ),
               ),
-            ),
             Expanded(
               child: PageView(
                 controller: _pages,

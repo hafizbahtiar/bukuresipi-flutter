@@ -29,7 +29,7 @@ class ViewModeButton extends StatelessWidget {
           customBorder: const CircleBorder(),
           onTap: onPressed,
           child: SizedBox.square(
-            dimension: 40,
+            dimension: kMinInteractiveDimension,
             child: Center(
               child: Text(
                 threeD ? '2D' : '3D',

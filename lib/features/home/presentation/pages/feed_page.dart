@@ -15,6 +15,7 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/cover_app_bar.dart';
 import '../../../../core/widgets/base.dart';
+import '../../../../core/widgets/content_tabs.dart';
 import '../../../../core/widgets/notebook.dart';
 import '../../../../core/widgets/saved_button.dart';
 import '../../../../l10n/gen/app_localizations.dart';
@@ -465,11 +466,37 @@ class _FeedPageState extends State<FeedPage> {
               Padding(
                 padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, spaceS),
                 child: Text(
-                  l.feedCuisine,
+                  l.bookFilter,
                   style: Theme.of(sheet).textTheme.titleMedium,
                 ),
               ),
-              option(null, l.feedAnyCuisine),
+              CheckboxListTile(
+                key: const ValueKey('feed-halal'),
+                title: Text(l.feedSaysHalal),
+                value: _halal,
+                onChanged: (on) {
+                  Navigator.pop(sheet);
+                  setState(() => _halal = on ?? false);
+                },
+              ),
+              if (_halal || _cuisine != null)
+                TextButton(
+                  onPressed: () {
+                    Navigator.pop(sheet);
+                    setState(() {
+                      _halal = false;
+                      _cuisine = null;
+                    });
+                  },
+                  child: Text(l.bookFilterClear),
+                ),
+              if (cuisines.isNotEmpty || _cuisine != null) ...[
+                Padding(
+                  padding: const EdgeInsets.all(spaceM),
+                  child: Text(l.feedCuisine),
+                ),
+                option(null, l.feedAnyCuisine),
+              ],
               for (final c in cuisines) option(c, c),
             ],
           ),
@@ -483,7 +510,9 @@ class _FeedPageState extends State<FeedPage> {
     final l = AppLocalizations.of(context);
     final nb = Notebook.of(context);
     final width = MediaQuery.sizeOf(context).width;
-    final columns = _columns(width);
+    final compact =
+        width < 360 || MediaQuery.textScalerOf(context).scale(14) > 21;
+    final columns = compact ? 1 : _columns(width);
     final cardHeight = FeedCard.heightFor(
       (width - 32 - _gap * (columns - 1)) / columns,
       MediaQuery.textScalerOf(context),
@@ -492,6 +521,7 @@ class _FeedPageState extends State<FeedPage> {
       for (final p in _nearby)
         if (p.cuisine?.trim() case final c? when c.isNotEmpty) c,
     }.toList()..sort();
+    final filterCount = (_halal ? 1 : 0) + (_cuisine != null ? 1 : 0);
     final showRestaurants = _kind != FeedKind.recipes;
     final showRecipes = _kind != FeedKind.restaurants;
 
@@ -542,30 +572,50 @@ class _FeedPageState extends State<FeedPage> {
       },
       onTap: () => _open(p),
     );
-    Widget recipe(Recipe r) => FeedCard(
-      key: ValueKey('feed-recipe-${r.id}'),
-      kind: l.feedKindRecipe,
-      title: r.name,
-      subtitle: switch (r.owner) {
-        RecipeOwner(:final name?, isMe: false) => l.recipeBy(name),
-        _ => null,
-      },
-      facts: [
-        if (r.ingredientCount > 0)
-          FeedFact(
-            Icons.format_list_bulleted,
-            l.recipeIngredientCount(r.ingredientCount),
+    final spotlight = !_filtered && _query.isEmpty;
+    Widget recipe(Recipe r) {
+      final featured =
+          spotlight &&
+          identical(r, _community.firstOrNull) &&
+          (r.cover != null || r.shareId != null);
+      return FeedCard(
+        featured: featured,
+        key: ValueKey('feed-recipe-${r.id}'),
+        kind: l.feedKindRecipe,
+        title: r.name,
+        subtitle: switch (r.owner) {
+          RecipeOwner(:final name?, isMe: false) => l.recipeBy(name),
+          _ => null,
+        },
+        facts: [
+          if (r.ingredientCount > 0)
+            FeedFact(
+              Icons.format_list_bulleted,
+              l.recipeIngredientCount(r.ingredientCount),
+            ),
+          if (featured && r.stepCount > 0)
+            FeedFact(Icons.list_alt, l.recipeStepCount(r.stepCount)),
+        ],
+        icon: Icons.menu_book_outlined,
+        drawing: ImageConstant.recipePlaceholder,
+        photo: _heroPhoto(r.id, cover: r.cover, shareId: r.shareId),
+        onTap: () => context.push(
+          '/recipes/${r.id}',
+          extra: RecipePreview(
+            name: r.name,
+            cover: r.cover,
+            shareId: r.shareId,
           ),
-      ],
-      icon: Icons.menu_book_outlined,
-      drawing: ImageConstant.recipePlaceholder,
-      photo: _heroPhoto(r.id, cover: r.cover, shareId: r.shareId),
-      onTap: () => context.push(
-        '/recipes/${r.id}',
-        extra: RecipePreview(name: r.name, cover: r.cover, shareId: r.shareId),
-      ),
-    );
+        ),
+      );
+    }
+
     Widget dish(Dish d) => FeedCard(
+      featured:
+          spotlight &&
+          _community.isEmpty &&
+          identical(d, _dishes.firstOrNull) &&
+          d.cover != null,
       key: ValueKey('feed-dish-${d.id}'),
       kind: l.feedKindDish,
       title: d.name,
@@ -630,6 +680,49 @@ class _FeedPageState extends State<FeedPage> {
         (showRestaurants && _nearbyBusy) ||
         _located == null;
 
+    // First load: cards' shapes in their place; more pages: the spinner below.
+    final tiles = cards.isEmpty && loading && !_failed
+        ? [
+            for (var i = 0; i < columns * 3; i++)
+              FeedCardSkeleton(
+                key: ValueKey('feed-skeleton-$i'),
+                wide: (i ~/ columns + i).isEven,
+              ),
+          ]
+        : shown;
+    final featured =
+        tiles.firstOrNull is FeedCard && (tiles.first as FeedCard).featured;
+    // Reserve at least two columns for the lead photo on a wide screen.
+    final beside = featured && columns >= 3
+        ? math.min(tiles.length - 1, columns ~/ 2)
+        : 0;
+    final firstCount = featured ? 1 + beside : columns;
+    // A fixed height for the card's width, so every row lines up whatever the text.
+    Widget grid(List<Widget> children) => SliverPadding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      sliver: compact
+          ? SliverList.list(
+              children: [
+                for (final (index, child) in children.indexed) ...[
+                  if (index > 0) const SizedBox(height: _gap),
+                  if (child is FeedCard)
+                    child
+                  else
+                    SizedBox(height: cardHeight, child: child),
+                ],
+              ],
+            )
+          : SliverGrid(
+              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                crossAxisCount: columns,
+                mainAxisSpacing: _gap,
+                crossAxisSpacing: _gap,
+                mainAxisExtent: cardHeight,
+              ),
+              delegate: SliverChildListDelegate(children),
+            ),
+    );
+
     Widget note(String label, {VoidCallback? onTap, IconData? icon}) =>
         SliverToBoxAdapter(
           child: ListTile(
@@ -641,23 +734,32 @@ class _FeedPageState extends State<FeedPage> {
         );
 
     return Scaffold(
-      backgroundColor:
-          nb.mist, // cards on a soft page; the ruled lines stay in the Book
+      backgroundColor: nb.paper,
       appBar: AppBar(
         toolbarHeight: 76,
-        backgroundColor: nb.mist,
-        title: NotebookTitle(l.navHome),
+        backgroundColor: nb.paper,
+        title: NotebookTitle(l.navHome, highlight: true),
         actions: [
+          // A narrow phone: the icon alone, so the title keeps its room beside the bell, basket and bookmark.
           if (context.watch<UpdateGate>().available)
-            Padding(
-              padding: const EdgeInsets.only(right: 4),
-              child: ActionChip(
+            if (width < 400)
+              IconButton(
                 key: const ValueKey('update-chip'),
-                avatar: const Icon(Icons.system_update_alt, size: 18),
-                label: Text(l.updateAvailable),
+                tooltip: l.updateAvailable,
+                color: nb.pandan,
+                icon: const Icon(Icons.system_update_alt),
                 onPressed: () => updateApp(context),
+              )
+            else
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: ActionChip(
+                  key: const ValueKey('update-chip'),
+                  avatar: const Icon(Icons.system_update_alt, size: 18),
+                  label: Text(l.updateAvailable),
+                  onPressed: () => updateApp(context),
+                ),
               ),
-            ),
           const InboxBell(),
           IconButton(
             key: const ValueKey('feed-shopping'),
@@ -682,101 +784,94 @@ class _FeedPageState extends State<FeedPage> {
               SliverToBoxAdapter(
                 child: Padding(
                   padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: SearchAnchor(
-                    searchController: _search,
-                    viewHintText: l.feedSearchHint,
-                    viewOnSubmitted: _submit,
-                    suggestionsBuilder: _suggest,
-                    builder: (context, c) => SearchBar(
-                      key: const ValueKey('feed-search'),
-                      controller: c,
-                      hintText: l.feedSearchHint,
-                      leading: const Icon(Icons.search),
-                      elevation: const WidgetStatePropertyAll(0),
-                      backgroundColor: WidgetStatePropertyAll(nb.paper),
-                      side: WidgetStatePropertyAll(BorderSide(color: nb.line)),
-                      onTap: c.openView,
-                      onChanged: (_) => c.openView(),
-                      trailing: [
-                        if (_query.isNotEmpty)
-                          IconButton(
-                            tooltip: MaterialLocalizations.of(context)
-                                .deleteButtonTooltip,
-                            icon: const Icon(Icons.close),
-                            onPressed: () {
-                              c.clear();
-                              _submit('');
-                            },
+                  child: Semantics(
+                    button: true,
+                    child: SearchAnchor(
+                      searchController: _search,
+                      viewHintText: l.feedSearchHint,
+                      viewOnSubmitted: _submit,
+                      suggestionsBuilder: _suggest,
+                      // SearchAnchor handles the tap. Only its open view needs an editable field.
+                      builder: (context, c) => Material(
+                        key: const ValueKey('feed-search'),
+                        color: nb.ink.withValues(alpha: 0.035),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(spaceM),
+                          side: BorderSide(color: nb.line),
+                        ),
+                        child: InkWell(
+                          // SearchAnchor exposes the action. Keep keyboard activation and focus feedback here.
+                          excludeFromSemantics: true,
+                          onTap: c.openView,
+                          borderRadius: BorderRadius.circular(spaceM),
+                          child: ConstrainedBox(
+                            constraints: const BoxConstraints(
+                              minHeight: kToolbarHeight,
+                            ),
+                            child: Row(
+                              children: [
+                                const SizedBox(
+                                  width: kMinInteractiveDimension,
+                                  child: Icon(Icons.search),
+                                ),
+                                Expanded(
+                                  child: Text(
+                                    _query.isEmpty ? l.feedSearchHint : _query,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: Theme.of(context).textTheme.bodyLarge
+                                        ?.copyWith(
+                                          color: _query.isEmpty
+                                              ? nb.inkSoft
+                                              : nb.ink,
+                                        ),
+                                  ),
+                                ),
+                                if (showRestaurants)
+                                  IconButton(
+                                    key: const ValueKey('feed-cuisine'),
+                                    tooltip: l.bookFilter,
+                                    icon: Badge.count(
+                                      count: filterCount,
+                                      isLabelVisible: filterCount > 0,
+                                      child: const Icon(Icons.tune),
+                                    ),
+                                    onPressed: () => _pickCuisine(cuisines),
+                                  ),
+                                if (_query.isNotEmpty)
+                                  IconButton(
+                                    tooltip: MaterialLocalizations.of(context)
+                                        .deleteButtonTooltip,
+                                    icon: const Icon(Icons.close),
+                                    onPressed: () {
+                                      c.clear();
+                                      _submit('');
+                                    },
+                                  ),
+                              ],
+                            ),
                           ),
-                      ],
+                        ),
+                      ),
                     ),
                   ),
                 ),
               ),
               SliverToBoxAdapter(
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Row(
-                    spacing: 8,
-                    children: [
-                      for (final (kind, label) in [
-                        (FeedKind.all, l.feedAll),
-                        (FeedKind.recipes, l.navRecipes),
-                        (FeedKind.restaurants, l.feedRestaurants),
-                      ])
-                        ChoiceChip(
-                          key: ValueKey('feed-kind-${kind.name}'),
-                          label: Text(label),
-                          selected: _kind == kind,
-                          onSelected: (_) => setState(() => _kind = kind),
-                        ),
-                      if (showRestaurants) ...[
-                        FilterChip(
-                          key: const ValueKey('feed-halal'),
-                          label: Text(l.feedSaysHalal),
-                          selected: _halal,
-                          onSelected: (on) => setState(() => _halal = on),
-                        ),
-                        if (cuisines.isNotEmpty)
-                          // The house floating sheet, as every other menu (a popup menu sat apart).
-                          FilterChip(
-                            key: const ValueKey('feed-cuisine'),
-                            label: Text(_cuisine ?? l.feedCuisine),
-                            avatar: const Icon(Icons.arrow_drop_down),
-                            showCheckmark: false,
-                            selected: _cuisine != null,
-                            onSelected: (_) => _pickCuisine(cuisines),
-                          ),
-                      ],
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(spaceS, 0, spaceM, spaceS),
+                  child: ContentTabs<FeedKind>(
+                    keyPrefix: 'feed-kind',
+                    selected: _kind,
+                    items: [
+                      (FeedKind.all, l.feedAll),
+                      (FeedKind.recipes, l.navRecipes),
+                      (FeedKind.restaurants, l.feedRestaurants),
                     ],
+                    onChanged: (kind) => setState(() => _kind = kind),
                   ),
                 ),
               ),
-              if (pasar.isNotEmpty)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    child: MarketsCard(
-                      items: pasar,
-                      onTap: (m) => context.push(
-                        '/map?lat=${m.lat}&lng=${m.lng}&market=${m.branchId}',
-                      ),
-                    ),
-                  ),
-                ),
-              // "What can I cook?" says what it is, not just a kitchen icon: a card above the recipes.
-              if (showRecipes)
-                SliverToBoxAdapter(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                    child: _PantryCard(
-                      onTap: () => Navigator.of(context).push(
-                        MaterialPageRoute(builder: (_) => const PantryPage()),
-                      ),
-                    ),
-                  ),
-                ),
               if (_failed)
                 note(
                   l.recipesLoadFailed2,
@@ -791,30 +886,63 @@ class _FeedPageState extends State<FeedPage> {
                 ),
               if (cards.isEmpty && !loading && !_failed)
                 SliverToBoxAdapter(child: _empty(context, l)),
-              SliverPadding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                // A fixed height for the card's width, so every row lines up whatever the text.
-                sliver: SliverGrid(
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: columns,
-                    mainAxisSpacing: _gap,
-                    crossAxisSpacing: _gap,
-                    mainAxisExtent: cardHeight,
+              // The first row of photos straight under the search; Pasar and What can I cook? after it.
+              if (featured)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: spaceM),
+                    child: beside == 0
+                        ? tiles.first
+                        : Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            spacing: _gap,
+                            children: [
+                              Expanded(child: tiles.first),
+                              for (final tile in tiles.skip(1).take(beside))
+                                SizedBox(
+                                  width:
+                                      (width -
+                                          2 * spaceM -
+                                          _gap * (columns - 1)) /
+                                      columns,
+                                  height: cardHeight,
+                                  child: tile,
+                                ),
+                            ],
+                          ),
                   ),
-                  // First load: cards' shapes in their place; more pages: the spinner below.
-                  delegate: SliverChildListDelegate(
-                    cards.isEmpty && loading && !_failed
-                        ? [
-                            for (var i = 0; i < columns * 3; i++)
-                              FeedCardSkeleton(
-                                key: ValueKey('feed-skeleton-$i'),
-                                wide: (i ~/ columns + i).isEven,
-                              ),
-                          ]
-                        : shown,
+                )
+              else
+                grid(tiles.take(firstCount).toList()),
+              if (pasar.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, _gap, 16, 0),
+                    child: MarketsCard(
+                      items: pasar,
+                      onTap: (m) => context.push(
+                        '/map?lat=${m.lat}&lng=${m.lng}&market=${m.branchId}',
+                      ),
+                    ),
                   ),
                 ),
-              ),
+              // "What can I cook?" says what it is, not just a kitchen icon: a card among the recipes.
+              if (showRecipes)
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, _gap, 16, 0),
+                    child: _PantryCard(
+                      onTap: () => Navigator.of(context).push(
+                        MaterialPageRoute(builder: (_) => const PantryPage()),
+                      ),
+                    ),
+                  ),
+                ),
+              if (tiles.length > firstCount)
+                SliverPadding(
+                  padding: const EdgeInsets.only(top: _gap),
+                  sliver: grid(tiles.skip(firstCount).toList()),
+                ),
               SliverToBoxAdapter(
                 child: Padding(
                   padding: EdgeInsets.only(bottom: navRoom(context) - 24),
@@ -849,7 +977,7 @@ class _PantryCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     return Material(
       key: const ValueKey('feed-pantry'),
-      color: nb.paper,
+      color: nb.mist,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(12),
         side: BorderSide(color: nb.line),
@@ -865,7 +993,7 @@ class _PantryCard extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: nb.mist,
+                  color: nb.paper,
                   shape: BoxShape.circle,
                 ),
                 child: Icon(Icons.kitchen_outlined, color: nb.pandanDeep),

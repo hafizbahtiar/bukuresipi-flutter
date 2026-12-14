@@ -95,6 +95,15 @@ void main() {
       expect(find.text('Buah · 1 other names'), findsOneWidget);
       await t.enterText(
         find.byKey(const ValueKey('ingredients-search')),
+        'xyz',
+      );
+      await t.pump();
+      expect(find.text('No matches'), findsOneWidget);
+      await t.tap(find.text('Clear search'));
+      await t.pumpAndSettle();
+      expect(find.text('Limau'), findsOneWidget);
+      await t.enterText(
+        find.byKey(const ValueKey('ingredients-search')),
         'bawang',
       );
       await t.pump();
@@ -202,6 +211,12 @@ void main() {
         'Limau kasturi',
       );
       await t.pump();
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(find.text('Discard changes'), findsOneWidget);
+      await t.tap(find.text('Cancel'));
+      await t.pumpAndSettle();
+      expect(find.text('Limau kasturi'), findsOneWidget);
       await t.tap(find.byKey(const ValueKey('ingredient-save')));
       await t.pumpAndSettle();
       expect(repo.ingredientCalls, ['update 26 Limau kasturi Buah']);

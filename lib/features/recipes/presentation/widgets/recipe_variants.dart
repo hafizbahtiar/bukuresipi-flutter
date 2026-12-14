@@ -220,7 +220,7 @@ class _VariantRow extends StatelessWidget {
                     TextSpan(
                       text:
                           '− ${v.lacks.map((s) => s.toLowerCase()).join(', ')}',
-                      style: TextStyle(color: nb.margin),
+                      style: TextStyle(color: nb.errorInk),
                     ),
                 ],
               ),

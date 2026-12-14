@@ -7,8 +7,10 @@ import 'package:provider/provider.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/base.dart';
+import '../../../../core/widgets/content_tabs.dart';
 import '../../../../core/widgets/cover_app_bar.dart';
 import '../../../../core/widgets/notebook.dart';
+import '../../../../core/widgets/wide_page.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../family/presentation/family_controller.dart';
 import '../../../recipes/domain/recipe.dart';
@@ -25,8 +27,8 @@ import '../widgets/nearby_card.dart';
 import '../widgets/nearby_sheet.dart';
 import '../../../shares/presentation/widgets/share_image.dart';
 import '../../../recipes/presentation/pages/recipe_detail_page.dart'
-    show RecipePreview, recipePhotoTag;
-import 'place_detail_page.dart' show PlacePhotoFlight;
+    show RecipePreview, recipePhotoTag, RecipeDetailPage;
+import 'place_detail_page.dart' show PlacePhotoFlight, PlaceDetailPage;
 import '../widgets/visibility_choice.dart';
 
 enum PlacesFilter { all, mine, family }
@@ -36,12 +38,112 @@ enum SavedKind { all, recipes, places }
 /// Been there (a confirmed receipt) / Want to try (none yet). Places only: recipes are hidden while it is set.
 enum VisitFilter { all, been, toTry }
 
+/// Keep the reading pane mounted across a fold, including its tabs and any edits.
+class SavedBrowser extends StatefulWidget {
+  const SavedBrowser({super.key});
+
+  @override
+  State<SavedBrowser> createState() => _SavedBrowserState();
+}
+
+class _SavedBrowserState extends State<SavedBrowser> {
+  final _listKey = GlobalKey();
+  final _nav = GlobalKey<NavigatorState>();
+  Widget? _detail;
+
+  void _select(Widget detail) {
+    if (_detail?.key == detail.key) return;
+    // A form or editor above the current detail owns the pane until it closes.
+    if (_nav.currentState != null && !(_detailRoute?.isCurrent ?? true)) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() => _detail = detail);
+  }
+
+  ModalRoute<dynamic>? _detailRoute;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final width = media.size.width;
+    final split =
+        width >= 1200 &&
+        !media.displayFeatures.any(
+          (f) => f.bounds.width > 0 && f.bounds.height >= media.size.height,
+        );
+    final detail = _detail;
+    final left = split && detail != null ? width * .38 : width;
+    Widget pane(double w, Widget child) => MediaQuery(
+      data: media.copyWith(size: Size(w, media.size.height)),
+      child: WidePage(child: child),
+    );
+    return Stack(
+      children: [
+        Positioned(
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: left,
+          child: Offstage(
+            offstage: detail != null && !split,
+            child: pane(
+              left,
+              PlacesListPage(
+                key: _listKey,
+                savedOnly: true,
+                onOpen: split ? _select : null,
+              ),
+            ),
+          ),
+        ),
+        if (detail != null)
+          Positioned(
+            top: 0,
+            bottom: 0,
+            right: 0,
+            left: split ? left : 0,
+            child: pane(
+              split ? width - left : width,
+              HeroControllerScope.none(
+                child: NavigatorPopHandler<Object?>(
+                  onPopWithResult: (value) => _nav.currentState?.pop(value),
+                  child: Navigator(
+                    key: _nav,
+                    pages: [
+                      const MaterialPage<void>(child: SizedBox.shrink()),
+                      MaterialPage<void>(
+                        key: ValueKey(detail.key),
+                        child: Builder(
+                          builder: (context) {
+                            if (_detail?.key == detail.key) {
+                              _detailRoute = ModalRoute.of(context);
+                            }
+                            return detail;
+                          },
+                        ),
+                      ),
+                    ],
+                    onDidRemovePage: (page) {
+                      if (mounted && page.key == ValueKey(_detail?.key)) {
+                        setState(() => _detail = null);
+                      }
+                    },
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 /// A notebook of saved places and recipes, newest first. In a family it can also show members' places and recipes.
 class PlacesListPage extends StatefulWidget {
   const PlacesListPage({
     super.key,
     this.locate = lastKnownPosition,
     this.savedOnly = false,
+    this.onOpen,
   });
 
   /// Where the phone last was, for the nearby rows under All. Never asks for permission.
@@ -49,6 +151,7 @@ class PlacesListPage extends StatefulWidget {
 
   /// Simpanan omits nearby suggestions and its redundant map shortcut.
   final bool savedOnly;
+  final ValueChanged<Widget>? onOpen;
 
   @override
   State<PlacesListPage> createState() => _PlacesListPageState();
@@ -59,6 +162,9 @@ class _PlacesListPageState extends State<PlacesListPage> {
   PlacesFilter _filter = PlacesFilter.all;
   VisitFilter _visit = VisitFilter.all;
   SavedKind _kind = SavedKind.all;
+
+  /// Two or more posts being read fold into one line until it is tapped.
+  bool _readingOpen = false;
 
   /// Other people's places near the phone's last position (All only); empty with no position.
   List<NearbyBranch> _nearby = const [];
@@ -104,6 +210,98 @@ class _PlacesListPageState extends State<PlacesListPage> {
     );
   }
 
+  void _clearFilters() {
+    _filter = PlacesFilter.all;
+    _visit = VisitFilter.all;
+  }
+
+  /// Whose saves (in a family) and Been there / Want to try, applied as they are tapped.
+  void _openFilters({
+    required bool inFamily,
+    required bool visits,
+    required int been,
+    required int toTry,
+  }) {
+    final l = AppLocalizations.of(context);
+    showBaseSheet<void>(
+      context,
+      builder: (sheet) => StatefulBuilder(
+        builder: (sheet, setSheet) {
+          void pick(VoidCallback change) {
+            setState(change);
+            setSheet(() {});
+          }
+
+          final theme = Theme.of(sheet);
+          final showVisits = visits && _kind != SavedKind.recipes;
+          return ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.all(spaceM),
+            children: [
+              Text(l.bookFilter, style: theme.textTheme.titleMedium),
+              if (inFamily) ...[
+                const SizedBox(height: spaceM),
+                Text(l.bookFilterWhose, style: theme.textTheme.bodyMedium),
+                const SizedBox(height: spaceS),
+                Wrap(
+                  key: const ValueKey('book-filters'),
+                  spacing: spaceS,
+                  children: [
+                    for (final (f, label) in [
+                      (PlacesFilter.all, l.bookAll),
+                      (PlacesFilter.mine, l.bookMine),
+                      (PlacesFilter.family, l.bookFamily),
+                    ])
+                      ChoiceChip(
+                        key: ValueKey('book-filter-${f.name}'),
+                        label: Text(label),
+                        selected: _filter == f,
+                        onSelected: (_) => pick(() => _filter = f),
+                      ),
+                  ],
+                ),
+              ],
+              if (showVisits) ...[
+                const SizedBox(height: spaceM),
+                Text(l.bookFilterVisits, style: theme.textTheme.bodyMedium),
+                const SizedBox(height: spaceS),
+                Wrap(
+                  key: const ValueKey('saved-visit-filters'),
+                  spacing: spaceS,
+                  children: [
+                    for (final (v, label, n) in [
+                      (VisitFilter.been, l.bookBeen, been),
+                      (VisitFilter.toTry, l.bookToTry, toTry),
+                    ])
+                      FilterChip(
+                        key: ValueKey('book-visit-${v.name}'),
+                        label: Text('$label · $n'),
+                        selected: _visit == v,
+                        onSelected: (on) =>
+                            pick(() => _visit = on ? v : VisitFilter.all),
+                      ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: spaceM),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton(
+                  key: const ValueKey('book-filter-clear'),
+                  onPressed:
+                      _filter == PlacesFilter.all && _visit == VisitFilter.all
+                      ? null
+                      : () => pick(_clearFilters),
+                  child: Text(l.bookFilterClear),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
   @override
   void dispose() {
     _search.dispose();
@@ -124,6 +322,9 @@ class _PlacesListPageState extends State<PlacesListPage> {
     final beenCount = places.places.where((p) => p.visited).length;
     final anyVisited = beenCount > 0;
     final visit = anyVisited ? _visit : VisitFilter.all;
+    final active =
+        (filter != PlacesFilter.all ? 1 : 0) +
+        (visit != VisitFilter.all ? 1 : 0);
     final searching =
         q.isNotEmpty ||
         filter != PlacesFilter.all ||
@@ -172,13 +373,40 @@ class _PlacesListPageState extends State<PlacesListPage> {
     final tools = [
       NotebookRow(
         mark: Icon(Icons.search, size: 20, color: nb.inkSoft),
-        trailing: q.isEmpty
-            ? null
-            : IconButton(
+        trailing: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (q.isNotEmpty)
+              IconButton(
                 tooltip: MaterialLocalizations.of(context).deleteButtonTooltip,
                 icon: const Icon(Icons.close, size: 18),
                 onPressed: () => setState(_search.clear),
               ),
+            if (inFamily || (anyVisited && _kind != SavedKind.recipes))
+              Padding(
+                padding: const EdgeInsets.only(left: spaceXs),
+                child: InputChip(
+                  key: const ValueKey('saved-filter-more'),
+                  avatar: const Icon(Icons.tune, size: 18),
+                  tooltip: l.bookFilter,
+                  labelPadding: active == 0 ? EdgeInsets.zero : null,
+                  label: active == 0
+                      ? const SizedBox.shrink()
+                      : Text('$active'),
+                  selected: active > 0,
+                  showCheckmark: false,
+                  onPressed: () => _openFilters(
+                    inFamily: inFamily,
+                    visits: anyVisited,
+                    been: beenCount,
+                    toTry: places.places.length - beenCount,
+                  ),
+                  onDeleted: active == 0 ? null : () => setState(_clearFilters),
+                  deleteButtonTooltipMessage: l.bookFilterClear,
+                ),
+              ),
+          ],
+        ),
         child: TextField(
           controller: _search,
           onChanged: (_) => setState(() {}),
@@ -189,84 +417,36 @@ class _PlacesListPageState extends State<PlacesListPage> {
           ),
         ),
       ),
-      SingleChildScrollView(
-        key: const ValueKey('saved-kind-filters'),
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(notebookGutter + 4, 4, 12, 8),
-        child: Row(
-          spacing: 8,
-          children: [
-            for (final (kind, label) in [
-              (SavedKind.all, l.savedFilterAll),
-              (SavedKind.recipes, l.savedFilterRecipes),
-              (SavedKind.places, l.savedFilterPlaces),
-            ])
-              ChoiceChip(
-                key: ValueKey('saved-filter-${kind.name}'),
-                label: Text(label),
-                selected: _kind == kind,
-                onSelected: (_) => setState(() {
-                  _kind = kind;
-                  if (kind == SavedKind.recipes) _visit = VisitFilter.all;
-                }),
-              ),
+      Padding(
+        padding: const EdgeInsets.only(left: notebookGutter + 2, right: spaceS),
+        child: ContentTabs<SavedKind>(
+          key: const ValueKey('saved-kind-filters'),
+          keyPrefix: 'saved-filter',
+          selected: _kind,
+          items: [
+            (SavedKind.all, l.savedFilterAll),
+            (SavedKind.recipes, l.savedFilterRecipes),
+            (SavedKind.places, l.savedFilterPlaces),
           ],
+          onChanged: (kind) => setState(() {
+            _kind = kind;
+            if (kind == SavedKind.recipes) _visit = VisitFilter.all;
+          }),
         ),
       ),
-      if (inFamily)
-        SingleChildScrollView(
-          key: const ValueKey('book-filters'),
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(notebookGutter + 4, 0, 12, 8),
-          child: Row(
-            spacing: 8,
-            children: [
-              for (final (f, label) in [
-                (PlacesFilter.all, l.bookAll),
-                (PlacesFilter.mine, l.bookMine),
-                (PlacesFilter.family, l.bookFamily),
-              ])
-                ChoiceChip(
-                  key: ValueKey('book-filter-${f.name}'),
-                  label: Text(label),
-                  selected: filter == f,
-                  onSelected: (_) => setState(() => _filter = f),
-                ),
-            ],
-          ),
-        ),
-      if (anyVisited && _kind != SavedKind.recipes)
-        SingleChildScrollView(
-          key: const ValueKey('saved-visit-filters'),
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.fromLTRB(notebookGutter + 4, 0, 12, 8),
-          child: Row(
-            spacing: 8,
-            children: [
-              for (final (v, label, n) in [
-                (VisitFilter.been, l.bookBeen, beenCount),
-                (
-                  VisitFilter.toTry,
-                  l.bookToTry,
-                  places.places.length - beenCount,
-                ),
-              ])
-                FilterChip(
-                  key: ValueKey('book-visit-${v.name}'),
-                  label: Text('$label · $n'),
-                  selected: visit == v,
-                  onSelected: (on) =>
-                      setState(() => _visit = on ? v : VisitFilter.all),
-                ),
-            ],
-          ),
-        ),
     ];
     final shared = context.watch<RecentShares>();
     // Shares the server is still reading, or could not read (last 24 h), above the saved places.
+    final folded = shared.reading.length > 1 && !_readingOpen;
     final inbox = [
-      for (final s in shared.reading)
-        ReadingShareRow(key: ValueKey('reading-${s.id}'), share: s),
+      if (folded)
+        _ReadingSummary(
+          count: shared.reading.length,
+          onTap: () => setState(() => _readingOpen = true),
+        )
+      else
+        for (final s in shared.reading)
+          ReadingShareRow(key: ValueKey('reading-${s.id}'), share: s),
       for (final s in shared.failed)
         ShareProblemRow(key: ValueKey('problem-${s.id}'), share: s),
     ];
@@ -298,7 +478,8 @@ class _PlacesListPageState extends State<PlacesListPage> {
         ),
         if (_kind != SavedKind.places && recipes.error != null)
           _RecipesError(onRetry: recipes.load),
-        for (final r in bookRecipes) RecipeTile(recipe: r),
+        for (final r in bookRecipes)
+          RecipeTile(recipe: r, onOpen: widget.onOpen),
       ];
     } else if (_kind != SavedKind.places &&
         list.isEmpty &&
@@ -319,7 +500,7 @@ class _PlacesListPageState extends State<PlacesListPage> {
             FreshHighlight(
               key: ValueKey('place-${p.id}'),
               fresh: shared.isFresh(p.restaurant.id),
-              child: PlaceTile(place: p),
+              child: PlaceTile(place: p, onOpen: widget.onOpen),
             ),
           ),
         for (final r in bookRecipes)
@@ -328,7 +509,7 @@ class _PlacesListPageState extends State<PlacesListPage> {
             FreshHighlight(
               key: ValueKey('recipe-${r.id}'),
               fresh: shared.isFresh(r.id),
-              child: RecipeTile(recipe: r),
+              child: RecipeTile(recipe: r, onOpen: widget.onOpen),
             ),
           ),
       ]..sort((a, b) => b.$1.compareTo(a.$1));
@@ -351,7 +532,7 @@ class _PlacesListPageState extends State<PlacesListPage> {
     return Scaffold(
       appBar: AppBar(
         toolbarHeight: 76,
-        title: NotebookTitle(l.savedTitle),
+        title: NotebookTitle(l.savedTitle, highlight: true),
         actions: [
           if (!widget.savedOnly)
             IconButton(
@@ -388,7 +569,8 @@ class _PlacesListPageState extends State<PlacesListPage> {
 
 /// One saved place on its line: a mark in the margin (pinned or not), the name, then where it is.
 class PlaceTile extends StatelessWidget {
-  const PlaceTile({super.key, required this.place});
+  const PlaceTile({super.key, required this.place, this.onOpen});
+  final ValueChanged<Widget>? onOpen;
 
   final Place place;
 
@@ -445,10 +627,16 @@ class PlaceTile extends StatelessWidget {
         size: 20,
         color: pinned ? nb.pandan : nb.kunyit,
       ),
-      onTap: () => context.push(
-        '/places/${place.id}',
-        extra: placePhoto(place) == null ? null : const PlacePhotoFlight(),
-      ),
+      onTap: onOpen != null
+          ? () => onOpen!(
+              PlaceDetailPage(key: ValueKey('place-${place.id}'), id: place.id),
+            )
+          : () => context.push(
+              '/places/${place.id}',
+              extra: placePhoto(place) == null
+                  ? null
+                  : const PlacePhotoFlight(),
+            ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -503,7 +691,8 @@ class PlaceTile extends StatelessWidget {
 }
 
 class RecipeTile extends StatelessWidget {
-  const RecipeTile({super.key, required this.recipe});
+  const RecipeTile({super.key, required this.recipe, this.onOpen});
+  final ValueChanged<Widget>? onOpen;
 
   final Recipe recipe;
 
@@ -527,14 +716,24 @@ class RecipeTile extends StatelessWidget {
               flightShuttleBuilder: CoverAppBar.pageShuttle,
               child: recipeSnapshot(recipe),
             ),
-      onTap: () => context.push(
-        '/recipes/${recipe.id}',
-        extra: RecipePreview(
+      onTap: () {
+        final preview = RecipePreview(
           name: recipe.name,
           cover: recipe.cover,
           shareId: recipe.shareId,
-        ),
-      ),
+        );
+        if (onOpen != null) {
+          onOpen!(
+            RecipeDetailPage(
+              key: ValueKey('recipe-${recipe.id}'),
+              id: recipe.id,
+              preview: preview,
+            ),
+          );
+        } else {
+          context.push('/recipes/${recipe.id}', extra: preview);
+        }
+      },
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -584,6 +783,48 @@ class _RecipesError extends StatelessWidget {
 }
 
 /// A line of guidance written on the page.
+/// Several posts still being read, as one line: how many, and a tap shows each one.
+class _ReadingSummary extends StatelessWidget {
+  const _ReadingSummary({required this.count, required this.onTap});
+
+  final int count;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final l = AppLocalizations.of(context);
+    final nb = Notebook.of(context);
+    return InkWell(
+      key: const ValueKey('reading-summary'),
+      onTap: onTap,
+      child: NotebookRow(
+        mark: Icon(Icons.auto_stories_outlined, size: 20, color: nb.pandan),
+        trailing: Icon(Icons.expand_more, color: nb.inkSoft),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  l.shareReadingMany(count),
+                  style: nb.hand.copyWith(fontSize: 22, color: nb.ink),
+                ),
+              ),
+              Text(
+                l.shareReadingShowEach,
+                style: Theme.of(context).textTheme.bodySmall
+                    ?.copyWith(color: nb.inkSoft),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Note extends StatelessWidget {
   const _Note({required this.text});
 
