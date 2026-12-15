@@ -5,6 +5,7 @@ import 'package:bukuresipi_flutter/core/network/api_exception.dart';
 import 'package:bukuresipi_flutter/core/storage/token_store.dart';
 import 'package:bukuresipi_flutter/features/shares/data/share_repository_impl.dart';
 import 'package:dio/dio.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../fakes.dart';
@@ -21,6 +22,34 @@ void main() {
     );
     return ShareRepositoryImpl(api.dio);
   }
+
+  test('a row that cannot be read is logged without its shared link', () async {
+    final lines = <String>[];
+    final print = debugPrint;
+    debugPrint = (m, {wrapWidth}) => lines.add(m ?? '');
+    addTearDown(() => debugPrint = print);
+    final row = {
+      'id': 's-1',
+      'status': 7,
+      'url': 'https://example.test/secret?u=me',
+    };
+    final repo = make(
+      (o) => (
+        200,
+        o.path == '/shares'
+            ? {
+                'shares': [row],
+              }
+            : row,
+      ),
+    );
+    expect(await repo.recent(), isEmpty);
+    await expectLater(repo.get('s-1'), throwsA(anything));
+    final logged = lines.where((l) => l.contains('row=')).toList();
+    expect(logged, hasLength(2));
+    expect(logged.join(), isNot(contains('example.test')));
+    expect(logged.join(), contains('"id":"s-1"'));
+  });
 
   test('a link is posted as JSON and the share id comes back', () async {
     final repo = make((_) => (202, {'id': 's-1', 'status': 'pending'}));

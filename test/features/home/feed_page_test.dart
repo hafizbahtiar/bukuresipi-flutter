@@ -45,10 +45,11 @@ void main() {
     HalalCert? cert, // on b-1
     List<Market> markets = const [],
   }) async {
-    t.view.physicalSize = const Size(
-      2400,
-      6000,
-    ); // every section on screen (a ListView builds only what shows)
+    // Every section on screen (a ListView builds only what shows). Keep the width, so TEST_SIZE still sets it.
+    t.view.physicalSize = Size(
+      t.view.physicalSize.width,
+      2000 * t.view.devicePixelRatio,
+    );
     addTearDown(t.view.reset);
     places = FakePlaces()
       ..nearbyResults = [

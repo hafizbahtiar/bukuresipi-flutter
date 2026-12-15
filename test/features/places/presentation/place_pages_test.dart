@@ -1673,6 +1673,9 @@ void main() {
         _BranchCoverHarness(photoPicker: (_, _) async => selectedPath),
         role: 'owner',
       );
+      final gallery = find.byKey(const ValueKey('branch-cover-gallery'));
+      await t.ensureVisible(gallery);
+      await t.pumpAndSettle();
 
       await tapKey(t, 'branch-cover-gallery'); // user cancelled the picker
       expect(find.byKey(const ValueKey('branch-cover-draft')), findsOneWidget);
@@ -1684,6 +1687,11 @@ void main() {
       expect(repo.branchCovers, isEmpty);
 
       repo.branchCoverUploadError = null;
+      // The failure's snack bar covers the button on a short landscape screen: let it go first.
+      t
+          .state<ScaffoldMessengerState>(find.byType(ScaffoldMessenger))
+          .removeCurrentSnackBar();
+      await t.pumpAndSettle();
       await tapKey(t, 'branch-cover-gallery'); // upload succeeded
       expect(repo.branchCovers, [('b-1', 'file:/tmp/shop-front.jpg')]);
       expect(find.byKey(const ValueKey('branch-cover-draft')), findsNothing);
@@ -2319,20 +2327,40 @@ void main() {
     },
   );
 
-  testWidgets('waiting for quota or a caption never shows a retry count', (t) async {
+  testWidgets('waiting for quota or a caption never shows a retry count', (
+    t,
+  ) async {
     repo = FakePlaces();
     shared = [
-      const Share(id: 's', status: 'pending', kind: 'unknown', attempts: 2, error: 'quota'),
-      const Share(id: 'ig', status: 'pending', kind: 'unknown', attempts: 2,
-        error: 'unreadable', url: 'https://instagram.com/p/abc/'),
+      const Share(
+        id: 's',
+        status: 'pending',
+        kind: 'unknown',
+        attempts: 2,
+        error: 'quota',
+      ),
+      const Share(
+        id: 'ig',
+        status: 'pending',
+        kind: 'unknown',
+        attempts: 2,
+        error: 'unreadable',
+        url: 'https://instagram.com/p/abc/',
+      ),
     ];
     await pump(t, const PlacesListPage());
     await t.pump(const Duration(milliseconds: 400));
     await t.tap(find.byKey(const ValueKey('reading-summary')));
     await t.pump();
     await t.pump(const Duration(milliseconds: 400));
-    expect(find.text('Waiting for the caption from your phone'), findsOneWidget);
-    expect(find.text('Busy right now. We’ll retry automatically.'), findsOneWidget);
+    expect(
+      find.text('Waiting for the caption from your phone'),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Busy right now. We’ll retry automatically.'),
+      findsOneWidget,
+    );
     expect(find.textContaining('Trying again ('), findsNothing);
     shared = [];
   });
@@ -2749,12 +2777,15 @@ class _BranchCoverHarnessState extends State<_BranchCoverHarness> {
   String? _picked = 'https://example.test/ai-cover.jpg';
 
   @override
+  // Scrolls like Edit branch's tab: a wide 16:9 photo is taller than a landscape screen.
   Widget build(BuildContext context) => Scaffold(
-    body: BranchCoverField(
-      branchId: 'b-1',
-      picked: _picked,
-      photoPicker: widget.photoPicker,
-      onPhotoPicked: (url) => setState(() => _picked = url),
+    body: SingleChildScrollView(
+      child: BranchCoverField(
+        branchId: 'b-1',
+        picked: _picked,
+        photoPicker: widget.photoPicker,
+        onPhotoPicked: (url) => setState(() => _picked = url),
+      ),
     ),
   );
 }

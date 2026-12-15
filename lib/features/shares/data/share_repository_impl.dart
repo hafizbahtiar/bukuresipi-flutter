@@ -75,7 +75,7 @@ class ShareRepositoryImpl implements ShareRepository {
     try {
       return _share(j);
     } catch (e) {
-      log('shares: cannot read $id: $e; row=${logJson(j)}');
+      log('shares: cannot read $id: $e; row=${logJson(_withoutUrl(j))}');
       rethrow;
     }
   });
@@ -125,7 +125,7 @@ class ShareRepositoryImpl implements ShareRepository {
       try {
         shares.add(_share(s as Map<String, dynamic>));
       } catch (e) {
-        log('shares: skipped row: $e; row=${logJson(s)}');
+        log('shares: skipped row: $e; row=${logJson(_withoutUrl(s))}');
       }
     }
     log('shares: ${shares.length}/${rows.length} recent rows loaded');
@@ -146,3 +146,7 @@ class ShareRepositoryImpl implements ShareRepository {
     canRetry: j['canRetry'] as bool? ?? true,
   );
 }
+
+/// A row for a debug log: the shared link stays out (it can carry a private post or a tracking query).
+Object? _withoutUrl(Object? row) =>
+    row is Map ? ({...row}..remove('url')) : row;

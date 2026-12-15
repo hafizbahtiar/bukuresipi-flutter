@@ -35,8 +35,8 @@ Static review of Batches 1–3 plus a retention sweep. Analyzer and every test p
 - [x] `sample_memory.py` skipped malformed or truncated `BR_PROBE` lines. It now rejects them.
 - [x] Background samples could not detect Android's cached-app freezer. The probe now logs `pausedMs` (monotonic) and
   the parser rejects late samples.
-- [ ] Old-account fetch can finish after sign-out's disk wipe and write a private photo file back to the disk cache
-  (`diskCached` writes unawaited). It is never shown by memory cache. Consider a generation check in `diskCached`.
+- [x] Old-account fetch finishing after sign-out's disk wipe wrote a private photo back to disk. Fixed 2026-12-15:
+  `clearDiskCache()` (`disk_image_cache.dart`) drops writes started before the wipe. Test: `disk_image_cache_test.dart`.
 - [ ] Long-receipt preview is capped at 2048 px tall (fit). A 1:5 receipt decodes about 410 px wide and is upscaled
   in a full-width box. Decide between sharpness and memory after device profiling.
 - [ ] The fullscreen viewer and Hero decode the original photo at full size (needed for zoom). A 12 MP photo is about
@@ -86,7 +86,7 @@ corrections. Device checks above are still open.
 - [ ] **P2 — Add dependency advisory scanning.** Review `pubspec.lock` against current Dart/Flutter advisories and add a lockfile scan to CI. `flutter_inappwebview` is pinned to `6.2.0-beta.3` (platform interface `1.4.0-beta.3`); assess its release status and known advisories before relying on it for the hidden WebView flow. No live CVE/advisory scan was run.
 - [ ] **P2 — Finish iOS share-sheet support.** `README.md` documents that the iOS Share Extension target is not configured. Add the extension, App Group, and URL handoff, then verify shared links and images on a physical iOS device.
 - [x] **P3 — Redact incoming-share debug logs.** Checked 2026-12-14: `share_intake.dart` logs only the kind, counts and error codes, never the text or URL.
-- [ ] **P3 — Share rows in debug logs.** `share_repository_impl.dart:77, 145` log the whole row (`logJson`) when it can't be parsed, and rows now carry the share's `url`. Debug builds only (`log.dart:7`); drop `url` from the logged row.
+- [x] **P3 — Share rows in debug logs.** Fixed 2026-12-15: rows that cannot be read are logged without `url` (`share_repository_impl.dart`, `_withoutUrl`). Test: `share_repository_impl_test.dart`.
 
 ## Review notes
 
