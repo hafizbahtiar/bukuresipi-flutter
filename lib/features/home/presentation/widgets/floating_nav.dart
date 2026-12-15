@@ -303,11 +303,12 @@ class _FloatingNavState extends State<FloatingNav>
                                   message: s == _mid
                                       ? widget.addLabel
                                       : widget.items[_tabOf(s)].label,
-                                  child: InkResponse(
+                                  // The splash fills the slot's pill, the same shape as the chip at rest.
+                                  child: InkWell(
                                     key: s == _mid
                                         ? const ValueKey('nav-add')
                                         : ValueKey('nav-tab-${_tabOf(s)}'),
-                                    radius: 22,
+                                    customBorder: const StadiumBorder(),
                                     onTap: s == _mid
                                         ? widget.onAdd
                                         : () => widget.onSelected(_tabOf(s)),

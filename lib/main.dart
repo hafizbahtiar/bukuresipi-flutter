@@ -15,6 +15,7 @@ import 'app.dart';
 import 'core/ads/ads.dart';
 import 'core/env/env.dart';
 import 'core/network/api_client.dart';
+import 'core/network/photo_cache.dart';
 import 'core/network/update_gate.dart';
 import 'core/settings/locale_controller.dart';
 import 'core/settings/theme_controller.dart';
@@ -75,6 +76,9 @@ Future<void> main() async {
   api
     ..onSessionEnded = auth.sessionEnded
     ..onUpdateRequired = update.markRequired;
+  final photos = PhotoMemoryObserver()..accountChanged(auth.user?.id);
+  WidgetsBinding.instance.addObserver(photos);
+  auth.addListener(() => photos.accountChanged(auth.user?.id));
   auth.restore();
   unawaited(update.check());
   final places = PlacesController(PlacesRepositoryImpl(api.dio));

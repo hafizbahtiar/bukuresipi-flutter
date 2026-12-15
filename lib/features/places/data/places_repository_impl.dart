@@ -6,6 +6,7 @@ import '../../../core/utils/log.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/disk_image_cache.dart';
+import '../../../core/network/photo_cache.dart';
 import '../../../core/network/db_time.dart';
 import '../domain/market.dart';
 import '../domain/nearby_branch.dart';
@@ -553,21 +554,17 @@ class PlacesRepositoryImpl implements PlacesRepository {
     ];
   });
 
-  // shortcut: FIFO, not LRU; a Home grid shows far fewer covers than this.
-  final _covers = <String, Future<Uint8List?>>{};
+  final _covers = PhotoCache();
 
   @override
   Future<Uint8List?> branchCover(String branchId, String cover) {
-    if (_covers.length >= 80) _covers.remove(_covers.keys.first);
-    final key = 'b/$branchId/$cover';
-    return _covers[key] ??=
-        diskCached(
-          'rcover-$cover', // the same photo as a place cover that took it
-          () => _bytes('/places/branches/$branchId/cover'),
-        )..catchError((Object _) {
-          _covers.remove(key);
-          return null;
-        });
+    return _covers.load(
+      'b/$branchId/$cover',
+      () => diskCached(
+        'rcover-$cover', // the same photo as a place cover that took it
+        () => _bytes('/places/branches/$branchId/cover'),
+      ),
+    );
   }
 
   @override
@@ -599,16 +596,13 @@ class PlacesRepositoryImpl implements PlacesRepository {
 
   @override
   Future<Uint8List?> placeCover(String placeId, String cover) {
-    if (_covers.length >= 80) _covers.remove(_covers.keys.first);
-    final key = '$placeId/$cover';
-    return _covers[key] ??=
-        diskCached(
-          'rcover-$cover',
-          () => _bytes('/places/restaurants/$placeId/cover'),
-        )..catchError((Object _) {
-          _covers.remove(key); // a failed fetch is tried again next time
-          return null;
-        });
+    return _covers.load(
+      '$placeId/$cover',
+      () => diskCached(
+        'rcover-$cover',
+        () => _bytes('/places/restaurants/$placeId/cover'),
+      ),
+    );
   }
 
   @override

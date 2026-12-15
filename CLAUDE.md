@@ -34,6 +34,11 @@ imports a feature. A widget used by several features stays in the feature whose 
 `Avatar`, `HalalStatus`, `NearbySheet`); it moves to `core/widgets/` only when it reads no feature data.
 No use-case classes, no DI container: a repository method is the use case, Provider is the container.
 
+Photo memory (`core/network/photo_cache.dart`): use `PhotoCache.load` around `diskCached` for private photos.
+Shares, recipes, places and immediate Hero previews each retain up to 12 MiB / 80 entries, avatars 4 MiB / 40.
+`PhotoMemoryObserver` in main trims those caches and Flutter's image cache on hidden, paused, memory pressure,
+sign-out or account switch. Active widgets, in-flight downloads and decoded images are outside the byte limits.
+
 Share intake (`features/shares/presentation/share_intake.dart`): shared text sends its first `https://` link
 (`firstLink`) to `POST /shares`; the server checks it (`../bukuresipi-hono` `src/features/shares/url.ts`). Its 400
 `invalid_url` shows `errInvalidUrl` ("cannot be read", no reason given: until 2026-12-13 it said "starts with https"):
@@ -69,8 +74,11 @@ an optional photo (a step of `MessageSheet`, uploaded as multipart; shown in the
 always inbox + push, pushed by the send itself (a big broadcast's rest by the cron). A push in the open app: a banner
 with Open (`pushPath`) and `inboxChanged` re-reads the bell.
 
-Product photos: `CataloguePhoto(id)` (`core/widgets/catalogue_photo.dart`, public link, disk cache, ≤512 px so no
-resize) on the picker, "see all products" and the shopping row; the owner sets one on the product form (camera /
+Preview decoding (`core/widgets/photo_preview.dart`): use `previewPixels` for fixed tiles and `PhotoPreview`
+for the available pane width, capped at 1280 physical pixels. Receipt previews also fit within 2048 px tall.
+Keep original bytes for OCR, editing, upload and fullscreen zoom.
+
+Product photos: `CataloguePhoto(id)` (`core/widgets/catalogue_photo.dart`, public link, disk cache, decoded by `CoverResizeImage` just to cover the tile, at most 512 px) on the picker, "see all products" and the shopping row; the owner sets one on the product form (camera /
 photos, or Open Food Facts' from the fill, sent after Save). Credits names Open Food Facts (CC BY-SA photos).
 Brand logos: the brand form's photo field + "Cari logo dengan AI" (pictures from its site, tap one), sent after Save;
 a product without its own photo shows its brand's logo (the server picks), a brand pick shows its logo.

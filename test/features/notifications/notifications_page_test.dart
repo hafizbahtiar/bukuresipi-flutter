@@ -234,8 +234,14 @@ void main() {
       find.byWidgetPredicate(
         (w) =>
             w is ExtendedImage &&
-            w.image is ExtendedNetworkImageProvider &&
-            (w.image as ExtendedNetworkImageProvider).cache,
+            w.gaplessPlayback &&
+            w.image is ExtendedResizeImage &&
+            (w.image as ExtendedResizeImage).width! <= 1280 &&
+            (w.image as ExtendedResizeImage).imageProvider
+                is ExtendedNetworkImageProvider &&
+            ((w.image as ExtendedResizeImage).imageProvider
+                    as ExtendedNetworkImageProvider)
+                .cache,
       ),
       findsOneWidget,
     );

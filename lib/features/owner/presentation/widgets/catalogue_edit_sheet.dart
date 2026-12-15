@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/widgets/photo_preview.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_theme_constant.dart';
@@ -491,6 +492,7 @@ class _CatalogueEditSheetState extends State<CatalogueEditSheet> {
               color: Notebook.of(context).mist, // a white logo still shows
               child: Image.network(
                 url,
+                cacheWidth: previewPixels(context, 72),
                 width: 72,
                 height: 72,
                 fit: BoxFit.contain,
@@ -533,6 +535,7 @@ class _CatalogueEditSheetState extends State<CatalogueEditSheet> {
     )) {
       (final path?, _, _) => Image.file(
         File(path),
+        cacheWidth: previewPixels(context, side),
         width: side,
         height: side,
         fit: BoxFit.cover,
@@ -540,6 +543,7 @@ class _CatalogueEditSheetState extends State<CatalogueEditSheet> {
       ),
       (_, final url?, _) => Image.network(
         url,
+        cacheWidth: previewPixels(context, side),
         width: side,
         height: side,
         fit: BoxFit.cover,

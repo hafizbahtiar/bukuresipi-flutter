@@ -8,6 +8,7 @@ import '../../../core/utils/image_type.dart';
 import '../../../core/utils/log.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/disk_image_cache.dart';
+import '../../../core/network/photo_cache.dart';
 import '../domain/share.dart';
 import '../domain/share_repository.dart';
 
@@ -94,28 +95,10 @@ class ShareRepositoryImpl implements ShareRepository {
   );
 
   // A list scrolls rows out and back, and the detail page shows the same image: fetch each once per session.
-  final _images = <String, Future<Uint8List?>>{};
-  static const _imageCacheSize = 80;
-
+  final _images = PhotoCache();
   @override
-  Future<Uint8List?> image(String id) {
-    final cached = _images.remove(id);
-    if (cached != null) {
-      return _images[id] = cached; // re-insert = most recently used
-    }
-    if (_images.length >= _imageCacheSize) {
-      _images.remove(_images.keys.first);
-    }
-    // On disk too: a share's photo never changes, so each is downloaded once per phone, not once per launch. A share
-    // with none (404) isn't stored, so a thumbnail added later still shows.
-    final f = diskCached('share-$id', () => _fetchImage(id));
-    _images[id] = f;
-    f.catchError((Object _) {
-      _images.remove(id); // a failed fetch is tried again next time
-      return null;
-    });
-    return f;
-  }
+  Future<Uint8List?> image(String id) =>
+      _images.load(id, () => diskCached('share-$id', () => _fetchImage(id)));
 
   Future<Uint8List?> _fetchImage(String id) => apiCall(() async {
     // Through Dio, not Image.network: the request needs the token (and its refresh); R2 is private.

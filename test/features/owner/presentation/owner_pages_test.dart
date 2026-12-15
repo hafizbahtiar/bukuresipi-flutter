@@ -734,6 +734,14 @@ void main() {
         find.byKey(const ValueKey('message-photo-preview')),
         findsOneWidget,
       );
+      final preview = t.widget<Image>(
+        find.descendant(
+          of: find.byKey(const ValueKey('message-photo-preview')),
+          matching: find.byType(Image),
+        ),
+      );
+      expect((preview.image as ResizeImage).width, inInclusiveRange(1, 1280));
+      expect(preview.gaplessPlayback, isTrue);
       await t.tap(find.byKey(const ValueKey('message-photo-remove')));
       await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('message-photo-preview')), findsNothing);
@@ -831,6 +839,17 @@ void main() {
       await t.tap(find.byKey(const ValueKey('sent-0')));
       await t.pumpAndSettle();
       expect(find.byKey(const ValueKey('sent-image')), findsOneWidget);
+      expect(
+        t
+            .widget<Image>(
+              find.descendant(
+                of: find.byKey(const ValueKey('sent-image')),
+                matching: find.byType(Image),
+              ),
+            )
+            .gaplessPlayback,
+        isTrue,
+      );
       expect(
         find.text('App update'),
         findsNWidgets(2),

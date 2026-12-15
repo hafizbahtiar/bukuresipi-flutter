@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/widgets/photo_preview.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -211,21 +212,29 @@ class _NotificationsPageState extends State<NotificationsPage> {
                                               8,
                                             ),
                                             // On disk: downloaded once, not at every app open (each is a Worker request).
-                                            child: ExtendedImage.network(
-                                              url,
-                                              cache: true,
-                                              printError: false, // gone or offline: the blank shows; no error log
-                                              height: 160,
-                                              fit: BoxFit.cover,
-                                              // Loading: its space, quietly; gone or offline: the text is enough.
-                                              loadStateChanged: (s) => switch (s
-                                                  .extendedImageLoadState) {
-                                                LoadState.loading =>
-                                                  const SizedBox(height: 160),
-                                                LoadState.failed =>
-                                                  const SizedBox.shrink(),
-                                                LoadState.completed => null,
-                                              },
+                                            child: PhotoPreview(
+                                              builder: (pixels) =>
+                                                  ExtendedImage.network(
+                                                    url,
+                                                    cacheWidth: pixels,
+                                                    gaplessPlayback: true, // resize: no blank while it re-decodes
+                                                    cache: true,
+                                                    printError: false, // gone or offline: the blank shows; no error log
+                                                    height: 160,
+                                                    fit: BoxFit.cover,
+                                                    // Loading: its space, quietly; gone or offline: the text is enough.
+                                                    loadStateChanged: (s) => switch (s
+                                                        .extendedImageLoadState) {
+                                                      LoadState.loading =>
+                                                        const SizedBox(
+                                                          height: 160,
+                                                        ),
+                                                      LoadState.failed =>
+                                                        const SizedBox.shrink(),
+                                                      LoadState.completed =>
+                                                        null,
+                                                    },
+                                                  ),
                                             ),
                                           ),
                                         ),

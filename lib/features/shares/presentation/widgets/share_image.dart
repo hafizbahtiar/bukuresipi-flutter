@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/constants/image_constant.dart';
+import '../../../../core/network/photo_cache.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/skeleton.dart';
 import '../../../places/domain/place.dart';
@@ -168,17 +169,16 @@ class _SharePhotoState extends State<SharePhoto> {
 
   Future<Uint8List?> _load() => widget.shareId.isEmpty
       ? Future.value(null)
-      : loadPhoto(
-          context,
-          widget.shareId,
-          recipeId: widget.recipeId,
-          placeId: widget.placeId,
-          fallbackShareId: widget.fallbackShareId,
-        ).then((b) {
-          // "No photo" too: a row rebuilt above the screen must have its final height in its first frame.
-          _ShareFillState._remember(_key, b);
-          return b;
-        });
+      : _ShareFillState._ready.remember(
+          _key,
+          loadPhoto(
+            context,
+            widget.shareId,
+            recipeId: widget.recipeId,
+            placeId: widget.placeId,
+            fallbackShareId: widget.fallbackShareId,
+          ),
+        );
 
   // A list reuses a row's state for another share (e.g. after a delete): load that share's image, not keep the old one.
   @override
@@ -360,33 +360,24 @@ class _ShareFillState extends State<ShareFill> {
   /// Photos already loaded this run, so a new ShareFill or SharePhoto of one (a page's header after the card's hero
   /// flies there, a list row scrolled back into view) draws it in its first frame instead of a shimmer.
   /// null = loaded, and there is no photo.
-  static final _ready = <String, Uint8List?>{};
-
-  /// The most recent [_readyMax] photos (~100 KB-1 MB of compressed bytes each): a long Book scroll can't grow it.
-  static const _readyMax = 80;
-
-  static void _remember(String key, Uint8List? bytes) {
-    _ready.remove(key); // re-insert = most recently used
-    if (_ready.length >= _readyMax) _ready.remove(_ready.keys.first);
-    _ready[key] = bytes;
-  }
+  static final _ready = PhotoCache();
 
   static String _keyOf(ShareFill f) => '${f.recipeId}/${f.placeId}/${f.id}';
   String get _key => _keyOf(widget);
 
   late Future<Uint8List?> _bytes = _load();
 
-  Future<Uint8List?> _load() =>
-      loadPhoto(
-        context,
-        widget.id,
-        recipeId: widget.recipeId,
-        placeId: widget.placeId,
-        fallbackShareId: widget.fallbackShareId,
-      ).then((b) {
-        if (b != null) _remember(_key, b);
-        return b;
-      });
+  Future<Uint8List?> _load() => _ready.remember(
+    _key,
+    loadPhoto(
+      context,
+      widget.id,
+      recipeId: widget.recipeId,
+      placeId: widget.placeId,
+      fallbackShareId: widget.fallbackShareId,
+    ),
+    cacheMissing: false,
+  );
 
   @override
   void didUpdateWidget(covariant ShareFill old) {

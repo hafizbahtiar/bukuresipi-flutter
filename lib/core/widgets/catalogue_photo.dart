@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 
 import '../env/env.dart';
 import '../theme/app_theme.dart';
+import 'photo_preview.dart';
 
 /// A catalogue photo (a product's, or a brand's logo) by its id (GET /catalogue/photo/:id, no sign-in), square, kept on
 /// disk: a new id per photo, so a cached one never goes stale. Loading or gone: a plain tile of the same size (a row
@@ -18,17 +19,21 @@ class CataloguePhoto extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final pixels = previewPixels(context, size, limit: 512);
     final blank = ColoredBox(
       color: Notebook.of(context).mist,
       child: SizedBox.square(dimension: size),
     );
     return ClipRRect(
       borderRadius: BorderRadius.circular(size / 5),
-      // Product photos are at most 512 px (the owner's form; Open Food Facts' are 400): decoded as they are.
-      child: ExtendedImage.network(
-        url(id),
-        cache: true,
-        printError: false,
+      // Product photos are at most 512 px (the owner's form; Open Food Facts' are 400): decode only what covers the
+      // tile, so a wide brand logo keeps its short side sharp.
+      child: ExtendedImage(
+        image: CoverResizeImage(
+          ExtendedNetworkImageProvider(url(id), cache: true, printError: false),
+          width: pixels,
+          height: pixels,
+        ),
         width: size,
         height: size,
         fit: BoxFit.cover,

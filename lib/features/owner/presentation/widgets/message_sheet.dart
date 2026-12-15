@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/widgets/photo_preview.dart';
 import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/base.dart';
 import '../../../../core/widgets/photo_editor_page.dart';
@@ -69,6 +70,7 @@ class _MessageSheetState extends State<MessageSheet> {
           ? null
           : Image.file(
               File(_image!),
+              cacheHeight: previewPixels(context, 120),
               height: 120,
               fit: BoxFit.contain,
               errorBuilder: (_, _, _) =>
@@ -278,15 +280,19 @@ class _MessageSheetState extends State<MessageSheet> {
                     children: [
                       ClipRRect(
                         borderRadius: BorderRadius.circular(12),
-                        child: Image.file(
-                          File(path),
-                          height: 140,
-                          width: double.infinity,
-                          fit: BoxFit.cover,
-                          errorBuilder: (_, _, _) => const SizedBox(
+                        child: PhotoPreview(
+                          builder: (pixels) => Image.file(
+                            File(path),
+                            cacheWidth: pixels,
+                            gaplessPlayback: true,
                             height: 140,
-                            child: Center(
-                              child: Icon(Icons.broken_image_outlined),
+                            width: double.infinity,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => const SizedBox(
+                              height: 140,
+                              child: Center(
+                                child: Icon(Icons.broken_image_outlined),
+                              ),
                             ),
                           ),
                         ),

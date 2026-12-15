@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:bukuresipi_flutter/core/network/photo_cache.dart';
 import 'package:bukuresipi_flutter/core/widgets/skeleton.dart';
 import 'package:bukuresipi_flutter/features/shares/domain/share_repository.dart';
 import 'package:bukuresipi_flutter/features/shares/presentation/widgets/share_image.dart';
@@ -29,6 +30,34 @@ Future<void> _pump(
 }
 
 void main() {
+  testWidgets(
+    'Hero destination uses the card bytes immediately and survives a trim',
+    (t) async {
+      final repo = FakeShares()..imageBytes = _png;
+      await _pump(t, repo, child: const SharePhoto('hero'));
+      await t.pumpWidget(const SizedBox());
+      await t.pumpWidget(
+        Provider<ShareRepository>.value(
+          value: repo,
+          child: const MaterialApp(
+            home: Hero(
+              tag: 'photo',
+              child: ShareFill(id: 'hero', fallback: Text('missing')),
+            ),
+          ),
+        ),
+      );
+      expect(find.byType(Image), findsOneWidget);
+      expect(find.byType(Skeleton), findsNothing);
+      PhotoMemoryObserver().didHaveMemoryPressure();
+      await t.pumpAndSettle();
+      expect(find.byType(Image), findsOneWidget);
+      await t.pumpWidget(const SizedBox());
+      await _pump(t, repo, child: const SharePhoto('hero'));
+      expect(find.byType(Image), findsOneWidget);
+    },
+  );
+
   testWidgets('shows the image when the share has one', (t) async {
     await _pump(t, FakeShares()..imageBytes = _png);
     expect(find.byType(Image), findsOneWidget);

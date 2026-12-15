@@ -11,6 +11,7 @@ import 'package:bukuresipi_flutter/features/receipts/domain/receipts_repository.
 import 'package:bukuresipi_flutter/features/receipts/presentation/pages/receipt_page.dart';
 import 'package:bukuresipi_flutter/features/receipts/presentation/widgets/split_bill.dart';
 import 'package:bukuresipi_flutter/l10n/gen/app_localizations.dart';
+import 'package:extended_image/extended_image.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
@@ -115,11 +116,66 @@ void main() {
     await t.pump();
     expect(find.byKey(const ValueKey('receipt-scan')), findsOneWidget);
     expect(find.text('Reading the receipt…'), findsOneWidget);
+    final image = t.widget<Image>(
+      find.descendant(
+        of: find.byKey(const ValueKey('receipt-scan')),
+        matching: find.byType(Image),
+      ),
+    );
+    final resize = image.image as ResizeImage;
+    expect(resize.policy, ResizeImagePolicy.fit);
+    expect(resize.width, inInclusiveRange(1, 1280));
+    expect(resize.height, 2048);
+    expect(image.gaplessPlayback, isTrue); // a resize keeps the old frame
+    expect((resize.imageProvider as MemoryImage).bytes, same(png));
     await t.pump(const Duration(milliseconds: 20));
     await t.pump();
     expect(find.byKey(const ValueKey('receipt-scan')), findsNothing);
     expect(find.text('Port Lepak Sentul'), findsOneWidget);
   });
+
+  testWidgets(
+    'receipt preview uses a bounded decode and zoom uses the original once',
+    (t) async {
+      final png = base64Decode(
+        'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+      );
+      final repo = FakeReceipts()
+        ..photo = png
+        ..answers = [receipt()];
+      await pump(t, repo);
+      await t.pumpAndSettle();
+      final photo = find.byKey(const ValueKey('receipt-photo'));
+      await t.ensureVisible(photo);
+      final image = t.widget<Image>(
+        find.descendant(of: photo, matching: find.byType(Image)),
+      );
+      expect(image.image, isA<ResizeImage>());
+      expect(image.gaplessPlayback, isTrue);
+      final context = t.element(photo);
+      await t.runAsync(
+        () => precacheImage(ExtendedMemoryImageProvider(png), context),
+      );
+      await t.tap(photo);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 180));
+      expect(
+        find.byWidgetPredicate(
+          (w) => w is Image && w.image == ExtendedMemoryImageProvider(png),
+        ),
+        findsWidgets,
+      );
+      await t.pumpAndSettle();
+      final viewer = t.widget<ExtendedImage>(
+        find.byKey(const ValueKey('photo-viewer')),
+      );
+      expect(viewer.image, ExtendedMemoryImageProvider(png));
+      expect(viewer.mode, ExtendedImageMode.gesture);
+      await t.tap(find.byKey(const ValueKey('photo-close')));
+      await t.pumpAndSettle();
+      expect(photo, findsOneWidget);
+    },
+  );
 
   testWidgets('the printed lines show while checking and after saving', (
     t,

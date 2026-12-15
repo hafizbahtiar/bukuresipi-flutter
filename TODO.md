@@ -5,6 +5,44 @@ Updated 2026-12-14 after the link-share review (design: `docs/design/shares/2026
 Security issues are tracked in [VULNERABILITIES.md](VULNERABILITIES.md); the API's are in
 `../bukuresipi-hono/VULNERABILITIES.md`.
 
+## Memory optimization — Batch 1 (2026-12-15)
+
+- [x] Bound avatar, recipe, place, share and Hero preview caches by bytes and entry count.
+- [x] Trim memory when hidden, paused, under pressure or changing accounts. Preserve disk cache and visible images.
+- [x] Dispose native map avatar resources and verify image loading and Hero regressions.
+- [ ] Profile on Android and review Android vitals P90 before claiming compliance.
+
+## Memory optimization — Batch 2 (2026-12-15)
+
+- [x] Size receipt, catalogue, notification and owner preview decodes to layout and pixel density.
+- [x] Preserve original photos for OCR, uploads, zoom and editing. Check phone and tablet layouts.
+
+## Memory profiling — Batch 3 (2026-12-15)
+
+- [x] Add the offline [Android memory probe](docs/design/memory/2026-12-15-android.md) and CSV validation tests.
+- [ ] Run the probe twice from cold start and compare cache retention. Deferred by owner.
+- [ ] Measure map, WebView, repeated navigation and background retention on Android including low RAM.
+- [ ] Compare release memory and bitmap daily P90 in Android vitals over seven days.
+
+## Memory optimization — independent audit (2026-12-15)
+
+Static review of Batches 1–3 plus a retention sweep. Analyzer and every test pass. Nothing was run on Android.
+
+- [x] Catalogue tiles decoded only the tile width. Under `BoxFit.cover` a wide brand logo was upscaled about 3× and
+  blurred. `CoverResizeImage` (`photo_preview.dart`) now decodes just enough to cover the box, without upscaling.
+- [x] Receipt, notification and owner-message previews blanked while they re-decoded at a new pane width (rotation,
+  split-screen, unfolding). They now use `gaplessPlayback`.
+- [x] `sample_memory.py` skipped malformed or truncated `BR_PROBE` lines. It now rejects them.
+- [x] Background samples could not detect Android's cached-app freezer. The probe now logs `pausedMs` (monotonic) and
+  the parser rejects late samples.
+- [ ] Old-account fetch can finish after sign-out's disk wipe and write a private photo file back to the disk cache
+  (`diskCached` writes unawaited). It is never shown by memory cache. Consider a generation check in `diskCached`.
+- [ ] Long-receipt preview is capped at 2048 px tall (fit). A 1:5 receipt decodes about 410 px wide and is upscaled
+  in a full-width box. Decide between sharpness and memory after device profiling.
+- [ ] The fullscreen viewer and Hero decode the original photo at full size (needed for zoom). A 12 MP photo is about
+  48 MB decoded. Measure on a low-RAM phone.
+- [ ] Home's `IndexedStack` keeps the map and hidden tabs mounted once opened. Their live images survive a trim.
+
 ## High priority
 
 - [x] **P1 — Fix shared-link extraction.** Not a bug (2026-12-07): `firstLink` is a raw string, so `\s` is whitespace; `share_intake_test.dart` covers it. In `lib/features/shares/presentation/share_intake.dart:72-75`, the raw regex uses `\\s` inside a character class, which makes lowercase `s` a stop character. For example, an Instagram URL is cut at `https://www.in`. The existing `share_intake_test.dart` Instagram case should catch this; confirm the CI failure and add coverage for lowercase `s` in both hosts and paths.

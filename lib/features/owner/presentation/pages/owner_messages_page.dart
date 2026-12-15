@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/widgets/photo_preview.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/utils/time_format.dart';
@@ -143,11 +144,15 @@ class _OwnerMessagesPageState extends State<OwnerMessagesPage> {
                 ClipRRect(
                   key: const ValueKey('sent-image'),
                   borderRadius: BorderRadius.circular(12),
-                  child: Image.network(
-                    url,
-                    height: 200,
-                    fit: BoxFit.cover,
-                    errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                  child: PhotoPreview(
+                    builder: (pixels) => Image.network(
+                      url,
+                      cacheWidth: pixels,
+                      gaplessPlayback: true,
+                      height: 200,
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, _, _) => const SizedBox.shrink(),
+                    ),
                   ),
                 ),
               Text(

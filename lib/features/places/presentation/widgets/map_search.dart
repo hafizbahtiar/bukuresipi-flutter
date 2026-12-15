@@ -209,7 +209,6 @@ class _MapSearchBarState extends State<MapSearchBar> {
                             alignment: Alignment.centerLeft,
                             child: TextField(
                               key: const ValueKey('map-search'),
-                              textAlignVertical: TextAlignVertical.center,
                               controller: _text,
                               focusNode: _focus,
                               textInputAction: TextInputAction.search,
@@ -223,6 +222,8 @@ class _MapSearchBarState extends State<MapSearchBar> {
                                 errorBorder: InputBorder.none,
                                 focusedErrorBorder: InputBorder.none,
                                 filled: false,
+                                // Not dense: the field fills the 48 px pill (a full tap target) and centres
+                                // its line. TextAlignVertical.center would push the line below the middle.
                                 isDense: false,
                                 contentPadding: EdgeInsets.zero,
                               ),

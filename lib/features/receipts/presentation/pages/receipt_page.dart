@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 
+import '../../../../core/widgets/photo_preview.dart';
 import '../../../../core/utils/open_link.dart';
 import '../../../../core/utils/time_format.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -1254,11 +1255,7 @@ class _ScanningState extends State<_Scanning>
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Image.memory(
-                  widget.bytes,
-                  fit: BoxFit.cover,
-                  alignment: Alignment.topCenter,
-                ),
+                _ReceiptPreview(widget.bytes),
                 AnimatedBuilder(
                   animation: _sweep,
                   builder: (context, _) {
@@ -1331,6 +1328,31 @@ class _ScanningState extends State<_Scanning>
   }
 }
 
+// Limit both axes for long paper receipts. OCR and the viewer use the original bytes.
+class _ReceiptPreview extends StatelessWidget {
+  const _ReceiptPreview(this.bytes, {this.height});
+  final Uint8List bytes;
+  final double? height;
+
+  @override
+  Widget build(BuildContext context) => PhotoPreview(
+    builder: (pixels) => Image(
+      image: ResizeImage(
+        MemoryImage(bytes),
+        width: pixels,
+        height: 2048,
+        policy: ResizeImagePolicy.fit,
+      ),
+      height: height,
+      width: double.infinity,
+      fit: BoxFit.cover,
+      alignment: Alignment.topCenter,
+      gaplessPlayback:
+          true, // a new pane width re-decodes; keep the old frame meanwhile
+    ),
+  );
+}
+
 /// The receipt photo: a cropped preview; a tap opens it to zoom.
 class _Photo extends StatelessWidget {
   const _Photo({required this.bytes, required this.onTap});
@@ -1351,16 +1373,7 @@ class _Photo extends StatelessWidget {
           onTap: onTap,
           child: Stack(
             children: [
-              PhotoHero(
-                tag: hero,
-                child: Image.memory(
-                  bytes,
-                  height: 180,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  alignment: Alignment.topCenter,
-                ),
-              ),
+              PhotoHero(tag: hero, child: _ReceiptPreview(bytes, height: 180)),
               Positioned(
                 right: 10,
                 bottom: 10,

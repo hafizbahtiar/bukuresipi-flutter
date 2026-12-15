@@ -923,7 +923,10 @@ class _PlacesMapPageState extends State<PlacesMapPage>
             version != _styleVersion) {
           return;
         }
-        await map.addImage('face-$avatar', await _roundFace(bytes, ring, dpr));
+        await map.addImage(
+          'face-$avatar',
+          await roundMapFace(bytes, ring, dpr),
+        );
         if (!mounted || version != _styleVersion) return;
         _faceReady.add(avatar);
         if (mounted) unawaited(_draw());
@@ -1577,7 +1580,8 @@ class _PlacesMapPageState extends State<PlacesMapPage>
 
 /// 22 points across, the family dot's full size (radius 8 + ring 3): [ring] round the photo, cropped to a circle. PNG at the screen's pixel ratio (the map
 /// reads an image at that ratio on Android and iOS), so it stays sharp.
-Future<Uint8List> _roundFace(Uint8List photo, Color ring, double dpr) async {
+@visibleForTesting
+Future<Uint8List> roundMapFace(Uint8List photo, Color ring, double dpr) async {
   final size = (22 * dpr).round();
   final border = 3 * dpr;
   final codec = await ui.instantiateImageCodec(
@@ -1585,17 +1589,28 @@ Future<Uint8List> _roundFace(Uint8List photo, Color ring, double dpr) async {
     targetWidth: size,
     targetHeight: size, // the picture is a square crop already
   );
-  final image = (await codec.getNextFrame()).image;
-  final rec = ui.PictureRecorder();
-  final canvas = Canvas(rec);
-  final c = Offset(size / 2, size / 2);
-  canvas.drawCircle(c, size / 2, Paint()..color = ring);
-  final inner = Rect.fromCircle(center: c, radius: size / 2 - border);
-  canvas.clipPath(Path()..addOval(inner));
-  paintImage(canvas: canvas, rect: inner, image: image, fit: BoxFit.cover);
-  final out = await rec.endRecording().toImage(size, size);
-  final png = await out.toByteData(format: ui.ImageByteFormat.png);
-  return png!.buffer.asUint8List();
+  ui.Image? image;
+  ui.Picture? picture;
+  ui.Image? out;
+  try {
+    image = (await codec.getNextFrame()).image;
+    final rec = ui.PictureRecorder();
+    final canvas = Canvas(rec);
+    final c = Offset(size / 2, size / 2);
+    canvas.drawCircle(c, size / 2, Paint()..color = ring);
+    final inner = Rect.fromCircle(center: c, radius: size / 2 - border);
+    canvas.clipPath(Path()..addOval(inner));
+    paintImage(canvas: canvas, rect: inner, image: image, fit: BoxFit.cover);
+    picture = rec.endRecording();
+    out = await picture.toImage(size, size);
+    final png = await out.toByteData(format: ui.ImageByteFormat.png);
+    return png!.buffer.asUint8List();
+  } finally {
+    out?.dispose();
+    picture?.dispose();
+    image?.dispose();
+    codec.dispose();
+  }
 }
 
 /// A map call that may outlive its map: leaving the map page mid-animation (or the activity being recreated)

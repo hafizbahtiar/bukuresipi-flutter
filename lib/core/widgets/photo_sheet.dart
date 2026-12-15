@@ -33,12 +33,9 @@ Future<void> showPhotoDialog(
   final label = MaterialLocalizations.of(context).modalBarrierDismissLabel;
   // Reduce motion: the photo opens and closes in place.
   final still = MediaQuery.disableAnimationsOf(context);
-  // Decoded before the flight: the flying copy (Image.memory) and the landed one (ExtendedImage) are different
-  // cache keys, and a full photo decoded mid-flight showed as a blank, jerky first open.
-  await Future.wait([
-    precacheImage(MemoryImage(bytes), context),
-    precacheImage(ExtendedMemoryImageProvider(bytes), context),
-  ]);
+  // Predecode once. The Hero shuttle and zoom viewer use the same full-size cache key.
+  await precacheImage(ExtendedMemoryImageProvider(bytes), context);
+  if (!navigator.mounted) return;
   await navigator.push<void>(
     PageRouteBuilder<void>(
       opaque: false,
@@ -116,8 +113,8 @@ class _PhotoPage extends StatelessWidget {
                 );
                 return Colors.black.withValues(alpha: _backdrop * (1 - gone));
               },
-              child: ExtendedImage.memory(
-                bytes,
+              child: ExtendedImage(
+                image: ExtendedMemoryImageProvider(bytes),
                 key: const ValueKey('photo-viewer'),
                 fit: BoxFit.contain,
                 mode: ExtendedImageMode.gesture,
@@ -228,8 +225,8 @@ class _PhotoPage extends StatelessWidget {
         return photo == null
             ? ClipRRect(
                 borderRadius: radius,
-                child: Image.memory(
-                  bytes,
+                child: Image(
+                  image: ExtendedMemoryImageProvider(bytes),
                   fit: BoxFit.contain,
                   gaplessPlayback: true,
                 ),
@@ -239,8 +236,8 @@ class _PhotoPage extends StatelessWidget {
                   aspectRatio: photo,
                   child: ClipRRect(
                     borderRadius: radius,
-                    child: Image.memory(
-                      bytes,
+                    child: Image(
+                      image: ExtendedMemoryImageProvider(bytes),
                       fit: BoxFit.cover,
                       gaplessPlayback: true,
                     ),

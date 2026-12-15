@@ -7,6 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/disk_image_cache.dart';
+import '../../../core/network/photo_cache.dart';
 import '../../../core/storage/token_store.dart';
 import '../domain/auth_repository.dart';
 import '../domain/user.dart';
@@ -93,17 +94,14 @@ class AuthRepositoryImpl implements AuthRepository {
   );
 
   // Keyed by user + avatar id: a new upload is a new key, so nothing stale is shown.
-  final _avatars = <String, Future<Uint8List?>>{};
+  final _avatars = PhotoCache(maxBytes: 4 * 1024 * 1024, maxEntries: 40);
 
   @override
   Future<Uint8List?> avatar(String userId, String avatar) {
-    if (_avatars.length >= 40) _avatars.remove(_avatars.keys.first);
-    final key = '$userId/$avatar';
-    return _avatars[key] ??= _cachedAvatar(userId, avatar)
-      ..catchError((Object _) {
-        _avatars.remove(key);
-        return null;
-      });
+    return _avatars.load(
+      '$userId/$avatar',
+      () => _cachedAvatar(userId, avatar),
+    );
   }
 
   /// The avatar id is a uuid; '-' is a safe file name character.
