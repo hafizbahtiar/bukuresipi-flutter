@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_theme.dart';
@@ -226,7 +226,7 @@ class _HiddenRow extends StatelessWidget {
                   Icon(
                     i <= n ? Icons.star_rounded : Icons.star_outline_rounded,
                     size: 16,
-                    color: i <= n ? nb.kunyit : nb.inkSoft,
+                    color: i <= n ? nb.kunyitInk : nb.inkSoft,
                   ),
               ],
             ),

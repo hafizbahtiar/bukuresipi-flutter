@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 
 import '../../../../core/constants/image_constant.dart';
@@ -52,10 +52,10 @@ class AuthCover extends StatelessWidget {
         filled: false,
         errorMaxLines: 2,
         border: UnderlineInputBorder(
-          borderSide: BorderSide(color: Notebook.light.rule, width: 1.2),
+          borderSide: BorderSide(color: Notebook.light.edge, width: 1.2),
         ),
         enabledBorder: UnderlineInputBorder(
-          borderSide: BorderSide(color: Notebook.light.rule, width: 1.2),
+          borderSide: BorderSide(color: Notebook.light.edge, width: 1.2),
         ),
         focusedBorder: UnderlineInputBorder(
           borderSide: BorderSide(color: Notebook.light.pandan, width: 2),
@@ -64,7 +64,7 @@ class AuthCover extends StatelessWidget {
           fontFamily: family,
           fontSize: 11,
           height: 1.2,
-          color: Notebook.light.margin,
+          color: Notebook.light.errorInk,
         ),
         labelStyle: TextStyle(
           fontFamily: family,
@@ -150,112 +150,117 @@ class AuthCover extends StatelessWidget {
                   child: LayoutBuilder(
                     builder: (context, constraints) => SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(48, 26, 28, 24),
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: 430,
-                          minHeight: bottomAligned
-                              ? max(0.0, constraints.maxHeight - 50)
-                              : 0.0,
-                        ),
-                        child: Column(
-                          mainAxisAlignment: bottomAligned
-                              ? MainAxisAlignment.end
-                              : MainAxisAlignment.start,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (top != null) ...[
-                              top!,
-                              const SizedBox(height: 28),
-                            ],
-                            SizedBox(
-                              height: kMinInteractiveDimension,
-                              child: Stack(
-                                clipBehavior: Clip.none,
-                                alignment: Alignment.center,
-                                children: [
-                                  if (showBack)
-                                    Align(
-                                      alignment: Alignment.centerLeft,
-                                      child: IconButton(
-                                        tooltip: MaterialLocalizations.of(
-                                          context,
-                                        ).backButtonTooltip,
-                                        onPressed:
-                                            onBack ??
-                                            () => Navigator.maybePop(context),
-                                        icon: const Icon(Icons.arrow_back),
-                                        color: Notebook.light.paper,
-                                        iconSize: 20,
-                                        visualDensity: VisualDensity.standard,
-                                        padding: EdgeInsets.zero,
-                                        constraints:
-                                            const BoxConstraints.tightFor(
-                                              width: kMinInteractiveDimension,
-                                              height: kMinInteractiveDimension,
-                                            ),
-                                      ),
-                                    ),
-                                  // Clear of the 48 px Back button: on a narrow phone a long label would cover it and take its tap.
-                                  Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: showBack
-                                          ? kMinInteractiveDimension
-                                          : 0,
-                                    ),
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown, // one line, smaller if it must
-                                      child: _KickerLabel(
-                                        text: kicker.toUpperCase(),
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                            ),
-                            const SizedBox(height: 16),
-                            _NameLabel(
-                              child: Theme(
-                                data: labelTheme,
-                                child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.stretch,
+                      // Centred on a tablet; a phone is narrower than the cap.
+                      child: Align(
+                        alignment: Alignment.topCenter,
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            maxWidth: 430,
+                            minHeight: bottomAligned
+                                ? max(0.0, constraints.maxHeight - 50)
+                                : 0.0,
+                          ),
+                          child: Column(
+                            mainAxisAlignment: bottomAligned
+                                ? MainAxisAlignment.end
+                                : MainAxisAlignment.start,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (top != null) ...[
+                                top!,
+                                const SizedBox(height: 28),
+                              ],
+                              SizedBox(
+                                height: kMinInteractiveDimension,
+                                child: Stack(
+                                  clipBehavior: Clip.none,
+                                  alignment: Alignment.center,
                                   children: [
-                                    FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Text(
-                                        l.appName,
-                                        maxLines: 1,
-                                        style: hand,
-                                      ),
-                                    ),
-                                    if (subtitle != null) ...[
-                                      const SizedBox(height: 4),
-                                      Text(
-                                        subtitle!,
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          fontSize: 12.5,
-                                          height: 1.35,
-                                          color: Notebook.light.inkSoft,
+                                    if (showBack)
+                                      Align(
+                                        alignment: Alignment.centerLeft,
+                                        child: IconButton(
+                                          tooltip: MaterialLocalizations.of(
+                                            context,
+                                          ).backButtonTooltip,
+                                          onPressed:
+                                              onBack ??
+                                              () => Navigator.maybePop(context),
+                                          icon: const Icon(Icons.arrow_back),
+                                          color: Notebook.light.paper,
+                                          iconSize: 20,
+                                          visualDensity: VisualDensity.standard,
+                                          padding: EdgeInsets.zero,
+                                          constraints:
+                                              const BoxConstraints.tightFor(
+                                                width: kMinInteractiveDimension,
+                                                height:
+                                                    kMinInteractiveDimension,
+                                              ),
                                         ),
                                       ),
-                                    ],
-                                    const SizedBox(height: 16),
-                                    Container(
-                                      height: 1,
-                                      color: Notebook.light.rule,
+                                    // Clear of the 48 px Back button: on a narrow phone a long label would cover it and take its tap.
+                                    Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: showBack
+                                            ? kMinInteractiveDimension
+                                            : 0,
+                                      ),
+                                      child: FittedBox(
+                                        fit: BoxFit.scaleDown, // one line, smaller if it must
+                                        child: _KickerLabel(
+                                          text: kicker.toUpperCase(),
+                                        ),
+                                      ),
                                     ),
-                                    const SizedBox(height: 14),
-                                    ...children,
                                   ],
                                 ),
                               ),
-                            ),
-                            if (footer != null) ...[
-                              const SizedBox(height: 18),
-                              footer!,
+                              const SizedBox(height: 16),
+                              _NameLabel(
+                                child: Theme(
+                                  data: labelTheme,
+                                  child: Column(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.stretch,
+                                    children: [
+                                      FittedBox(
+                                        fit: BoxFit.scaleDown,
+                                        child: Text(
+                                          l.appName,
+                                          maxLines: 1,
+                                          style: hand,
+                                        ),
+                                      ),
+                                      if (subtitle != null) ...[
+                                        const SizedBox(height: 4),
+                                        Text(
+                                          subtitle!,
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            height: 1.35,
+                                            color: Notebook.light.inkSoft,
+                                          ),
+                                        ),
+                                      ],
+                                      const SizedBox(height: 16),
+                                      Container(
+                                        height: 1,
+                                        color: Notebook.light.rule,
+                                      ),
+                                      const SizedBox(height: 14),
+                                      ...children,
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              if (footer != null) ...[
+                                const SizedBox(height: 18),
+                                footer!,
+                              ],
                             ],
-                          ],
+                          ),
                         ),
                       ),
                     ),

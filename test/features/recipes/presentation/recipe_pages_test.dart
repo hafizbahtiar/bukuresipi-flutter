@@ -11,8 +11,9 @@ import 'package:bukuresipi_flutter/features/recipes/presentation/pages/recipe_de
 import 'package:bukuresipi_flutter/features/recipes/presentation/recipes_controller.dart';
 import 'package:bukuresipi_flutter/features/shares/presentation/recent_shares.dart';
 import 'package:bukuresipi_flutter/l10n/gen/app_localizations.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:bukuresipi_flutter/features/recipes/presentation/pages/recipe_edit_page.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -178,6 +179,25 @@ void main() {
     expect(find.textContaining('750 g'), findsOneWidget);
     expect(find.textContaining('sedikit bahan rahsia'), findsOneWidget);
     expect(find.textContaining('Amounts changed from 4'), findsOneWidget);
+  });
+
+  testWidgets('a recipe that fails to load can be tried again', (t) async {
+    final repo = FakeRecipes()
+      ..detailError = const ApiException(ApiException.network)
+      ..detailResult = recipeDetail(servings: 4);
+    await t.pumpWidget(
+      app(
+        providers: [
+          ChangeNotifierProvider(create: (_) => RecipesController(repo)),
+        ],
+        home: const RecipeDetailPage(id: 'r-1'),
+      ),
+    );
+    await t.pumpAndSettle();
+    repo.detailError = null;
+    await t.tap(find.text('Try again'));
+    await t.pumpAndSettle();
+    expect(find.text('Serves 4'), findsOneWidget);
   });
 
   testWidgets('a recipe that says no servings has no Serves row', (t) async {

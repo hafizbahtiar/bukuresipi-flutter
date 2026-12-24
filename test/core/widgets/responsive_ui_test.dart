@@ -3,7 +3,7 @@ import 'package:bukuresipi_flutter/core/widgets/wide_page.dart';
 import 'package:bukuresipi_flutter/features/auth/presentation/auth_controller.dart';
 import 'package:bukuresipi_flutter/features/auth/presentation/pages/change_email_page.dart';
 import 'package:bukuresipi_flutter/l10n/gen/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 

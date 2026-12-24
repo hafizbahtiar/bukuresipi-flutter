@@ -6,6 +6,7 @@ import android.content.Intent
 import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
+import android.view.WindowManager
 import androidx.core.content.ContextCompat
 import androidx.credentials.CreateCredentialResponse
 import androidx.credentials.CreatePublicKeyCredentialRequest
@@ -38,6 +39,14 @@ class MainActivity : FlutterActivity() {
         super.configureFlutterEngine(flutterEngine)
         GoogleMobileAdsPlugin.registerNativeAdFactory(flutterEngine, "feedCard", FeedAdFactory(this))
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "bukuresipi/device").setMethodCallHandler { call, result ->
+            // After a share: back to the app it came from, keeping this one (and an open form) alive.
+            if (call.method == "background") return@setMethodCallHandler result.success(moveTaskToBack(true))
+            // An open recipe: hands are busy, the screen stays lit (lib/core/utils/keep_screen_on.dart).
+            if (call.method == "keepScreenOn") {
+                if (call.arguments == true) window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                else window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                return@setMethodCallHandler result.success(null)
+            }
             if (call.method != "info") return@setMethodCallHandler result.notImplemented()
             val model = "${Build.MANUFACTURER.replaceFirstChar { it.uppercase() }} ${Build.MODEL}"
             val name = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N_MR1)

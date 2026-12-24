@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/widgets/base.dart';
 
@@ -167,7 +167,16 @@ class _FamilyPageState extends State<FamilyPage> {
       ),
     );
     if (!mounted || choice == null) return;
-    if (choice == 'owner') return _run(() => family.handOver(m.id));
+    if (choice == 'owner') {
+      if (await showBaseDialog(
+        context,
+        message: l.familyMakeOwnerConfirm(m.name ?? '?'),
+        confirmLabel: l.familyMakeOwner,
+      )) {
+        await _run(() => family.handOver(m.id));
+      }
+      return;
+    }
     if (await showBaseDialog(
       context,
       message: l.familyRemoveConfirm(m.name ?? '?'),
@@ -219,6 +228,14 @@ class _FamilyPageState extends State<FamilyPage> {
         Padding(
           padding: EdgeInsets.all(48),
           child: Center(child: CircularProgressIndicator.adaptive()),
+        ),
+      ];
+    } else if (f == null && controller.error != null) {
+      rows = [
+        NotebookRow(
+          mark: Icon(Icons.cloud_off, size: 20, color: nb.margin),
+          onTap: controller.load,
+          child: Text(l.recipesLoadFailed2),
         ),
       ];
     } else if (f == null) {

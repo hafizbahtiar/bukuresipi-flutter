@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -398,11 +398,42 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
     _focusLater((fresh.isEmpty ? row : fresh.last).nameFocus);
   }
 
-  void _removeIngredient(_Ingredient row) => setState(() {
-    _ingredients.remove(row);
-    _gone.add(row);
+  /// Takes [row] out of [rows]; Undo puts it back where it was. An empty row just goes.
+  void _removeRow<T extends Object>(List<T> rows, T row, String? removed) {
+    final at = rows.indexOf(row);
+    setState(() {
+      rows.removeAt(at);
+      _gone.add(row);
+    });
+    if (removed == null) return;
+    final l = AppLocalizations.of(context);
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        SnackBar(
+          persist: false,
+          content: Text(removed),
+          action: SnackBarAction(
+            label: l.undo,
+            onPressed: () {
+              if (!mounted || !_gone.remove(row)) return;
+              setState(() => rows.insert(at.clamp(0, rows.length), row));
+            },
+          ),
+        ),
+      );
+  }
+
+  void _removeIngredient(_Ingredient row) {
     if (_suggestFor == row) _suggestions = const [];
-  });
+    _removeRow(
+      _ingredients,
+      row,
+      row.isEmpty
+          ? null
+          : AppLocalizations.of(context).shoppingRemoved(row.line),
+    );
+  }
 
   void _suggest(_Ingredient row) {
     _debounce?.cancel();
@@ -471,10 +502,13 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
     _focusLater((fresh.isEmpty ? step : fresh.last).focus);
   }
 
-  void _removeStep(_Step step) => setState(() {
-    _steps.remove(step);
-    _gone.add(step);
-  });
+  void _removeStep(_Step step) => _removeRow(
+    _steps,
+    step,
+    step.text.text.trim().isEmpty
+        ? null
+        : AppLocalizations.of(context).recipeStepRemoved,
+  );
 
   // ----- AI draft (owner, catalogue)
 
@@ -1185,17 +1219,20 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
                     for (final tab in _EditTab.values)
                       (
                         tab,
-                        Text(
-                          switch (tab) {
-                            _EditTab.details => l.recipeDetails,
-                            _EditTab.ingredients =>
-                              '${l.recipeIngredients} (${_ingredients.where((r) => !r.isEmpty).length})',
-                            _EditTab.steps =>
-                              '${l.recipeSteps} (${_steps.where((s) => s.text.text.trim().isNotEmpty).length})',
-                          },
-                          key: ValueKey('recipe-edit-tab-${tab.name}'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
+                        // Large text on a 320 px phone: smaller, never cut (the count is at the end).
+                        FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            switch (tab) {
+                              _EditTab.details => l.recipeDetails,
+                              _EditTab.ingredients =>
+                                '${l.recipeEditTabIngredients} (${_ingredients.where((r) => !r.isEmpty).length})',
+                              _EditTab.steps =>
+                                '${l.recipeEditTabSteps} (${_steps.where((s) => s.text.text.trim().isNotEmpty).length})',
+                            },
+                            key: ValueKey('recipe-edit-tab-${tab.name}'),
+                            maxLines: 1,
+                          ),
                         ),
                         null,
                       ),

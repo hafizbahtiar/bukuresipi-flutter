@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_theme.dart';
@@ -18,6 +19,7 @@ class MarketDaysEditor extends StatefulWidget {
     required this.branchId,
     required this.initial,
     this.market = true,
+    this.unsaved,
   });
 
   final String branchId;
@@ -25,6 +27,9 @@ class MarketDaysEditor extends StatefulWidget {
 
   /// false = any other place: its opening hours ("Opening hours", a break = two rows).
   final bool market;
+
+  /// Told true while the rows differ from what the server has: the page asks before it closes.
+  final ValueNotifier<bool>? unsaved;
 
   static const maxRows = 14; // the API's limit
 
@@ -34,13 +39,24 @@ class MarketDaysEditor extends StatefulWidget {
 
 class _MarketDaysEditorState extends State<MarketDaysEditor> {
   late List<MarketDay> _days = [...widget.initial];
+  late List<MarketDay> _saved = widget.initial;
   bool _saving = false;
   ({String text, PanelTone tone})? _notice;
 
-  void _edit(void Function() change) => setState(() {
-    change();
-    _notice = null;
-  });
+  void _edit(void Function() change) {
+    setState(() {
+      change();
+      _notice = null;
+    });
+    _tellUnsaved();
+  }
+
+  void _tellUnsaved() {
+    List<String> rows(List<MarketDay> days) => [
+      for (final d in days) '${d.day} ${d.opens} ${d.closes}',
+    ];
+    widget.unsaved?.value = !listEquals(rows(_days), rows(_saved));
+  }
 
   void _replace(int i, {int? day, String? opens, String? closes}) {
     final d = _days[i];
@@ -117,11 +133,13 @@ class _MarketDaysEditorState extends State<MarketDaysEditor> {
       if (!mounted) return;
       setState(() {
         _days = days;
+        _saved = [...days];
         _notice = (
           text: widget.market ? l.marketDaysSaved : l.hoursSaved,
           tone: PanelTone.success,
         );
       });
+      _tellUnsaved();
     } catch (e) {
       if (mounted) {
         setState(

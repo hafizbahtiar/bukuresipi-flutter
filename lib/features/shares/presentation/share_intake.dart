@@ -168,7 +168,10 @@ class ShareIntake extends ChangeNotifier {
   ShareState get state => _state;
 
   final List<Incoming> _queue = [];
-  Incoming? _last; // for retry
+  Incoming? _last;
+
+  /// Refused since the share screen was last closed: shown once the queue is empty, so a later success never hides one.
+  final List<(Incoming, ShareFailed)> _failed = [];
 
   /// What is being sent (or waits for sign-in): the share screen names it.
   Incoming? get current => _sending || _queue.isEmpty ? _last : _queue.first;
@@ -203,6 +206,8 @@ class ShareIntake extends ChangeNotifier {
   void _accept(List<Incoming> items) {
     if (items.isEmpty) return;
     _source.reset();
+    // A new share (a screenshot instead of a refused link) replaces what a retry can't help.
+    if (!_sending) _failed.removeWhere((f) => !f.$2.canRetry);
     var queued = false;
     for (final item in items) {
       // Shared text and URLs can contain one-time auth tokens; log only the media kind.
@@ -254,19 +259,27 @@ class ShareIntake extends ChangeNotifier {
   bool get fromApp => _fromApp;
   bool _fromApp = false;
 
-  /// Send again after a network error.
+  /// Send again everything a network error stopped.
   void retry() {
-    if (_last == null || _sending) return;
-    _queue.insert(0, _last!);
+    if (_sending) return;
+    _queue.insertAll(0, [
+      for (final (item, why) in _failed)
+        if (why.canRetry) item,
+    ]);
+    _failed.removeWhere((f) => f.$2.canRetry);
     _maybeSend();
   }
 
-  void dismiss() => _set(const ShareIdle());
+  void dismiss() {
+    if (!_sending) _failed.clear();
+    _set(const ShareIdle());
+  }
 
   Future<void> _maybeSend() async {
     if (_account != _auth.user?.id) {
       _account = _auth.user?.id;
       _generation++;
+      _failed.clear(); // another account's
     }
     if (_disposed || _queue.isEmpty || _sending) return;
     if (_auth.status != AuthStatus.signedIn) {
@@ -302,12 +315,19 @@ class ShareIntake extends ChangeNotifier {
     } catch (e) {
       if (!active()) return;
       log('share: refused, ${ApiException.from(e).code}');
-      _set(ShareFailed(ApiException.from(e).code), show: true);
+      _failed.add((item, ShareFailed(ApiException.from(e).code)));
     } finally {
       _sending = false;
       // A second share may have arrived while this one was sending: send it too.
       if (_queue.isNotEmpty && _auth.status == AuthStatus.signedIn) {
         unawaited(_maybeSend());
+      } else if (_failed.isNotEmpty && active()) {
+        final (item, why) = _failed.firstWhere(
+          (f) => f.$2.canRetry,
+          orElse: () => _failed.last,
+        );
+        _last = item;
+        _set(why, show: true);
       }
     }
   }

@@ -12,9 +12,10 @@ import 'package:bukuresipi_flutter/features/receipts/presentation/pages/receipt_
 import 'package:bukuresipi_flutter/features/receipts/presentation/widgets/split_bill.dart';
 import 'package:bukuresipi_flutter/l10n/gen/app_localizations.dart';
 import 'package:extended_image/extended_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -102,6 +103,40 @@ void main() {
     );
     // No items or charges read: how to add them.
     expect(find.byKey(const ValueKey('receipt-rescan-hint')), findsOneWidget);
+  });
+
+  testWidgets('a line is one 48 px tick, read out with its dish', (t) async {
+    final semantics = t.ensureSemantics();
+    final repo = FakeReceipts()
+      ..answers = [
+        receipt(
+          items: const [
+            (
+              name: 'ROTI CANAI',
+              quantity: 1,
+              amountSen: 815,
+              kcal: null,
+              kcalSource: null,
+              eaten: 0,
+            ),
+          ],
+        ),
+      ];
+    await pump(t, repo);
+    final line = find.text('ROTI CANAI');
+    await Scrollable.ensureVisible(t.element(line), alignment: 0.5);
+    await t.pump();
+    final node = t.getSemantics(line);
+    expect(node.label, contains('ROTI CANAI'));
+    expect(
+      node,
+      isSemantics(hasCheckedState: true, isChecked: false, hasTapAction: true),
+    );
+    expect(node.rect.height, greaterThanOrEqualTo(48));
+    await t.tap(line); // the whole line, not only the box
+    await t.pump();
+    expect(repo.eaten.single.eaten, 1);
+    semantics.dispose();
   });
 
   testWidgets('reading with the photo shows it being scanned', (t) async {

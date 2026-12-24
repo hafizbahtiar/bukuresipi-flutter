@@ -1,3 +1,5 @@
+import 'package:flutter/services.dart';
+
 import 'dart:async';
 
 import 'package:bukuresipi_flutter/features/home/presentation/pages/feed_page.dart';
@@ -16,8 +18,9 @@ import 'package:bukuresipi_flutter/features/recipes/presentation/recipes_control
 import 'package:bukuresipi_flutter/l10n/gen/app_localizations.dart';
 import 'package:bukuresipi_flutter/features/shares/presentation/widgets/share_image.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -26,6 +29,8 @@ import '../places/places_fixtures.dart';
 import '../recipes/recipes_fixtures.dart';
 
 void main() {
+  final asks = <bool>[]; // each locate: may it show the permission dialog?
+  setUp(asks.clear);
   final l = lookupAppLocalizations(const Locale('en'));
   late FakePlaces places;
   late FakeRecipes recipes;
@@ -105,9 +110,12 @@ void main() {
           path: '/',
           builder: (_, _) => FeedPage(
             toTop: toTop,
-            locate: () => locating
-                ? Completer<({double lat, double lng})?>().future
-                : Future.value(located ? (lat: 3.15, lng: 101.7) : null),
+            locate: ({required ask}) {
+              asks.add(ask);
+              return locating
+                  ? Completer<({double lat, double lng})?>().future
+                  : Future.value(located ? (lat: 3.15, lng: 101.7) : null);
+            },
           ),
         ),
         GoRoute(
@@ -221,7 +229,7 @@ void main() {
   );
 
   testWidgets(
-    'Cuisine opens the floating sheet (not a popup menu): pick one, the current one ticked, Any undoes it',
+    'the filter sheet stays open: cuisine and halal in one go, the feed behind follows, Clear undoes both',
     (t) async {
       await pump(t);
       await t.tap(find.byKey(const ValueKey('feed-cuisine')));
@@ -236,15 +244,7 @@ void main() {
       );
       await t.tap(find.byKey(const ValueKey('feed-cuisine-Mamak')));
       await t.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('feed-cuisine-any')),
-        findsNothing,
-      ); // closed
-      expect(find.byKey(const ValueKey('feed-place-b-1')), findsOneWidget);
       expect(find.byKey(const ValueKey('feed-place-b-2')), findsNothing);
-
-      await t.tap(find.byKey(const ValueKey('feed-cuisine')));
-      await t.pumpAndSettle();
       expect(
         find.descendant(
           of: find.byKey(const ValueKey('feed-cuisine-Mamak')),
@@ -252,8 +252,17 @@ void main() {
         ),
         findsOneWidget,
       );
-      await t.tap(find.byKey(const ValueKey('feed-cuisine-any')));
+      final halal = find.byKey(const ValueKey('feed-halal'));
+      await t.tap(halal);
       await t.pumpAndSettle();
+      expect(t.widget<CheckboxListTile>(halal).value, isTrue);
+      expect(find.text('2'), findsOneWidget); // the badge: both are on
+      await t.tap(find.text(l.bookFilterClear));
+      await t.pumpAndSettle();
+      expect(t.widget<CheckboxListTile>(halal).value, isFalse);
+      await t.tapAt(const Offset(10, 10)); // outside: closed
+      await t.pumpAndSettle();
+      expect(halal, findsNothing);
       expect(find.byKey(const ValueKey('feed-place-b-2')), findsOneWidget);
       expect(find.byTooltip(l.bookFilter), findsOneWidget);
     },
@@ -608,6 +617,23 @@ void main() {
       expect(places.nearbyCalls, isEmpty);
       expect(find.text(l.feedLocationOff), findsOneWidget);
       expect(find.text('Kek Batik Viral'), findsOneWidget);
+      expect(asks, [false]); // no permission dialog by itself
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('flutter.baseflow.com/geolocator'),
+        (call) async => switch (call.method) {
+          'isLocationServiceEnabled' => true,
+          'checkPermission' => 1, // denied forever
+          _ => null,
+        },
+      );
+      await t.tap(find.text(l.feedLocationOff));
+      await t.pumpAndSettle();
+      expect(asks, [false, true]);
+      expect(find.text(l.locationBlocked), findsOneWidget);
+      expect(
+        find.widgetWithText(SnackBarAction, l.settingsTitle),
+        findsOneWidget,
+      );
     },
   );
 

@@ -1,3 +1,5 @@
+import 'package:bukuresipi_flutter/core/network/api_exception.dart';
+import 'package:bukuresipi_flutter/features/shares/presentation/widgets/share_reading.dart';
 import 'package:bukuresipi_flutter/features/auth/domain/user.dart';
 import 'package:bukuresipi_flutter/features/auth/presentation/auth_controller.dart';
 import 'package:bukuresipi_flutter/features/family/presentation/family_controller.dart';
@@ -15,11 +17,12 @@ import 'package:bukuresipi_flutter/core/router/base_page_transitions.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/pages/place_edit_page.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/place_photo_tag.dart';
 import 'package:bukuresipi_flutter/l10n/gen/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'dart:async';
 
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -2016,6 +2019,79 @@ void main() {
     },
   );
 
+  testWidgets('unpairing an outlet in Edit place asks first', (t) async {
+    const premise = 'NASI KANDAR PELITA - JALAN AMPANG';
+    repo = FakePlaces()
+      ..places = [
+        place(
+          id: 'a',
+          cert: HalalCert(
+            premise: premise,
+            expiresOn: DateTime(2030),
+            checkedAt: DateTime(2026, 12),
+            url: 'https://www.halal.gov.my/x',
+          ),
+        ),
+      ]
+      ..outlets = (
+        status: 'ok',
+        url: 'https://www.halal.gov.my/x',
+        rows: [
+          (
+            row: (
+              premise: premise,
+              company: null,
+              address: '149 JALAN AMPANG, 50450',
+              expiresOn: DateTime(2030),
+            ),
+            branchId: 'b-1',
+            nearBranchId: null,
+          ),
+        ],
+        more: false,
+      );
+    await t.binding.setSurfaceSize(const Size(800, 2400));
+    addTearDown(() => t.binding.setSurfaceSize(null));
+    await pump(t, const PlaceDetailPage(id: 'a'), role: 'owner');
+    await openPlaceEdit(t);
+    await tapKey(t, 'place-edit-tab-halal');
+    await tapKey(t, 'jakim-unpair-0');
+    await tapKey(t, 'dialog-cancel');
+    expect(repo.halalCerts, isEmpty);
+    await tapKey(t, 'jakim-unpair-0');
+    await tapKey(t, 'dialog-confirm');
+    expect(repo.halalCerts, [('b-1', null, '')]);
+  });
+
+  testWidgets('removing a halal certificate asks first', (t) async {
+    repo = FakePlaces()..places = [place(id: 'a')];
+    await pump(
+      t,
+      BranchEditPage(
+        placeId: 'a',
+        branch: Branch(
+          id: 'b-1',
+          halalCert: HalalCert(
+            premise: 'NASI KANDAR PELITA',
+            expiresOn: DateTime(2030),
+            checkedAt: DateTime(2026, 12),
+            url: 'https://www.halal.gov.my/x',
+          ),
+        ),
+        canEditShared: true,
+        onSave: (_, _) async {},
+      ),
+      role: 'owner',
+    );
+    await tapKey(t, 'branch-tab-halal');
+    await tapKey(t, 'branch-halal-remove');
+    await tapKey(t, 'dialog-cancel');
+    expect(repo.halalCerts, isEmpty);
+    await tapKey(t, 'branch-halal-remove');
+    await tapKey(t, 'dialog-confirm');
+    expect(repo.halalCerts, [('b-1', null, '')]);
+  });
+
   testWidgets('the owner can type coordinates instead of using the map', (
     t,
   ) async {
@@ -2316,8 +2392,8 @@ void main() {
         find.text('Something went wrong while reading it. Try again.'),
         findsOneWidget,
       );
-      // Why, for whoever is looking into it.
-      expect(find.textContaining('ai_failed'), findsOneWidget);
+      // The server's code is for the owner only.
+      expect(find.textContaining('ai_failed'), findsNothing);
       // Or the post as a screenshot instead.
       expect(
         find.byKey(const ValueKey('problem-screenshot-s2')),
@@ -2701,6 +2777,51 @@ void main() {
       );
     });
   });
+
+  testWidgets(
+    'a place opened while the list could not load: try again, not "gone"',
+    (t) async {
+      repo = FakePlaces()
+        ..places = [place()]
+        ..error = const ApiException(ApiException.network);
+      await pump(t, const PlaceDetailPage(id: 'p-1'));
+      final l = lookupAppLocalizations(const Locale('en'));
+      expect(find.text(l.placeGone), findsNothing);
+      repo.error = null;
+      await t.tap(find.text(l.tryAgain));
+      await t.pumpAndSettle();
+      expect(find.text(place().restaurant.name), findsWidgets);
+    },
+  );
+
+  for (final role in ['user', 'owner']) {
+    testWidgets(
+      'a failed share shows its server code to the owner only: $role',
+      (t) async {
+        await pump(
+          t,
+          const Scaffold(
+            body: ShareProblemRow(
+              share: Share(
+                id: 's1',
+                status: 'failed',
+                kind: 'unknown',
+                error: 'ai_failed',
+              ),
+            ),
+          ),
+          role: role,
+        );
+        await t.pumpAndSettle();
+        final l = lookupAppLocalizations(const Locale('en'));
+        expect(find.text(l.shareWhyError), findsOneWidget);
+        expect(
+          find.text('ai_failed'),
+          role == 'owner' ? findsOneWidget : findsNothing,
+        );
+      },
+    );
+  }
 }
 
 /// Taps the widget with [key] (a tab, the ⋮ menu) and waits for it to settle.

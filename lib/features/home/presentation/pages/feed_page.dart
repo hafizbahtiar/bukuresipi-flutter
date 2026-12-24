@@ -3,7 +3,7 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -44,11 +44,16 @@ import '../../../places/presentation/widgets/visibility_choice.dart';
 
 enum FeedKind { all, recipes, restaurants }
 
-/// Where the phone is; null = location refused or unavailable.
-typedef Locate = Future<({double lat, double lng})?> Function();
+/// Where the phone is; null = location refused or unavailable. [ask] false: never shows the permission dialog.
+typedef Locate = Future<({double lat, double lng})?> Function({
+  required bool ask,
+});
 
-Future<({double lat, double lng})?> _phone() async {
-  final p = await currentPosition(timeLimit: const Duration(seconds: 10));
+Future<({double lat, double lng})?> _phone({required bool ask}) async {
+  final p = await currentPosition(
+    timeLimit: const Duration(seconds: 10),
+    ask: ask,
+  );
   return p == null ? null : (lat: p.latitude, lng: p.longitude);
 }
 
@@ -177,8 +182,18 @@ class _FeedPageState extends State<FeedPage> {
     return Future.wait([_loadNearby(), _restart()]);
   }
 
-  Future<void> _loadNearby() async {
-    final here = await widget.locate();
+  /// The "location is off" row: only this tap asks for permission (at first open the notification dialog already does).
+  /// Still nothing = why, with the phone's settings when they are the way out.
+  Future<void> _askLocation() async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    setState(() => _located = null);
+    await _loadNearby(ask: true);
+    if (mounted && _located == false) await showLocationIssue(messenger, l);
+  }
+
+  Future<void> _loadNearby({bool ask = false}) async {
+    final here = await widget.locate(ask: ask);
     if (!mounted) return;
     setState(() => _located = here != null);
     if (here == null) return;
@@ -442,66 +457,66 @@ class _FeedPageState extends State<FeedPage> {
     );
   }
 
-  /// "Masakan": one cuisine (or any) from a floating sheet; the current one ticked.
+  /// Says halal and one cuisine (or any). The sheet stays open, so both can be set; the feed behind follows.
   void _pickCuisine(List<String> cuisines) {
     final l = AppLocalizations.of(context);
     showBaseSheet<void>(
       context,
-      builder: (sheet) {
-        Widget option(String? c, String label) => ListTile(
-          key: ValueKey('feed-cuisine-${c ?? 'any'}'),
-          title: Text(label),
-          selected: _cuisine == c,
-          trailing: _cuisine == c ? const Icon(Icons.check) : null,
-          onTap: () {
-            Navigator.pop(sheet);
-            setState(() => _cuisine = c);
-          },
-        );
-        return SingleChildScrollView(
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, spaceS),
-                child: Text(
-                  l.bookFilter,
-                  style: Theme.of(sheet).textTheme.titleMedium,
+      builder: (_) => StatefulBuilder(
+        builder: (sheet, setSheet) {
+          void pick(VoidCallback change) {
+            setState(change);
+            setSheet(() {});
+          }
+
+          Widget option(String? c, String label) => ListTile(
+            key: ValueKey('feed-cuisine-${c ?? 'any'}'),
+            title: Text(label),
+            selected: _cuisine == c,
+            trailing: _cuisine == c ? const Icon(Icons.check) : null,
+            onTap: () => pick(() => _cuisine = c),
+          );
+          return SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, spaceS),
+                  child: Text(
+                    l.bookFilter,
+                    style: Theme.of(sheet).textTheme.titleMedium,
+                  ),
                 ),
-              ),
-              CheckboxListTile(
-                key: const ValueKey('feed-halal'),
-                title: Text(l.feedSaysHalal),
-                value: _halal,
-                onChanged: (on) {
-                  Navigator.pop(sheet);
-                  setState(() => _halal = on ?? false);
-                },
-              ),
-              if (_halal || _cuisine != null)
+                CheckboxListTile(
+                  key: const ValueKey('feed-halal'),
+                  title: Text(l.feedSaysHalal),
+                  value: _halal,
+                  onChanged: (on) => pick(() => _halal = on ?? false),
+                ),
+                // Always there, off when nothing is set: the rows below never jump under the finger.
                 TextButton(
-                  onPressed: () {
-                    Navigator.pop(sheet);
-                    setState(() {
-                      _halal = false;
-                      _cuisine = null;
-                    });
-                  },
+                  onPressed: _halal || _cuisine != null
+                      ? () => pick(() {
+                          _halal = false;
+                          _cuisine = null;
+                        })
+                      : null,
                   child: Text(l.bookFilterClear),
                 ),
-              if (cuisines.isNotEmpty || _cuisine != null) ...[
-                Padding(
-                  padding: const EdgeInsets.all(spaceM),
-                  child: Text(l.feedCuisine),
-                ),
-                option(null, l.feedAnyCuisine),
+                if (cuisines.isNotEmpty || _cuisine != null) ...[
+                  Padding(
+                    padding: const EdgeInsets.all(spaceM),
+                    child: Text(l.feedCuisine),
+                  ),
+                  option(null, l.feedAnyCuisine),
+                ],
+                for (final c in cuisines) option(c, c),
               ],
-              for (final c in cuisines) option(c, c),
-            ],
-          ),
-        );
-      },
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -797,7 +812,7 @@ class _FeedPageState extends State<FeedPage> {
                         color: nb.ink.withValues(alpha: 0.035),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(spaceM),
-                          side: BorderSide(color: nb.line),
+                          side: BorderSide(color: nb.edge),
                         ),
                         child: InkWell(
                           // SearchAnchor exposes the action. Keep keyboard activation and focus feedback here.
@@ -881,7 +896,7 @@ class _FeedPageState extends State<FeedPage> {
               if (showRestaurants && _located == false)
                 note(
                   l.feedLocationOff,
-                  onTap: _loadNearby,
+                  onTap: _askLocation,
                   icon: Icons.location_off_outlined,
                 ),
               if (cards.isEmpty && !loading && !_failed)

@@ -1,7 +1,7 @@
 import 'dart:convert';
 
 import 'package:bukuresipi_flutter/features/places/presentation/pages/places_map_page.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

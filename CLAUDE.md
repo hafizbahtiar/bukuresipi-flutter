@@ -20,6 +20,10 @@ website + email-link pages: `../bukuresipi-astro`. Setup, release, release notes
 
 - `lib/main.dart` - composition root: the only place concrete classes are built and wired (Provider).
 - `lib/app.dart` - MaterialApp, theme, localizations (`MalayTimeDelegate` before the global ones).
+- Material comes from `package:material_ui/material_ui.dart` (Flutter 3.50 deprecated `package:flutter/material.dart`;
+  never import it). `GlobalCupertinoLocalizations` comes from `cupertino_ui`, `GlobalWidgetsLocalizations` still from
+  `flutter_localizations`. `app.dart`'s `MaterialUiCompatibilityBridge` gives extended_image (viewer, crop editor),
+  still on the old Material, this theme; remove it once extended_image moves to `material_ui`.
 - `lib/core/` - shared, knows no feature: `network/` (ApiClient, ApiException, 426 UpdateGate), `router/`,
   `settings/`, `storage/`, `env/`, `ads/`, `theme/` (`app_theme.dart` = `Notebook.of(context)` colours and fonts;
   `app_theme_constant.dart` = spacing `spaceXs/S/M/L`, `wideFrom` 600, `readableWidth`, `sidePanelWidth`,

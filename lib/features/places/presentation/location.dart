@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:geolocator/geolocator.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
@@ -15,13 +15,14 @@ Stream<({double lat, double lng})> positionUpdates() =>
 
 /// One location ask: permission if needed, then one high-accuracy fix. Null = refused or unavailable, or no fix
 /// within [timeLimit] (the permission dialog does not count against it; indoors, or a phone without Play services,
-/// a fix can take minutes: a button must not spin that long).
+/// a fix can take minutes: a button must not spin that long). [ask] false: no permission dialog, not allowed yet = null.
 Future<Position?> currentPosition({
   Duration timeLimit = const Duration(seconds: 15),
+  bool ask = true,
 }) async {
   try {
     var permission = await Geolocator.checkPermission();
-    if (permission == LocationPermission.denied) {
+    if (ask && permission == LocationPermission.denied) {
       permission = await Geolocator.requestPermission();
     }
     if (permission == LocationPermission.denied ||

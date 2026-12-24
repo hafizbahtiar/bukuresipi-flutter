@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui' show PointMode;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 import 'glass_bar.dart';
@@ -170,7 +170,7 @@ class PinMark extends StatelessWidget {
       child: CustomPaint(
         painter: _PenMarkPainter(
           filled: pinned,
-          color: pinned ? nb.pandan : nb.kunyit,
+          color: pinned ? nb.pandan : nb.kunyitInk,
         ),
       ),
     );

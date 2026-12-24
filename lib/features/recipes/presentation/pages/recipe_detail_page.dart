@@ -1,8 +1,11 @@
-import 'package:flutter/material.dart';
+import 'dart:async';
+
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/utils/keep_screen_on.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/utils/open_link.dart';
 import '../../../../core/theme/app_theme.dart';
@@ -11,6 +14,7 @@ import '../../../../core/widgets/base.dart';
 import '../../../../core/widgets/cover_app_bar.dart';
 import '../../../../core/widgets/skeleton.dart';
 import '../../../../core/widgets/saved_button.dart';
+import '../../../../core/widgets/load_view.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../auth/presentation/auth_controller.dart';
 import '../../../auth/presentation/auth_text.dart';
@@ -144,12 +148,14 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
 
   @override
   void dispose() {
+    unawaited(keepScreenOn(false));
     super.dispose();
   }
 
   @override
   void initState() {
     super.initState();
+    unawaited(keepScreenOn(true));
     _load();
   }
 
@@ -462,15 +468,22 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
           _error is ApiException && (_error as ApiException).status == 404;
       return Scaffold(
         appBar: AppBar(),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(32),
-            child: Text(
-              gone ? l.recipeGone : errorText(l, _error ?? 'unknown'),
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ),
+        body: gone
+            ? Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Text(l.recipeGone, textAlign: TextAlign.center),
+                ),
+              )
+            : LoadView(
+                loading: false,
+                error: _error,
+                onReload: () {
+                  setState(() => _loading = true);
+                  return _load();
+                },
+                child: null,
+              ),
       );
     }
 
@@ -590,21 +603,18 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
             ),
           ),
         if (recipe.canEdit)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(spaceM, spaceS, spaceM, 0),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              child: ActionChip(
-                avatar: Icon(visibilityIcon(recipe.visibility), size: 18),
-                label: Text(switch (recipe.visibility) {
-                  RecipeVisibility.private => l.visPrivate,
-                  RecipeVisibility.family => l.visFamily,
-                  RecipeVisibility.public => l.visPublic,
-                }),
-                tooltip: l.visTitle,
-                onPressed: () => _visibility(recipe),
-              ),
-            ),
+          // The same row as a saved place's header.
+          ListTile(
+            key: const ValueKey('recipe-visibility-line'),
+            dense: true,
+            leading: Icon(visibilityIcon(recipe.visibility)),
+            title: Text(switch (recipe.visibility) {
+              RecipeVisibility.private => l.visPrivate,
+              RecipeVisibility.family => l.visFamily,
+              RecipeVisibility.public => l.visPublic,
+            }),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => _visibility(recipe),
           ),
         if (recipe.hidden)
           ListTile(
@@ -708,12 +718,18 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
               ],
             ),
           ),
-          subtitle: i.optional || i.myBrand != null || i.pick != null
+          subtitle:
+              i.note != null ||
+                  i.optional ||
+                  i.myBrand != null ||
+                  i.pick != null
               ? Padding(
                   padding: const EdgeInsets.only(top: 4),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (i.note case final note?)
+                        Text(note, style: TextStyle(color: nb.inkSoft)),
                       if (i.pick case final p?) ...pickLines(context, p),
                       Wrap(
                         spacing: spaceXs,
@@ -869,7 +885,7 @@ class _Loading extends StatelessWidget {
   );
 }
 
-/// The lock, people or globe of a visibility (recipe chip and sheet).
+/// The lock, people or globe of a visibility (recipe row and sheet).
 IconData visibilityIcon(RecipeVisibility v) => switch (v) {
   RecipeVisibility.private => Icons.lock_outline,
   RecipeVisibility.family => Icons.people_outline,

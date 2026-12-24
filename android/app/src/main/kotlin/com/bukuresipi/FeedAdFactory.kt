@@ -16,8 +16,8 @@ import kotlin.math.max
 /**
  * The Home feed's ad card (factory id "feedCard", lib/features/home/presentation/widgets/feed_ad.dart). Flutter
  * cannot draw an AdMob native ad, so this copies FeedCard natively: the app passes its theme colours, text sizes and
- * the "Ad" label in customOptions. shortcut: system sans-serif, not the app's Familjen Grotesk (google_fonts downloads
- * it at run time; Android would need the font bundled in res/font) - bundle it if the difference shows.
+ * the "Ad" label in customOptions. shortcut: system sans-serif, not the app's Familjen Grotesk (bundled in
+ * assets/fonts for Flutter; a native view needs its own copy in res/font) - add it if the difference shows.
  */
 class FeedAdFactory(private val context: Context) : NativeAdFactory {
     override fun createNativeAd(ad: NativeAd, options: MutableMap<String, Any>?): NativeAdView {

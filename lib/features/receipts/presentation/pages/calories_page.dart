@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -264,21 +264,24 @@ class _Header extends StatelessWidget {
                 style: text.bodySmall?.copyWith(color: nb.inkSoft),
               ),
             ),
-          const SizedBox(height: 12),
-          Align(
-            alignment: Alignment.centerRight,
-            child: PillSwitch<int>(
-              value: range,
-              expand: false,
-              onChanged: onRange,
-              options: [
-                (7, Text(l.caloriesDays7), null),
-                (30, Text(l.caloriesDays30), null),
-              ],
+          // A blank chart says nothing. Only the longest range hides it: a quiet week must keep the way back to 30.
+          if (range < 30 || days.days.any((d) => d.eatenKcal > 0)) ...[
+            const SizedBox(height: 12),
+            Align(
+              alignment: Alignment.centerRight,
+              child: PillSwitch<int>(
+                value: range,
+                expand: false,
+                onChanged: onRange,
+                options: [
+                  (7, Text(l.caloriesDays7), null),
+                  (30, Text(l.caloriesDays30), null),
+                ],
+              ),
             ),
-          ),
-          const SizedBox(height: 8),
-          CalorieChart(days: days.days, target: target),
+            const SizedBox(height: 8),
+            CalorieChart(days: days.days, target: target),
+          ],
           // The chart draws kcal; the range's carbs/protein/fat as a day's average, over the days whose lines all
           // have numbers (a partial day would pull the average down).
           if ([

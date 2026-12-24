@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -60,6 +60,7 @@ class _NearbySheetState extends State<NearbySheet> {
   Future<void> _report() => showBaseSheet<void>(
     context,
     floating: false,
+    draggable: false,
     builder: (_) => PlaceReportSheet(
       subject: ReportSubject.fromNearby(widget.place),
       onSubmit: (draft) => context.read<PlacesController>().report(draft),
@@ -185,7 +186,7 @@ class _NearbySheetState extends State<NearbySheet> {
                 ),
               ),
               ListTile(
-                leading: Icon(Icons.star_outline_rounded, color: nb.kunyit),
+                leading: Icon(Icons.star_outline_rounded, color: nb.kunyitInk),
                 title: RatingLine(
                   rating: p.rating,
                   onTap: () => context.push('/branches/${p.branchId}/reviews'),

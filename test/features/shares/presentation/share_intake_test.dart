@@ -488,4 +488,34 @@ void main() {
       expect(offline.added, isEmpty);
     });
   });
+
+  test('two shared together, the first refused: said at the end, Try again sends that one', () async {
+    final intake = await start();
+    shares.error = const ApiException(ApiException.network);
+    intake.addListener(() {
+      if (intake.current?.value == 'https://b.com/2') shares.error = null;
+    });
+    await share([
+      const Incoming.url('https://a.com/1'),
+      const Incoming.url('https://b.com/2'),
+    ]);
+    expect(shares.sent, ['link:https://b.com/2']);
+    expect(intake.state, isA<ShareFailed>());
+    expect(intake.current?.value, 'https://a.com/1');
+    intake.retry();
+    await Future<void>.delayed(Duration.zero);
+    expect(shares.sent, ['link:https://b.com/2', 'link:https://a.com/1']);
+    expect(intake.state, isA<ShareAccepted>());
+  });
+
+  test('a screenshot sent instead of a refused link ends accepted', () async {
+    final intake = await start();
+    shares.error = const ApiException('story_link', status: 422);
+    await share([const Incoming.text('https://www.instagram.com/stories/a/1')]);
+    expect(intake.state, isA<ShareFailed>());
+    shares.error = null;
+    intake.add(const Incoming.image('/tmp/shot.jpg'));
+    await Future<void>.delayed(Duration.zero);
+    expect(intake.state, isA<ShareAccepted>());
+  });
 }

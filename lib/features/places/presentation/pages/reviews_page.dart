@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/widgets/base.dart';
 
@@ -108,6 +108,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
     await showBaseSheet<bool>(
       context,
       floating: false,
+      draggable: false,
       builder: (_) => ReviewSheet(
         initialStars: page.rating.mine ?? 5,
         initialText: own?.text,
@@ -157,6 +158,7 @@ class _ReviewsPageState extends State<ReviewsPage> {
     final reported = await showBaseSheet<bool>(
       context,
       floating: false,
+      draggable: false,
       builder: (_) => ReportReviewSheet(
         onSubmit: (reason, note) =>
             places.reportReview(review.id, reason, note),
@@ -299,7 +301,7 @@ class _ReviewCard extends StatelessWidget {
     final date = MaterialLocalizations.of(context)
         .formatShortDate(review.createdAt.toLocal());
     return NotebookRow(
-      mark: Icon(Icons.star_rounded, size: 18, color: nb.kunyit),
+      mark: Icon(Icons.star_rounded, size: 18, color: nb.kunyitInk),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -351,7 +353,7 @@ class _ReviewCard extends StatelessWidget {
                       ? Icons.star_rounded
                       : Icons.star_outline_rounded,
                   size: 16,
-                  color: n <= review.stars ? nb.kunyit : nb.inkSoft,
+                  color: n <= review.stars ? nb.kunyitInk : nb.inkSoft,
                 ),
               if (review.hidden)
                 Padding(

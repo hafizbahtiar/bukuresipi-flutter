@@ -1,6 +1,6 @@
 import 'package:bukuresipi_flutter/core/theme/app_theme_constant.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/widgets/map_sheet.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// A 400 x 800 map with the sheet on it; [shown] / [showClose] as the map page passes them.

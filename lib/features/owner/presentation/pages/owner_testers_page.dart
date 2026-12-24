@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/widgets/base.dart';
 
@@ -205,7 +205,7 @@ class _EmailStatus extends StatelessWidget {
       ),
       'opened' ||
       'clicked' => (Icons.drafts_outlined, l.emailOpened, nb.pandanDeep),
-      'delivery_delayed' => (Icons.schedule, l.emailDelayed, nb.kunyit),
+      'delivery_delayed' => (Icons.schedule, l.emailDelayed, nb.kunyitInk),
       'bounced' => (Icons.error_outline, l.emailBounced, nb.margin),
       'complained' => (Icons.report_outlined, l.emailComplained, nb.margin),
       'sent' => (Icons.outgoing_mail, l.emailSent, nb.inkSoft),

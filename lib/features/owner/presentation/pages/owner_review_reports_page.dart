@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_theme.dart';
@@ -227,7 +227,7 @@ class _ReviewReportRow extends StatelessWidget {
                       ? Icons.star_rounded
                       : Icons.star_outline_rounded,
                   size: 16,
-                  color: n <= group.stars ? nb.kunyit : nb.inkSoft,
+                  color: n <= group.stars ? nb.kunyitInk : nb.inkSoft,
                 ),
               if (group.hidden)
                 Padding(

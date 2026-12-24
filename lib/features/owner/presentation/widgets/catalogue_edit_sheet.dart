@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
@@ -82,6 +82,26 @@ class _CatalogueEditSheetState extends State<CatalogueEditSheet> {
   final _ingredient = TextEditingController();
   final _size = TextEditingController();
   final _unit = TextEditingController();
+  late final _texts = [
+    _name,
+    _maker,
+    _country,
+    _brand,
+    _ingredient,
+    _size,
+    _unit,
+  ];
+
+  /// The fields as the sheet first showed them, for [_dirty].
+  late String _shown;
+  String get _typed => _texts.map((c) => c.text).join('\n');
+
+  bool _dirty() =>
+      !_busy &&
+      (_typed != _shown ||
+          _photoPath != null ||
+          _photoUrl != null ||
+          _photoRemoved);
   List<CatalogueMaker> _makers = const [];
   List<CatalogueBrand> _brands = const [];
   List<String> _suggested = const [];
@@ -116,6 +136,7 @@ class _CatalogueEditSheetState extends State<CatalogueEditSheet> {
       _fillFrom.text = widget.initialName ?? '';
       _ingredient.text = widget.initialIngredient ?? '';
     }
+    _shown = _typed;
     _loadPickers();
     // "New brand: X. Added when you save." shows only while no brand is picked.
     _brand.addListener(() => setState(() {}));
@@ -154,6 +175,7 @@ class _CatalogueEditSheetState extends State<CatalogueEditSheet> {
     _taken = false;
     _unknown = false;
     _show(p);
+    _shown = _typed;
   });
 
   Future<void> _loadPickers() async {
@@ -286,15 +308,7 @@ class _CatalogueEditSheetState extends State<CatalogueEditSheet> {
   void dispose() {
     _debounce?.cancel();
     _fillFrom.dispose();
-    for (final c in [
-      _name,
-      _maker,
-      _country,
-      _brand,
-      _ingredient,
-      _size,
-      _unit,
-    ]) {
+    for (final c in _texts) {
       c.dispose();
     }
     super.dispose();
@@ -600,230 +614,234 @@ class _CatalogueEditSheetState extends State<CatalogueEditSheet> {
       CatalogueKind.brands => l.catalogueBrands,
       CatalogueKind.makers => l.catalogueMakers,
     };
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(spaceM),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Text(
-            _row == null ? '${l.catalogueAdd}: $title' : title,
-            style: text.titleMedium,
-          ),
-          if (widget.kind == CatalogueKind.products) ...[
-            gap,
-            TextField(
-              key: const ValueKey('catalogue-fill'),
-              controller: _fillFrom,
-              keyboardType: TextInputType.url,
-              decoration: InputDecoration(
-                labelText: l.catalogueFillFrom,
-                suffixIcon: IconButton(
-                  key: const ValueKey('catalogue-scan'),
-                  tooltip: l.catalogueScan,
-                  icon: const Icon(Icons.qr_code_scanner),
-                  onPressed: _filling ? null : _scan,
-                ),
-                helperText: _fill == null
-                    ? l.catalogueFillHint
-                    : l.catalogueFillSource(
-                        Uri.tryParse(_fill!.source)?.host ?? _fill!.source,
-                      ),
-                helperMaxLines: 2,
-              ),
-              onSubmitted: (_) => _fillProduct(),
+    return UnsavedGuard(
+      dirty: _dirty,
+      fields: _texts,
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(spaceM),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Text(
+              _row == null ? '${l.catalogueAdd}: $title' : title,
+              style: text.titleMedium,
             ),
-            const SizedBox(height: spaceXs),
-            Align(
-              alignment: Alignment.centerRight,
-              child: AiButton(
-                key: const ValueKey('catalogue-fill-go'),
-                label: l.catalogueFill,
-                busy: _filling,
-                onPressed: _fillProduct,
-              ),
-            ),
-            if (_fill?.similar
-                    .where((p) => p.id != (_row as CatalogueProduct?)?.id)
-                    .toList()
-                case final similar? when similar.isNotEmpty) ...[
+            if (widget.kind == CatalogueKind.products) ...[
               gap,
-              Text(l.catalogueSimilar),
-              for (final p in similar)
-                BaseTile(
-                  key: ValueKey('catalogue-similar-${p.id}'),
-                  style: TileStyle.plain,
-                  dense: true,
-                  title: p.name,
-                  subtitle: [
-                    ?p.brand,
-                    if (p.size != null)
-                      '${_sizeText(p.size)} ${p.unit ?? ''}'.trim(),
-                  ].join(' · '),
-                  trailing: const Icon(Icons.edit_outlined),
-                  onTap: () => _editInstead(p),
+              TextField(
+                key: const ValueKey('catalogue-fill'),
+                controller: _fillFrom,
+                keyboardType: TextInputType.url,
+                decoration: InputDecoration(
+                  labelText: l.catalogueFillFrom,
+                  suffixIcon: IconButton(
+                    key: const ValueKey('catalogue-scan'),
+                    tooltip: l.catalogueScan,
+                    icon: const Icon(Icons.qr_code_scanner),
+                    onPressed: _filling ? null : _scan,
+                  ),
+                  helperText: _fill == null
+                      ? l.catalogueFillHint
+                      : l.catalogueFillSource(
+                          Uri.tryParse(_fill!.source)?.host ?? _fill!.source,
+                        ),
+                  helperMaxLines: 2,
                 ),
-            ],
-          ],
-          gap,
-          TextField(
-            key: const ValueKey('catalogue-name'),
-            controller: _name,
-            textCapitalization: TextCapitalization.words,
-            decoration: InputDecoration(
-              labelText: l.catalogueName,
-              errorText: _taken ? l.catalogueTaken : null,
-            ),
-            onChanged: (_) => setState(() => _taken = false),
-          ),
-          if (widget.kind == CatalogueKind.brands) ...[
-            gap,
-            PickerField(
-              controller: _maker,
-              label: l.catalogueMaker,
-              options: [l.catalogueNone, for (final m in _makers) m.name],
-            ),
-            gap,
-            PickerField(
-              controller: _country,
-              label: l.catalogueCountry,
-              options: [l.catalogueNone, ...widget.countries],
-              allowTyped: true,
-            ),
-            gap,
-            _photoField(l),
-            const SizedBox(height: spaceXs),
-            Align(
-              alignment: Alignment.centerRight,
-              child: AiButton(
-                key: const ValueKey('catalogue-photo-search'),
-                label: l.catalogueLogoSearch,
-                busy: _searching,
-                onPressed: _busy ? null : _searchPhoto,
+                onSubmitted: (_) => _fillProduct(),
               ),
-            ),
-            if (_candidates.isNotEmpty) ...[gap, _candidateGrid()],
-          ],
-          if (widget.kind == CatalogueKind.products) ...[
-            gap,
-            _photoField(l),
-            // Added with the product on Save, unless the owner picks another brand.
-            if (_fill case final f?
-                when f.brandIsNew &&
-                    !_brandAdded &&
-                    _orNull(_brand) == null) ...[
-              gap,
-              Text(l.catalogueNewBrand(f.brand!)),
-              if (f.maker case final m?)
-                Text(
-                  l.catalogueMadeBy(
-                    m.country == null ? m.name : '${m.name}, ${m.country}',
-                    Uri.tryParse(m.source)?.host ?? m.source,
-                  ),
-                  style: text.bodySmall?.copyWith(
-                    color: Notebook.of(context).inkSoft,
-                  ),
+              const SizedBox(height: spaceXs),
+              Align(
+                alignment: Alignment.centerRight,
+                child: AiButton(
+                  key: const ValueKey('catalogue-fill-go'),
+                  label: l.catalogueFill,
+                  busy: _filling,
+                  onPressed: _fillProduct,
                 ),
+              ),
+              if (_fill?.similar
+                      .where((p) => p.id != (_row as CatalogueProduct?)?.id)
+                      .toList()
+                  case final similar? when similar.isNotEmpty) ...[
+                gap,
+                Text(l.catalogueSimilar),
+                for (final p in similar)
+                  BaseTile(
+                    key: ValueKey('catalogue-similar-${p.id}'),
+                    style: TileStyle.plain,
+                    dense: true,
+                    title: p.name,
+                    subtitle: [
+                      ?p.brand,
+                      if (p.size != null)
+                        '${_sizeText(p.size)} ${p.unit ?? ''}'.trim(),
+                    ].join(' · '),
+                    trailing: const Icon(Icons.edit_outlined),
+                    onTap: () => _editInstead(p),
+                  ),
+              ],
             ],
             gap,
-            PickerField(
-              controller: _brand,
-              label: l.catalogueBrand,
-              options: [l.catalogueNone, for (final b in _brands) b.name],
-            ),
-            gap,
             TextField(
-              key: const ValueKey('catalogue-ingredient'),
-              controller: _ingredient,
+              key: const ValueKey('catalogue-name'),
+              controller: _name,
+              textCapitalization: TextCapitalization.words,
               decoration: InputDecoration(
-                labelText: l.catalogueIngredient,
-                errorText: _unknown ? l.catalogueUnknown : null,
-                // The AI named it; the owner can still change it.
-                suffixIcon:
-                    _fill?.aiIngredient == true &&
-                        _ingredient.text == _fill!.ingredient
-                    ? const Padding(
-                        padding: EdgeInsets.all(spaceS),
-                        child: AiBadge(),
-                      )
-                    : null,
-                errorMaxLines: 3,
+                labelText: l.catalogueName,
+                errorText: _taken ? l.catalogueTaken : null,
               ),
-              onChanged: _findIngredient,
+              onChanged: (_) => setState(() => _taken = false),
             ),
-            if (_suggested.isNotEmpty)
-              Wrap(
-                spacing: spaceXs,
-                children: [
-                  for (final s in _suggested)
-                    ActionChip(
-                      label: Text(s),
-                      onPressed: () => setState(() {
-                        _ingredient.text = s;
-                        _suggested = const [];
-                        _unknown = false;
-                      }),
+            if (widget.kind == CatalogueKind.brands) ...[
+              gap,
+              PickerField(
+                controller: _maker,
+                label: l.catalogueMaker,
+                options: [l.catalogueNone, for (final m in _makers) m.name],
+              ),
+              gap,
+              PickerField(
+                controller: _country,
+                label: l.catalogueCountry,
+                options: [l.catalogueNone, ...widget.countries],
+                allowTyped: true,
+              ),
+              gap,
+              _photoField(l),
+              const SizedBox(height: spaceXs),
+              Align(
+                alignment: Alignment.centerRight,
+                child: AiButton(
+                  key: const ValueKey('catalogue-photo-search'),
+                  label: l.catalogueLogoSearch,
+                  busy: _searching,
+                  onPressed: _busy ? null : _searchPhoto,
+                ),
+              ),
+              if (_candidates.isNotEmpty) ...[gap, _candidateGrid()],
+            ],
+            if (widget.kind == CatalogueKind.products) ...[
+              gap,
+              _photoField(l),
+              // Added with the product on Save, unless the owner picks another brand.
+              if (_fill case final f?
+                  when f.brandIsNew &&
+                      !_brandAdded &&
+                      _orNull(_brand) == null) ...[
+                gap,
+                Text(l.catalogueNewBrand(f.brand!)),
+                if (f.maker case final m?)
+                  Text(
+                    l.catalogueMadeBy(
+                      m.country == null ? m.name : '${m.name}, ${m.country}',
+                      Uri.tryParse(m.source)?.host ?? m.source,
                     ),
+                    style: text.bodySmall?.copyWith(
+                      color: Notebook.of(context).inkSoft,
+                    ),
+                  ),
+              ],
+              gap,
+              PickerField(
+                controller: _brand,
+                label: l.catalogueBrand,
+                options: [l.catalogueNone, for (final b in _brands) b.name],
+              ),
+              gap,
+              TextField(
+                key: const ValueKey('catalogue-ingredient'),
+                controller: _ingredient,
+                decoration: InputDecoration(
+                  labelText: l.catalogueIngredient,
+                  errorText: _unknown ? l.catalogueUnknown : null,
+                  // The AI named it; the owner can still change it.
+                  suffixIcon:
+                      _fill?.aiIngredient == true &&
+                          _ingredient.text == _fill!.ingredient
+                      ? const Padding(
+                          padding: EdgeInsets.all(spaceS),
+                          child: AiBadge(),
+                        )
+                      : null,
+                  errorMaxLines: 3,
+                ),
+                onChanged: _findIngredient,
+              ),
+              if (_suggested.isNotEmpty)
+                Wrap(
+                  spacing: spaceXs,
+                  children: [
+                    for (final s in _suggested)
+                      ActionChip(
+                        label: Text(s),
+                        onPressed: () => setState(() {
+                          _ingredient.text = s;
+                          _suggested = const [];
+                          _unknown = false;
+                        }),
+                      ),
+                  ],
+                ),
+              gap,
+              Row(
+                children: [
+                  Expanded(
+                    child: TextField(
+                      key: const ValueKey('catalogue-size'),
+                      controller: _size,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [
+                        FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+                      ],
+                      decoration: InputDecoration(labelText: l.catalogueSize),
+                    ),
+                  ),
+                  const SizedBox(width: spaceS),
+                  Expanded(
+                    child: PickerField(
+                      controller: _unit,
+                      label: l.catalogueUnit,
+                      options: [l.catalogueNone, ...widget.units],
+                      allowTyped: true,
+                    ),
+                  ),
                 ],
               ),
-            gap,
-            Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    key: const ValueKey('catalogue-size'),
-                    controller: _size,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
+            ],
+            const SizedBox(height: spaceM),
+            ListenableBuilder(
+              listenable: _name,
+              builder: (_, _) => PanelActions(
+                children: [
+                  if (_row != null)
+                    BusyButton(
+                      key: const ValueKey('catalogue-delete'),
+                      icon: Icons.delete_outline,
+                      label: l.delete,
+                      busyLabel: l.delete,
+                      busy: _deleting,
+                      kind: BusyButtonKind.danger,
+                      onPressed: _busy ? null : _delete,
                     ),
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
-                    ],
-                    decoration: InputDecoration(labelText: l.catalogueSize),
+                  BusyButton(
+                    key: const ValueKey('catalogue-save'),
+                    icon: Icons.check,
+                    label: l.save,
+                    busyLabel: l.ownerSaving,
+                    busy: _busy && !_deleting,
+                    kind: BusyButtonKind.filled,
+                    onPressed: _busy || _name.text.trim().length < 2
+                        ? null
+                        : _save,
                   ),
-                ),
-                const SizedBox(width: spaceS),
-                Expanded(
-                  child: PickerField(
-                    controller: _unit,
-                    label: l.catalogueUnit,
-                    options: [l.catalogueNone, ...widget.units],
-                    allowTyped: true,
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ],
-          const SizedBox(height: spaceM),
-          ListenableBuilder(
-            listenable: _name,
-            builder: (_, _) => PanelActions(
-              children: [
-                if (_row != null)
-                  BusyButton(
-                    key: const ValueKey('catalogue-delete'),
-                    icon: Icons.delete_outline,
-                    label: l.delete,
-                    busyLabel: l.delete,
-                    busy: _deleting,
-                    kind: BusyButtonKind.danger,
-                    onPressed: _busy ? null : _delete,
-                  ),
-                BusyButton(
-                  key: const ValueKey('catalogue-save'),
-                  icon: Icons.check,
-                  label: l.save,
-                  busyLabel: l.ownerSaving,
-                  busy: _busy && !_deleting,
-                  kind: BusyButtonKind.filled,
-                  onPressed: _busy || _name.text.trim().length < 2
-                      ? null
-                      : _save,
-                ),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

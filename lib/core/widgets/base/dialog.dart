@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../l10n/gen/app_localizations.dart';
 import '../../theme/app_theme.dart';
@@ -87,4 +87,44 @@ Future<bool> showBaseDialog(
         ),
       ) ??
       false;
+}
+
+/// Asks before back (or a tap outside a sheet) drops what was typed. [dirty] is read again on every change of
+/// [fields] and every rebuild; false while saving. A sheet also needs `draggable: false` (see showBaseSheet).
+class UnsavedGuard extends StatelessWidget {
+  const UnsavedGuard({
+    super.key,
+    required this.dirty,
+    this.fields = const [],
+    required this.child,
+  });
+
+  final bool Function() dirty;
+  final List<Listenable> fields;
+  final Widget child;
+
+  Future<void> _ask(BuildContext context) async {
+    final l = AppLocalizations.of(context);
+    final navigator = Navigator.of(context);
+    final sure = await showBaseDialog(
+      context,
+      message: l.discardAsk,
+      tone: DialogTone.danger,
+      confirmLabel: l.discardOk,
+    );
+    if (sure && context.mounted) navigator.pop();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge(fields),
+    child: child,
+    builder: (context, child) => PopScope(
+      canPop: !dirty(),
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _ask(context);
+      },
+      child: child!,
+    ),
+  );
 }

@@ -6,7 +6,8 @@ import 'dart:io';
 import 'package:firebase_analytics/firebase_analytics.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -52,6 +53,14 @@ import 'features/shares/presentation/share_intake.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // The bundled fonts' licence asks to be carried with them (Credits > licences).
+  LicenseRegistry.addLicense(() async* {
+    for (final font in ['Caveat', 'FamiljenGrotesk']) {
+      yield LicenseEntryWithLineBreaks([
+        font,
+      ], await rootBundle.loadString('assets/fonts/OFL-$font.txt'));
+    }
+  });
   final prefs = await SharedPreferences.getInstance();
   final info = await PackageInfo.fromPlatform();
   final tokens = SecureTokenStore();

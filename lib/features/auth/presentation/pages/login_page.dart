@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../shares/presentation/share_intake.dart';
 import '../auth_controller.dart';
 import '../auth_text.dart';
 import '../widgets/auth_cover.dart';
@@ -56,7 +57,10 @@ class _LoginPageState extends State<LoginPage> {
     final family = Theme.of(context).textTheme.bodyMedium?.fontFamily;
     return AuthCover(
       kicker: l.loginTitle,
-      subtitle: l.loginSubtitle,
+      // A share brought them here: say so, it goes out once they are in.
+      subtitle: context.watch<ShareIntake?>()?.state is ShareWaitingForLogin
+          ? l.shareWaitingLogin
+          : l.loginSubtitle,
       bottomAligned: true,
       top: const CoverBrand(),
       footer: CoverLink(
@@ -87,7 +91,7 @@ class _LoginPageState extends State<LoginPage> {
                   textInputAction: TextInputAction.done,
                   autofillHints: const [AutofillHints.password],
                   validator: (v) =>
-                      (v ?? '').isEmpty ? l.errInvalidCredentials : null,
+                      (v ?? '').isEmpty ? l.errPasswordEmpty : null,
                   onSubmitted: (_) => _submit(),
                 ),
                 Align(
@@ -163,67 +167,73 @@ class _CoverFieldState extends State<_CoverField> {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final family = Theme.of(context).textTheme.bodyMedium?.fontFamily;
-    final underline = BorderSide(color: Notebook.light.rule, width: 1.2);
+    final underline = BorderSide(color: Notebook.light.edge, width: 1.2);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          widget.label.toUpperCase(),
-          style: TextStyle(
-            fontSize: 10.5,
-            letterSpacing: 1.2,
-            fontWeight: FontWeight.w800,
-            color: Notebook.light.inkSoft,
+        // Read out with the field below, not on its own.
+        ExcludeSemantics(
+          child: Text(
+            widget.label.toUpperCase(),
+            style: TextStyle(
+              fontSize: 10.5,
+              letterSpacing: 1.2,
+              fontWeight: FontWeight.w800,
+              color: Notebook.light.inkSoft,
+            ),
           ),
         ),
         const SizedBox(height: 2),
-        TextFormField(
-          controller: widget.controller,
-          obscureText: _hidden,
-          keyboardType: widget.keyboardType,
-          textInputAction: widget.textInputAction,
-          autofillHints: widget.autofillHints,
-          autocorrect: false,
-          enableSuggestions: !widget.obscure,
-          validator: widget.validator,
-          onFieldSubmitted: widget.onSubmitted,
-          style: TextStyle(
-            fontFamily: family,
-            fontSize: 16,
-            fontWeight: FontWeight.w500,
-            color: Notebook.light.ink,
-          ),
-          cursorColor: Notebook.light.pandan,
-          decoration: InputDecoration(
-            isDense: false,
-            filled: false,
-            errorMaxLines: 2,
-            contentPadding: EdgeInsets.zero,
-            border: UnderlineInputBorder(borderSide: underline),
-            enabledBorder: UnderlineInputBorder(borderSide: underline),
-            focusedBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: Notebook.light.pandan, width: 2),
-            ),
-            errorStyle: TextStyle(
+        Semantics(
+          label: widget.label,
+          child: TextFormField(
+            controller: widget.controller,
+            obscureText: _hidden,
+            keyboardType: widget.keyboardType,
+            textInputAction: widget.textInputAction,
+            autofillHints: widget.autofillHints,
+            autocorrect: false,
+            enableSuggestions: !widget.obscure,
+            validator: widget.validator,
+            onFieldSubmitted: widget.onSubmitted,
+            style: TextStyle(
               fontFamily: family,
-              fontSize: 11,
-              height: 1.2,
-              color: Notebook.light.margin,
+              fontSize: 16,
+              fontWeight: FontWeight.w500,
+              color: Notebook.light.ink,
             ),
-            suffixIcon: widget.obscure
-                ? IconButton(
-                    tooltip: _hidden ? l.showPassword : l.hidePassword,
-                    icon: Icon(
-                      _hidden
-                          ? Icons.visibility_outlined
-                          : Icons.visibility_off_outlined,
-                      size: 20,
-                      color: Notebook.light.inkSoft,
-                    ),
-                    visualDensity: VisualDensity.standard,
-                    onPressed: () => setState(() => _hidden = !_hidden),
-                  )
-                : null,
+            cursorColor: Notebook.light.pandan,
+            decoration: InputDecoration(
+              isDense: false,
+              filled: false,
+              errorMaxLines: 2,
+              contentPadding: EdgeInsets.zero,
+              border: UnderlineInputBorder(borderSide: underline),
+              enabledBorder: UnderlineInputBorder(borderSide: underline),
+              focusedBorder: UnderlineInputBorder(
+                borderSide: BorderSide(color: Notebook.light.pandan, width: 2),
+              ),
+              errorStyle: TextStyle(
+                fontFamily: family,
+                fontSize: 11,
+                height: 1.2,
+                color: Notebook.light.errorInk,
+              ),
+              suffixIcon: widget.obscure
+                  ? IconButton(
+                      tooltip: _hidden ? l.showPassword : l.hidePassword,
+                      icon: Icon(
+                        _hidden
+                            ? Icons.visibility_outlined
+                            : Icons.visibility_off_outlined,
+                        size: 20,
+                        color: Notebook.light.inkSoft,
+                      ),
+                      visualDensity: VisualDensity.standard,
+                      onPressed: () => setState(() => _hidden = !_hidden),
+                    )
+                  : null,
+            ),
           ),
         ),
       ],

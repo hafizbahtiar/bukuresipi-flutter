@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -13,6 +13,8 @@ import '../../../../core/widgets/notebook.dart';
 import '../../../../core/widgets/wide_page.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../family/presentation/family_controller.dart';
+import '../../../home/presentation/add_sheet.dart';
+import '../../../home/presentation/widgets/feed_empty.dart';
 import '../../../recipes/domain/recipe.dart';
 import '../../../recipes/presentation/recipes_controller.dart';
 import '../../../shares/presentation/recent_shares.dart';
@@ -490,7 +492,25 @@ class _PlacesListPageState extends State<PlacesListPage> {
         bookRecipes.isEmpty &&
         nearby.isEmpty &&
         inbox.isEmpty) {
-      lines = [_Note(text: widget.savedOnly ? l.savedEmpty : l.homeEmpty)];
+      lines = [
+        const SizedBox(height: spaceM),
+        FeedEmpty(
+          key: const ValueKey('saved-empty'),
+          icon: Icons.bookmark_border,
+          title: l.feedEmptyTitle,
+          body: widget.savedOnly ? l.savedEmpty : l.homeEmpty,
+          primary: (
+            Icons.ios_share_rounded,
+            l.feedEmptyShare,
+            () => showAddSheet(context),
+          ),
+          secondary: (
+            Icons.map_outlined,
+            l.feedEmptyMap,
+            () => context.push('/map'),
+          ),
+        ),
+      ];
     } else {
       // One list, newest first: a shop icon = a place, a book icon = a recipe.
       final items = <(DateTime, Widget)>[
@@ -625,7 +645,7 @@ class PlaceTile extends StatelessWidget {
       mark: Icon(
         Icons.storefront,
         size: 20,
-        color: pinned ? nb.pandan : nb.kunyit,
+        color: pinned ? nb.pandan : nb.kunyitInk,
       ),
       onTap: onOpen != null
           ? () => onOpen!(

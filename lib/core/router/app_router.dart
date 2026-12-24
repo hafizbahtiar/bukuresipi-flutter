@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' show LatLng;
 
@@ -99,6 +99,14 @@ String? redirectFor(
       }
       return null;
   }
+}
+
+/// Opens [path] for something that arrives by itself (a share, a tapped push). The page on top may be a half-filled
+/// form: go() would drop it without its UnsavedGuard asking, so [path] opens over it instead.
+void openOver(GoRouter router, String path) {
+  final top = router.routerDelegate.navigatorKey.currentState;
+  if (top == null || !top.canPop()) return router.go(path);
+  if (router.state.uri.path != path) router.push(path);
 }
 
 GoRouter buildRouter(

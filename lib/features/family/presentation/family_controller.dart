@@ -13,6 +13,7 @@ class FamilyController extends ChangeNotifier {
   Family? _family;
   bool _loaded = false;
   int _generation = 0;
+  String? _error;
 
   Family? get family => _family;
   bool get inFamily => _family != null;
@@ -20,9 +21,13 @@ class FamilyController extends ChangeNotifier {
   /// False until the first load finished.
   bool get loaded => _loaded;
 
+  /// ApiException code of the last failed load: with no [family], whether there is one is not known.
+  String? get error => _error;
+
   void clear() {
     _generation++;
     _family = null;
+    _error = null;
     _loaded = false;
     notifyListeners();
   }
@@ -34,8 +39,10 @@ class FamilyController extends ChangeNotifier {
       final f = await _repo.get();
       if (generation != _generation) return;
       _family = f;
-    } on ApiException {
+      _error = null;
+    } on ApiException catch (e) {
       if (generation != _generation) return;
+      _error = e.code;
     }
     _loaded = true;
     notifyListeners();
@@ -43,6 +50,7 @@ class FamilyController extends ChangeNotifier {
 
   void _set(Family? f) {
     _family = f;
+    _error = null;
     _loaded = true;
     notifyListeners();
   }

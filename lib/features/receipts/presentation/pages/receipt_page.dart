@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:image_picker/image_picker.dart';
@@ -69,6 +69,9 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
 
   final _total = TextEditingController();
   DateTime? _at;
+  // As the read filled them in: what the user changed is lost on leaving.
+  String _readTotal = '';
+  DateTime? _readAt;
   String? _branchId; // a place picked by the user, when the read found none
   String? _branchName;
   bool _saving = false;
@@ -202,6 +205,8 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
           if (r.totalSen case final sen?) {
             _total.text = rm(sen).replaceFirst('RM ', '');
           }
+          _readTotal = _total.text;
+          _readAt = _at;
         }
         // Fetched once: the scan while reading, then the preview while checking.
         if (r.hasImage && (r.reading || r.inReview)) {
@@ -403,6 +408,13 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
+    final ok = await showBaseDialog(
+      context,
+      message: l.receiptDeleteAsk,
+      tone: DialogTone.danger,
+      confirmLabel: l.delete,
+    );
+    if (!ok || !mounted) return;
     try {
       await _repo.remove(widget.id);
       messenger.showSnackBar(SnackBar(content: Text(l.receiptDeleted)));
@@ -411,6 +423,11 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
     }
   }
+
+  bool _dirty() =>
+      !_saving &&
+      (_r?.inReview ?? false) &&
+      (_total.text != _readTotal || _at != _readAt || _branchId != null);
 
   /// The place's page in the book (rating, reviews); null when it is not loaded yet.
   String? _placePath(PlacesController places) {
@@ -448,80 +465,84 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
       Receipt(saved: true) => _saved(context, r),
       _ => _review(context, r),
     };
-    return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 76,
-        title: NotebookTitle(l.addReceipt),
-        actions: [
-          if (r != null && !r.saved)
-            IconButton(
-              tooltip: l.receiptDelete,
-              icon: const Icon(Icons.delete_outline),
-              onPressed: _delete,
-            ),
-        ],
-      ),
-      // Save stays in reach under a long list of lines (and away while splitting).
-      bottomNavigationBar: review && !_split ? _saveBar(context, r) : null,
-      body: canSplit
-          ? Column(
-              children: [
-                // The recipe page's tabs: a sliding pill on the page's paper; only what is under it changes.
-                Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: spaceM,
-                    vertical: spaceXs,
-                  ),
-                  child: PillSwitch<bool>(
-                    key: const ValueKey('receipt-split-switch'),
-                    expand: true,
-                    value: _split,
-                    onChanged: _setSplit,
-                    pages: _pages,
-                    options: [
-                      (
-                        false,
-                        PillLabel(
-                          Icons.receipt_long_outlined,
-                          l.splitTabReceipt,
+    return UnsavedGuard(
+      dirty: _dirty,
+      fields: [_total],
+      child: Scaffold(
+        appBar: AppBar(
+          toolbarHeight: 76,
+          title: NotebookTitle(l.addReceipt),
+          actions: [
+            if (r != null && !r.saved)
+              IconButton(
+                tooltip: l.receiptDelete,
+                icon: const Icon(Icons.delete_outline),
+                onPressed: _delete,
+              ),
+          ],
+        ),
+        // Save stays in reach under a long list of lines (and away while splitting).
+        bottomNavigationBar: review && !_split ? _saveBar(context, r) : null,
+        body: canSplit
+            ? Column(
+                children: [
+                  // The recipe page's tabs: a sliding pill on the page's paper; only what is under it changes.
+                  Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: spaceM,
+                      vertical: spaceXs,
+                    ),
+                    child: PillSwitch<bool>(
+                      key: const ValueKey('receipt-split-switch'),
+                      expand: true,
+                      value: _split,
+                      onChanged: _setSplit,
+                      pages: _pages,
+                      options: [
+                        (
+                          false,
+                          PillLabel(
+                            Icons.receipt_long_outlined,
+                            l.splitTabReceipt,
+                          ),
+                          null,
                         ),
-                        null,
-                      ),
-                      (
-                        true,
-                        PillLabel(Icons.groups_outlined, l.splitTabBill),
-                        null,
-                      ),
-                    ],
+                        (
+                          true,
+                          PillLabel(Icons.groups_outlined, l.splitTabBill),
+                          null,
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-                Expanded(
-                  child: PageView(
-                    controller: _pages,
-                    onPageChanged: (i) => _setSplit(i == 1),
-                    children: [
-                      content,
-                      SplitBill(
-                        receipt: r,
-                        share: widget.share ?? _shareText,
-                        onStop: () {
-                          if (MediaQuery.disableAnimationsOf(context)) {
-                            _pages.jumpToPage(0);
-                          } else {
-                            _pages.animateToPage(
-                              0,
-                              duration: const Duration(milliseconds: 260),
-                              curve: Curves.easeOutCubic,
-                            );
-                          }
-                        },
-                      ),
-                    ],
+                  Expanded(
+                    child: PageView(
+                      controller: _pages,
+                      onPageChanged: (i) => _setSplit(i == 1),
+                      children: [
+                        content,
+                        SplitBill(
+                          receipt: r,
+                          share: widget.share ?? _shareText,
+                          onStop: () {
+                            if (MediaQuery.disableAnimationsOf(context)) {
+                              _pages.jumpToPage(0);
+                            } else {
+                              _pages.animateToPage(
+                                0,
+                                duration: const Duration(milliseconds: 260),
+                                curve: Curves.easeOutCubic,
+                              );
+                            }
+                          },
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
-            )
-          : content,
+                ],
+              )
+            : content,
+      ),
     );
   }
 
@@ -1543,56 +1564,66 @@ class _Items extends StatelessWidget {
             const SizedBox(height: 8),
             for (final (n, i) in items.indexed)
               Padding(
-                padding: const EdgeInsets.symmetric(vertical: 5),
+                padding: EdgeInsets.symmetric(
+                  vertical: onEaten == null ? 5 : 0,
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        if (onEaten != null)
-                          _Tick(
-                            key: (i.quantity ?? 1) > 1
-                                ? null
-                                : ValueKey('eaten-$n'),
-                            item: i,
-                            onChanged: (v) => onEaten!(n, v),
-                          ),
-                        SizedBox(
-                          width: 36,
-                          child: Text(
-                            i.quantity == null ? '' : '${qty(i.quantity!)} ×',
-                            style: text.bodyMedium?.copyWith(color: nb.inkSoft),
-                          ),
-                        ),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(i.name, style: text.bodyMedium),
-                              if (i.kcal != null)
-                                Text(
-                                  [
-                                    l.caloriesKcal('${i.kcal}'),
-                                    if (i.kcalSource == 'ai')
-                                      l.caloriesAiEstimate,
-                                  ].join(' · '),
-                                  style: text.bodySmall?.copyWith(
-                                    color: nb.inkSoft,
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        if (i.amountSen != null)
-                          Text(
-                            rm(i.amountSen!),
-                            style: figures?.copyWith(
-                              color: i.amountSen! < 0 ? nb.pandan : null,
+                    _Line(
+                      item: i,
+                      onEaten: onEaten == null ? null : (v) => onEaten!(n, v),
+                      child: Row(
+                        crossAxisAlignment: onEaten == null
+                            ? CrossAxisAlignment.start
+                            : CrossAxisAlignment.center,
+                        children: [
+                          if (onEaten != null)
+                            _Tick(
+                              key: (i.quantity ?? 1) > 1
+                                  ? null
+                                  : ValueKey('eaten-$n'),
+                              item: i,
+                              onChanged: (v) => onEaten!(n, v),
+                            ),
+                          SizedBox(
+                            width: 36,
+                            child: Text(
+                              i.quantity == null ? '' : '${qty(i.quantity!)} ×',
+                              style: text.bodyMedium?.copyWith(
+                                color: nb.inkSoft,
+                              ),
                             ),
                           ),
-                      ],
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(i.name, style: text.bodyMedium),
+                                if (i.kcal != null)
+                                  Text(
+                                    [
+                                      l.caloriesKcal('${i.kcal}'),
+                                      if (i.kcalSource == 'ai')
+                                        l.caloriesAiEstimate,
+                                    ].join(' · '),
+                                    style: text.bodySmall?.copyWith(
+                                      color: nb.inkSoft,
+                                    ),
+                                  ),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          if (i.amountSen != null)
+                            Text(
+                              rm(i.amountSen!),
+                              style: figures?.copyWith(
+                                color: i.amountSen! < 0 ? nb.pandan : null,
+                              ),
+                            ),
+                        ],
+                      ),
                     ),
                     // Under the whole line, past the tick: inside the name's column it ran off a 360 px phone.
                     if (onEaten != null && (i.quantity ?? 1) > 1)
@@ -1661,6 +1692,34 @@ class _Items extends StatelessWidget {
   }
 }
 
+/// What a tap on a line's tick sets: all of it (the server's cap), or none when all was eaten.
+double _toggled(ReceiptItem i) =>
+    i.eaten >= (i.quantity ?? 1) ? 0 : i.quantity ?? 1;
+
+/// A tickable line: the whole of it is the tick's target, read out as one ("NASI GORENG, RM 24.00, ticked").
+class _Line extends StatelessWidget {
+  const _Line({required this.item, required this.onEaten, required this.child});
+
+  final ReceiptItem item;
+  final ValueChanged<double>? onEaten;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => onEaten == null
+      ? child
+      : MergeSemantics(
+          child: InkWell(
+            onTap: () => onEaten!(_toggled(item)),
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minHeight: kMinInteractiveDimension,
+              ),
+              child: child,
+            ),
+          ),
+        );
+}
+
 /// The same-width checkbox in front of every line: all of it eaten, none, or (dash) some of it.
 class _Tick extends StatelessWidget {
   const _Tick({super.key, required this.item, required this.onChanged});
@@ -1679,7 +1738,7 @@ class _Tick extends StatelessWidget {
         tristate: true,
         value: all ? true : (item.eaten > 0 ? null : false),
         visualDensity: VisualDensity.compact,
-        onChanged: (_) => onChanged(all ? 0 : cap),
+        onChanged: (_) => onChanged(_toggled(item)),
       ),
     );
   }
@@ -1701,7 +1760,7 @@ class _Eaten extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         IconButton(
-          visualDensity: VisualDensity.compact,
+          visualDensity: VisualDensity.standard,
           iconSize: 18,
           tooltip: AppLocalizations.of(context).stepLess,
           onPressed: n > 0 ? () => onChanged((n - 1).toDouble()) : null,
@@ -1714,7 +1773,7 @@ class _Eaten extends StatelessWidget {
           ),
         ),
         IconButton(
-          visualDensity: VisualDensity.compact,
+          visualDensity: VisualDensity.standard,
           iconSize: 18,
           tooltip: AppLocalizations.of(context).stepMore,
           onPressed: n + 1 <= cap ? () => onChanged((n + 1).toDouble()) : null,

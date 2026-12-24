@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/base.dart';
@@ -280,7 +280,9 @@ class _SettingsPageState extends State<SettingsPage> {
                 final yes = await showBaseDialog(
                   context,
                   title: l.signOutTitle,
-                  message: l.signOutConfirm,
+                  message: user.hasPassword
+                      ? l.signOutConfirm
+                      : l.signOutConfirmGoogle,
                   tone: DialogTone.danger,
                   confirmLabel: l.signOut,
                 );

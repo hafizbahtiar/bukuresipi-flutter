@@ -1,11 +1,17 @@
+import 'package:go_router/go_router.dart';
+import 'package:flutter/services.dart';
+import 'package:bukuresipi_flutter/features/shares/presentation/recent_shares.dart';
+import 'package:bukuresipi_flutter/features/push/push_controller.dart';
+import 'package:bukuresipi_flutter/core/router/app_router.dart';
 import 'package:bukuresipi_flutter/core/network/api_exception.dart';
 import 'package:bukuresipi_flutter/features/auth/presentation/auth_controller.dart';
 import 'package:bukuresipi_flutter/features/shares/domain/share_repository.dart';
 import 'package:bukuresipi_flutter/features/shares/presentation/share_intake.dart';
 import 'package:bukuresipi_flutter/features/shares/presentation/share_page.dart';
 import 'package:bukuresipi_flutter/l10n/gen/app_localizations.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -83,4 +89,72 @@ void main() {
     expect(find.text('Send a screenshot'), findsOneWidget);
     expect(find.text('Close'), findsOneWidget);
   });
+
+  testWidgets(
+    'a share over a half-filled form: sent, then the form is still there',
+    (t) async {
+      final shares = FakeShares();
+      final incoming = FakeIncoming();
+      final auth = AuthController(FakeAuthRepository()..session = true);
+      await auth.restore();
+      final intake = ShareIntake(incoming, shares, auth, FakeCaptions());
+      final router = GoRouter(
+        routes: [
+          GoRoute(
+            path: '/',
+            builder: (context, _) => TextButton(
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => const Scaffold(body: TextField()),
+                ),
+              ),
+              child: const Text('open'),
+            ),
+          ),
+          GoRoute(path: '/share', builder: (_, _) => const SharePage()),
+        ],
+      );
+      intake.onShow = () => openOver(router, '/share');
+      await intake.start();
+      final calls = <String>[];
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('bukuresipi/device'),
+        (call) async {
+          calls.add(call.method);
+          return true;
+        },
+      );
+      await t.pumpWidget(
+        MultiProvider(
+          providers: [
+            ChangeNotifierProvider.value(value: intake),
+            ChangeNotifierProvider(
+              create: (_) => RecentShares(shares, onFinished: () async {}),
+            ),
+            Provider<PushController?>.value(value: null),
+          ],
+          child: MaterialApp.router(
+            routerConfig: router,
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+          ),
+        ),
+      );
+      await t.tap(find.text('open'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), 'my long recipe');
+      incoming.controller.add([
+        const Incoming.text('https://www.tiktok.com/@a/video/1'),
+      ]);
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.byType(SharePage), findsOneWidget); // shown twice, one page
+      await t.pumpAndSettle();
+      expect(shares.sent, hasLength(1));
+      expect(find.byType(SharePage), findsNothing);
+      expect(find.text('my long recipe'), findsOneWidget);
+      expect(calls, ['background']); // not closed: the form lives on
+    },
+  );
 }

@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/widgets/base.dart';
 
@@ -174,7 +174,7 @@ class _RatingRow extends StatelessWidget {
                       ? Icons.star_rounded
                       : Icons.star_outline_rounded,
                   size: 16,
-                  color: n <= r.stars ? nb.kunyit : nb.inkSoft,
+                  color: n <= r.stars ? nb.kunyitInk : nb.inkSoft,
                 ),
               if (r.hidden)
                 Padding(

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/network/api_exception.dart';
@@ -35,11 +35,10 @@ class IngredientGapSheet extends StatefulWidget {
 class _IngredientGapSheetState extends State<IngredientGapSheet> {
   late final _search = TextEditingController(text: widget.gap.key);
   late final _alias = TextEditingController(text: widget.gap.key);
-  late final _name = TextEditingController(
-    text: widget.gap.key.isEmpty
-        ? ''
-        : widget.gap.key[0].toUpperCase() + widget.gap.key.substring(1),
-  );
+  late final _newName = widget.gap.key.isEmpty
+      ? ''
+      : widget.gap.key[0].toUpperCase() + widget.gap.key.substring(1);
+  late final _name = TextEditingController(text: _newName);
   final _category = TextEditingController();
   _Step _step = _Step.pick;
   bool _forward = true;
@@ -188,248 +187,266 @@ class _IngredientGapSheetState extends State<IngredientGapSheet> {
       padding: const EdgeInsets.only(top: spaceXs),
       child: tile,
     );
-    return SheetSwitcher(
-      forward: _forward,
-      // The sheet caps its height (less with the keyboard up): each step scrolls.
-      child: SingleChildScrollView(
-        key: ValueKey(_step),
-        child: switch (_step) {
-          _Step.pick => Column(
-            key: const ValueKey('pick'),
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: spaceM),
-                child: Text(
-                  l.ownerGapPick(widget.gap.key),
-                  style: text.titleMedium,
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(spaceM, spaceXs, spaceM, 0),
-                child: Text(
-                  widget.gap.sample,
-                  style: text.bodySmall?.copyWith(color: nb.inkSoft),
-                ),
-              ),
-              // One AI button; once it answered, its heading stands there instead (no second button-like chip).
-              if (_ai != null)
-                SectionHeader(l.ownerGapAiResults)
-              else
+    return UnsavedGuard(
+      dirty: () =>
+          !_busy &&
+          (_alias.text != widget.gap.key ||
+              _name.text != _newName ||
+              _category.text.isNotEmpty),
+      fields: [_alias, _name, _category],
+      child: SheetSwitcher(
+        forward: _forward,
+        // The sheet caps its height (less with the keyboard up): each step scrolls.
+        child: SingleChildScrollView(
+          key: ValueKey(_step),
+          child: switch (_step) {
+            _Step.pick => Column(
+              key: const ValueKey('pick'),
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(spaceM, spaceS, spaceM, 0),
-                  child: Align(
-                    alignment: Alignment.centerLeft,
-                    child: AiButton(
-                      key: const ValueKey('gap-ai'),
-                      label: l.ownerGapAiSuggest,
-                      busy: _aiBusy,
-                      onPressed: _suggest,
-                    ),
+                  padding: const EdgeInsets.symmetric(horizontal: spaceM),
+                  child: Text(
+                    l.ownerGapPick(widget.gap.key),
+                    style: text.titleMedium,
                   ),
                 ),
-              if (_ai case final ai?)
-                switch (ai) {
-                  (
-                    name: _,
-                    ingredient: final String ingredient,
-                    category: _,
-                    types: _,
-                  ) =>
-                    row(
-                      BaseTile(
-                        key: const ValueKey('gap-ai-same'),
-                        leading: const Icon(Icons.link),
-                        title: l.ownerGapAiSame(ingredient),
-                        dense: true,
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => _pick(ingredient),
-                      ),
-                    ),
-                  (
-                    name: final String name,
-                    ingredient: null,
-                    :final category,
-                    types: _,
-                  ) =>
-                    row(
-                      BaseTile(
-                        key: const ValueKey('gap-ai-new'),
-                        leading: const Icon(Icons.add),
-                        title: l.ownerGapAiNew(name),
-                        dense: true,
-                        trailing: const Icon(Icons.chevron_right),
-                        onTap: () => _createFromAi(name, category),
-                      ),
-                    ),
-                  _ => Padding(
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                    spaceM,
+                    spaceXs,
+                    spaceM,
+                    0,
+                  ),
+                  child: Text(
+                    widget.gap.sample,
+                    style: text.bodySmall?.copyWith(color: nb.inkSoft),
+                  ),
+                ),
+                // One AI button; once it answered, its heading stands there instead (no second button-like chip).
+                if (_ai != null)
+                  SectionHeader(l.ownerGapAiResults)
+                else
+                  Padding(
                     padding: const EdgeInsets.fromLTRB(
                       spaceM,
                       spaceS,
                       spaceM,
                       0,
                     ),
-                    child: Text(
-                      l.ownerGapAiNone,
-                      style: text.bodyMedium?.copyWith(color: nb.inkSoft),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: AiButton(
+                        key: const ValueKey('gap-ai'),
+                        label: l.ownerGapAiSuggest,
+                        busy: _aiBusy,
+                        onPressed: _suggest,
+                      ),
                     ),
                   ),
-                },
-              // The other kinds of that food; the AI's own answer above is not listed twice.
-              for (final t in _ai?.types ?? const <IngredientType>[])
-                if (t.ingredient == null || t.ingredient != _ai?.ingredient)
+                if (_ai case final ai?)
+                  switch (ai) {
+                    (
+                      name: _,
+                      ingredient: final String ingredient,
+                      category: _,
+                      types: _,
+                    ) =>
+                      row(
+                        BaseTile(
+                          key: const ValueKey('gap-ai-same'),
+                          leading: const Icon(Icons.link),
+                          title: l.ownerGapAiSame(ingredient),
+                          dense: true,
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => _pick(ingredient),
+                        ),
+                      ),
+                    (
+                      name: final String name,
+                      ingredient: null,
+                      :final category,
+                      types: _,
+                    ) =>
+                      row(
+                        BaseTile(
+                          key: const ValueKey('gap-ai-new'),
+                          leading: const Icon(Icons.add),
+                          title: l.ownerGapAiNew(name),
+                          dense: true,
+                          trailing: const Icon(Icons.chevron_right),
+                          onTap: () => _createFromAi(name, category),
+                        ),
+                      ),
+                    _ => Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        spaceM,
+                        spaceS,
+                        spaceM,
+                        0,
+                      ),
+                      child: Text(
+                        l.ownerGapAiNone,
+                        style: text.bodyMedium?.copyWith(color: nb.inkSoft),
+                      ),
+                    ),
+                  },
+                // The other kinds of that food; the AI's own answer above is not listed twice.
+                for (final t in _ai?.types ?? const <IngredientType>[])
+                  if (t.ingredient == null || t.ingredient != _ai?.ingredient)
+                    row(
+                      BaseTile(
+                        key: ValueKey('gap-type-${t.name}'),
+                        leading: Icon(
+                          t.ingredient == null ? Icons.add : Icons.link,
+                        ),
+                        title: t.name,
+                        subtitle: [
+                          if (t.ingredient == null) l.ownerGapTypeNew,
+                          ?t.category,
+                        ].join(' · '),
+                        dense: true,
+                        trailing: const Icon(Icons.chevron_right),
+                        onTap: () => switch (t.ingredient) {
+                          final String ours => _pick(ours),
+                          null => _createFromAi(t.name, t.category),
+                        },
+                      ),
+                    ),
+                Padding(
+                  padding: const EdgeInsets.all(spaceM),
+                  child: TextField(
+                    key: const ValueKey('gap-search'),
+                    controller: _search,
+                    decoration: InputDecoration(
+                      labelText: l.ownerGapSearch,
+                      prefixIcon: const Icon(Icons.search),
+                    ),
+                    onChanged: _find,
+                  ),
+                ),
+                for (final name in _found.take(6))
                   row(
                     BaseTile(
-                      key: ValueKey('gap-type-${t.name}'),
-                      leading: Icon(
-                        t.ingredient == null ? Icons.add : Icons.link,
-                      ),
-                      title: t.name,
-                      subtitle: [
-                        if (t.ingredient == null) l.ownerGapTypeNew,
-                        ?t.category,
-                      ].join(' · '),
+                      key: ValueKey('gap-ingredient-$name'),
+                      title: name,
                       dense: true,
                       trailing: const Icon(Icons.chevron_right),
-                      onTap: () => switch (t.ingredient) {
-                        final String ours => _pick(ours),
-                        null => _createFromAi(t.name, t.category),
-                      },
+                      onTap: () => _pick(name),
                     ),
                   ),
-              Padding(
-                padding: const EdgeInsets.all(spaceM),
-                child: TextField(
-                  key: const ValueKey('gap-search'),
-                  controller: _search,
-                  decoration: InputDecoration(
-                    labelText: l.ownerGapSearch,
-                    prefixIcon: const Icon(Icons.search),
-                  ),
-                  onChanged: _find,
-                ),
-              ),
-              for (final name in _found.take(6))
                 row(
                   BaseTile(
-                    key: ValueKey('gap-ingredient-$name'),
-                    title: name,
+                    key: const ValueKey('gap-new'),
+                    leading: const Icon(Icons.add),
+                    title: l.ownerGapNew,
                     dense: true,
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _pick(name),
+                    onTap: () => _go(_Step.create),
                   ),
                 ),
-              row(
-                BaseTile(
-                  key: const ValueKey('gap-new'),
-                  leading: const Icon(Icons.add),
-                  title: l.ownerGapNew,
-                  dense: true,
-                  onTap: () => _go(_Step.create),
+                const SizedBox(height: spaceS),
+              ],
+            ),
+            _Step.alias => Column(
+              key: const ValueKey('alias'),
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SheetStepTitle(
+                  title: l.ownerGapAlias(_ingredient ?? ''),
+                  onBack: () => _go(_Step.pick, forward: false),
                 ),
-              ),
-              const SizedBox(height: spaceS),
-            ],
-          ),
-          _Step.alias => Column(
-            key: const ValueKey('alias'),
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SheetStepTitle(
-                title: l.ownerGapAlias(_ingredient ?? ''),
-                onBack: () => _go(_Step.pick, forward: false),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(spaceM),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    TextField(
-                      key: const ValueKey('gap-alias'),
-                      controller: _alias,
-                      decoration: InputDecoration(
-                        labelText: l.ownerGapName,
-                        errorText: _taken ? l.ownerGapTaken : null,
-                      ),
-                      onChanged: _check,
-                    ),
-                    const SizedBox(height: spaceS),
-                    if (_preview case final p?) ...[
-                      Text(l.ownerGapLinks(p.lines), style: text.titleSmall),
-                      for (final s in p.sample.take(3))
-                        Text(
-                          s,
-                          style: text.bodySmall?.copyWith(color: nb.inkSoft),
+                Padding(
+                  padding: const EdgeInsets.all(spaceM),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextField(
+                        key: const ValueKey('gap-alias'),
+                        controller: _alias,
+                        decoration: InputDecoration(
+                          labelText: l.ownerGapName,
+                          errorText: _taken ? l.ownerGapTaken : null,
                         ),
-                    ],
-                    const SizedBox(height: spaceM),
-                    save(
-                      _taken || _preview == null
-                          ? null
-                          : () => _save(
-                              () => _repo.addAlias(
-                                _ingredient!,
-                                _alias.text.trim(),
-                              ),
-                            ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          _Step.create => Column(
-            key: const ValueKey('create'),
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              SheetStepTitle(
-                title: l.ownerGapNew,
-                onBack: () => _go(_Step.pick, forward: false),
-              ),
-              Padding(
-                padding: const EdgeInsets.all(spaceM),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    TextField(
-                      key: const ValueKey('gap-name'),
-                      controller: _name,
-                      decoration: InputDecoration(
-                        labelText: l.ownerGapName,
-                        errorText: _taken ? l.ownerGapTaken : null,
+                        onChanged: _check,
                       ),
-                      onChanged: (_) => setState(() => _taken = false),
-                    ),
-                    const SizedBox(height: spaceS),
-                    PickerField(
-                      controller: _category,
-                      label: l.ownerGapCategory,
-                      options: widget.categories,
-                      onPicked: (_) => setState(() {}),
-                    ),
-                    const SizedBox(height: spaceM),
-                    ListenableBuilder(
-                      listenable: _name,
-                      builder: (_, _) => save(
-                        _name.text.trim().length < 2 || _category.text.isEmpty
+                      const SizedBox(height: spaceS),
+                      if (_preview case final p?) ...[
+                        Text(l.ownerGapLinks(p.lines), style: text.titleSmall),
+                        for (final s in p.sample.take(3))
+                          Text(
+                            s,
+                            style: text.bodySmall?.copyWith(color: nb.inkSoft),
+                          ),
+                      ],
+                      const SizedBox(height: spaceM),
+                      save(
+                        _taken || _preview == null
                             ? null
                             : () => _save(
-                                () => _repo.addIngredient(
-                                  _name.text.trim(),
-                                  _category.text,
+                                () => _repo.addAlias(
+                                  _ingredient!,
+                                  _alias.text.trim(),
                                 ),
                               ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
-            ],
-          ),
-        },
+              ],
+            ),
+            _Step.create => Column(
+              key: const ValueKey('create'),
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                SheetStepTitle(
+                  title: l.ownerGapNew,
+                  onBack: () => _go(_Step.pick, forward: false),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(spaceM),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      TextField(
+                        key: const ValueKey('gap-name'),
+                        controller: _name,
+                        decoration: InputDecoration(
+                          labelText: l.ownerGapName,
+                          errorText: _taken ? l.ownerGapTaken : null,
+                        ),
+                        onChanged: (_) => setState(() => _taken = false),
+                      ),
+                      const SizedBox(height: spaceS),
+                      PickerField(
+                        controller: _category,
+                        label: l.ownerGapCategory,
+                        options: widget.categories,
+                        onPicked: (_) => setState(() {}),
+                      ),
+                      const SizedBox(height: spaceM),
+                      ListenableBuilder(
+                        listenable: _name,
+                        builder: (_, _) => save(
+                          _name.text.trim().length < 2 || _category.text.isEmpty
+                              ? null
+                              : () => _save(
+                                  () => _repo.addIngredient(
+                                    _name.text.trim(),
+                                    _category.text,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          },
+        ),
       ),
     );
   }

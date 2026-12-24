@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/widgets/base.dart';
 
@@ -262,7 +262,7 @@ class _Star extends StatelessWidget {
           filled ? Icons.star_rounded : Icons.star_outline_rounded,
           key: ValueKey(filled),
           size: 28,
-          color: filled ? nb.kunyit : nb.inkSoft,
+          color: filled ? nb.kunyitInk : nb.inkSoft,
         ),
       ),
     );
@@ -323,7 +323,7 @@ class RatingLine extends StatelessWidget {
                           ? Icons.star_outline_rounded
                           : Icons.star_rounded,
                       size: 18,
-                      color: nb.kunyit,
+                      color: nb.kunyitInk,
                     ),
                   ),
                   TextSpan(text: ' $summary · '),

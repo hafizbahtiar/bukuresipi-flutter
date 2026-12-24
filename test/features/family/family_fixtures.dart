@@ -23,9 +23,12 @@ class FakeFamily implements FamilyRepository {
   String? membership; // what preview says: 'this', 'other' or null
   final joined = <String>[];
   int invites = 0;
+  bool down = false; // get fails, as offline
+  final handed = <String>[];
 
   @override
-  Future<Family?> get() async => current;
+  Future<Family?> get() async =>
+      down ? throw const ApiException(ApiException.network) : current;
 
   @override
   Future<Family> create(String name) async =>
@@ -75,5 +78,8 @@ class FakeFamily implements FamilyRepository {
       current = aFamily(members: const [me]);
 
   @override
-  Future<Family> handOver(String userId) async => current = aFamily();
+  Future<Family> handOver(String userId) async {
+    handed.add(userId);
+    return current = aFamily();
+  }
 }

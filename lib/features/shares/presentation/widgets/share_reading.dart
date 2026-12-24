@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/widgets/base.dart';
 
@@ -10,6 +10,7 @@ import 'package:provider/provider.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/widgets/notebook.dart';
 import '../../../../l10n/gen/app_localizations.dart';
+import '../../../auth/presentation/auth_controller.dart';
 import '../../../auth/presentation/auth_text.dart';
 import '../../domain/share.dart';
 import '../recent_shares.dart';
@@ -383,6 +384,7 @@ class _ShareProblemRowState extends State<ShareProblemRow> {
     final l = AppLocalizations.of(context);
     final nb = Notebook.of(context);
     final s = widget.share;
+    final owner = context.watch<AuthController?>()?.user?.isOwner ?? false;
     final why = s.nothingFound
         ? l.shareNothingFound
         : !s.canRetry
@@ -410,8 +412,8 @@ class _ShareProblemRowState extends State<ShareProblemRow> {
                 style: nb.hand.copyWith(fontSize: 20, color: nb.inkSoft),
               ),
               Text(why),
-              // The server's code (unreadable, ai_failed, quota...): what to look up in the logs.
-              if (s.reason.isNotEmpty)
+              // The server's code (unreadable, ai_failed, quota...), for the owner: what to look up in the logs.
+              if (s.reason.isNotEmpty && owner)
                 Text(
                   s.reason,
                   style: Theme.of(context).textTheme.bodySmall

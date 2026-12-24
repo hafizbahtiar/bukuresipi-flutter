@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 
 import '../../../../core/theme/app_theme.dart';
@@ -219,7 +219,7 @@ class _SpendPainter extends CustomPainter {
     if (budget != null && budgetLabel != null) {
       final y = bottom - plot * (budget! / max);
       final dash = Paint()
-        ..color = nb.kunyit
+        ..color = nb.kunyitInk
         ..strokeWidth = 1.6;
       for (var x = 0.0; x < size.width; x += 7) {
         canvas.drawLine(Offset(x, y), Offset(x + 4, y), dash);

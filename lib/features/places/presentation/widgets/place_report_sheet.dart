@@ -1,9 +1,10 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_theme_constant.dart';
+import '../../../../core/widgets/base.dart';
 import '../../../../core/widgets/notebook.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../auth/presentation/auth_text.dart';
@@ -35,6 +36,7 @@ class _PlaceReportSheetState extends State<PlaceReportSheet> {
   final _value = TextEditingController();
   final _note = TextEditingController();
   final _mapsLink = TextEditingController();
+  late final _typed = [_value, _note, _mapsLink];
   LatLng? _picked;
   String? _pickedFromLink; // the Google Maps link the pin came from: sent in the note, for the owner to open
   bool _readingLink = false;
@@ -216,163 +218,174 @@ class _PlaceReportSheetState extends State<PlaceReportSheet> {
         (status ||
             (location ? _picked != null : _value.text.trim().isNotEmpty));
     // The floating sheet keeps itself above the keyboard.
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(
-          child: ListView(
-            shrinkWrap: true,
-            padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, 8),
-            children: [
-              Text(
-                l.reportTitle,
-                style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              const SizedBox(height: 16),
-              Text(
-                l.reportTarget,
-                style: text.labelLarge?.copyWith(color: nb.inkSoft),
-              ),
-              const SizedBox(height: 6),
-              NotebookSegmented<String>(
-                selected: _restaurant ? 'restaurant' : _branchId,
-                onChanged: (value) => value == 'restaurant'
-                    ? _selectRestaurant()
-                    : _selectBranch(value),
-                segments: [
-                  NotebookSegment(
-                    value: 'restaurant',
-                    label: l.reportRestaurant,
-                  ),
-                  for (final b in widget.subject.branches)
-                    NotebookSegment(value: b.id, label: b.title),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text(
-                l.reportField,
-                style: text.labelLarge?.copyWith(color: nb.inkSoft),
-              ),
-              const SizedBox(height: 6),
-              NotebookSegmented<ReportField>(
-                selected: _field,
-                onChanged: (field) => setState(() {
-                  _field = field;
-                  _picked = null;
-                  _value.clear();
-                }),
-                segments: [
-                  for (final field in _fields)
-                    NotebookSegment(value: field, label: _fieldLabel(l, field)),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text(
-                '${l.reportCurrent}: ${_current(l) ?? '—'}',
-                style: text.bodyMedium?.copyWith(color: nb.inkSoft),
-              ),
-              const SizedBox(height: 8),
-              if (location) ...[
+    return UnsavedGuard(
+      dirty: () =>
+          !_saving &&
+          (_picked != null || _typed.any((c) => c.text.trim().isNotEmpty)),
+      fields: _typed,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, 8),
+              children: [
                 Text(
-                  _picked == null
-                      ? l.reportChooseLocation
-                      : '${_picked!.latitude.toStringAsFixed(6)}, ${_picked!.longitude.toStringAsFixed(6)}',
-                  style: text.bodyMedium?.copyWith(
-                    color: nb.inkSoft,
-                    fontFeatures: const [FontFeature.tabularFigures()],
+                  l.reportTitle,
+                  style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  l.reportTarget,
+                  style: text.labelLarge?.copyWith(color: nb.inkSoft),
+                ),
+                const SizedBox(height: 6),
+                NotebookSegmented<String>(
+                  selected: _restaurant ? 'restaurant' : _branchId,
+                  onChanged: (value) => value == 'restaurant'
+                      ? _selectRestaurant()
+                      : _selectBranch(value),
+                  segments: [
+                    NotebookSegment(
+                      value: 'restaurant',
+                      label: l.reportRestaurant,
+                    ),
+                    for (final b in widget.subject.branches)
+                      NotebookSegment(value: b.id, label: b.title),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  l.reportField,
+                  style: text.labelLarge?.copyWith(color: nb.inkSoft),
+                ),
+                const SizedBox(height: 6),
+                NotebookSegmented<ReportField>(
+                  selected: _field,
+                  onChanged: (field) => setState(() {
+                    _field = field;
+                    _picked = null;
+                    _value.clear();
+                  }),
+                  segments: [
+                    for (final field in _fields)
+                      NotebookSegment(
+                        value: field,
+                        label: _fieldLabel(l, field),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  '${l.reportCurrent}: ${_current(l) ?? '—'}',
+                  style: text.bodyMedium?.copyWith(color: nb.inkSoft),
+                ),
+                const SizedBox(height: 8),
+                if (location) ...[
+                  Text(
+                    _picked == null
+                        ? l.reportChooseLocation
+                        : '${_picked!.latitude.toStringAsFixed(6)}, ${_picked!.longitude.toStringAsFixed(6)}',
+                    style: text.bodyMedium?.copyWith(
+                      color: nb.inkSoft,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                  TextField(
+                    key: const ValueKey('report-maps-link'),
+                    controller: _mapsLink,
+                    keyboardType: TextInputType.url,
+                    textInputAction: TextInputAction.go,
+                    onSubmitted: (_) => _useMapsLink(),
+                    decoration: InputDecoration(
+                      labelText: l.mapsLinkLabel,
+                      helperText: l.reportMapsLinkHint,
+                      helperMaxLines: 3,
+                      prefixIcon: const Icon(Icons.link, size: 20),
+                      suffixIcon: _readingLink
+                          ? const Padding(
+                              padding: EdgeInsets.all(14),
+                              child: SizedBox.square(
+                                dimension: 18,
+                                child: CircularProgressIndicator.adaptive(
+                                  strokeWidth: 2,
+                                ),
+                              ),
+                            )
+                          : TextButton(
+                              onPressed: _useMapsLink,
+                              child: Text(l.mapsLinkUse),
+                            ),
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton.icon(
+                      onPressed: _pickLocation,
+                      icon: const Icon(Icons.map_outlined, size: 18),
+                      label: Text(l.reportSetLocation),
+                    ),
+                  ),
+                ] else if (status)
+                  Text(
+                    l.reportStatusSuggest(
+                      _suggestClosed ? l.branchClosed : l.branchOpen,
+                    ),
+                    key: const ValueKey('report-status'),
+                    style: text.bodyLarge?.copyWith(
+                      fontWeight: FontWeight.w600,
+                    ),
+                  )
+                else
+                  TextField(
+                    controller: _value,
+                    onChanged: (_) => setState(() {}),
+                    decoration: InputDecoration(
+                      labelText: l.reportSuggestedValue,
+                    ),
+                  ),
+                const SizedBox(height: 8),
+                TextField(
+                  controller: _note,
+                  minLines: 2,
+                  maxLines: 4,
+                  maxLength: 500,
+                  textCapitalization: TextCapitalization.sentences,
+                  decoration: InputDecoration(labelText: l.reportNote),
+                ),
+              ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(spaceM, 8, spaceM, 16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextButton(
+                    onPressed: _saving ? null : () => Navigator.pop(context),
+                    child: Text(l.cancel),
                   ),
                 ),
-                TextField(
-                  key: const ValueKey('report-maps-link'),
-                  controller: _mapsLink,
-                  keyboardType: TextInputType.url,
-                  textInputAction: TextInputAction.go,
-                  onSubmitted: (_) => _useMapsLink(),
-                  decoration: InputDecoration(
-                    labelText: l.mapsLinkLabel,
-                    helperText: l.reportMapsLinkHint,
-                    helperMaxLines: 3,
-                    prefixIcon: const Icon(Icons.link, size: 20),
-                    suffixIcon: _readingLink
-                        ? const Padding(
-                            padding: EdgeInsets.all(14),
-                            child: SizedBox.square(
-                              dimension: 18,
-                              child: CircularProgressIndicator.adaptive(
-                                strokeWidth: 2,
-                              ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: canSubmit ? _submit : null,
+                    child: _saving
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator.adaptive(
+                              strokeWidth: 2,
                             ),
                           )
-                        : TextButton(
-                            onPressed: _useMapsLink,
-                            child: Text(l.mapsLinkUse),
-                          ),
+                        : Text(l.report),
                   ),
                 ),
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton.icon(
-                    onPressed: _pickLocation,
-                    icon: const Icon(Icons.map_outlined, size: 18),
-                    label: Text(l.reportSetLocation),
-                  ),
-                ),
-              ] else if (status)
-                Text(
-                  l.reportStatusSuggest(
-                    _suggestClosed ? l.branchClosed : l.branchOpen,
-                  ),
-                  key: const ValueKey('report-status'),
-                  style: text.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
-                )
-              else
-                TextField(
-                  controller: _value,
-                  onChanged: (_) => setState(() {}),
-                  decoration: InputDecoration(
-                    labelText: l.reportSuggestedValue,
-                  ),
-                ),
-              const SizedBox(height: 8),
-              TextField(
-                controller: _note,
-                minLines: 2,
-                maxLines: 4,
-                maxLength: 500,
-                textCapitalization: TextCapitalization.sentences,
-                decoration: InputDecoration(labelText: l.reportNote),
-              ),
-            ],
+              ],
+            ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(spaceM, 8, spaceM, 16),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextButton(
-                  onPressed: _saving ? null : () => Navigator.pop(context),
-                  child: Text(l.cancel),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton(
-                  onPressed: canSubmit ? _submit : null,
-                  child: _saving
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator.adaptive(
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : Text(l.report),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

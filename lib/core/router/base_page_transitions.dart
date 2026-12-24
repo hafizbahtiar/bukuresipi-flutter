@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// A page that opens with the standard Material transition, not the book flip: a place's branch and its edit pages.
 /// Not a MaterialPageRoute (the theme would flip it), so the page under it does not curl either.

@@ -1,5 +1,8 @@
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -47,7 +50,7 @@ class _BukuresipiAppState extends State<BukuresipiApp> {
     super.initState();
     // Shares can arrive before the first frame (app opened from the share sheet): start once the router exists.
     final shares = context.read<ShareIntake>();
-    shares.onShow = () => _router.go('/share');
+    shares.onShow = () => _openOver('/share');
     shares.start();
     final push = context.read<PushController?>();
     if (push != null) {
@@ -118,6 +121,12 @@ class _BukuresipiAppState extends State<BukuresipiApp> {
     if (page != null) updateApp(page);
   }
 
+  /// Signed out: go(), so the redirect replaces the page with the sign-in page.
+  void _openOver(String path) =>
+      context.read<AuthController>().status == AuthStatus.signedIn
+      ? openOver(_router, path)
+      : _router.go(path);
+
   void _reload() {
     context.read<RecentShares>().load();
     context.read<PlacesController>().load();
@@ -132,19 +141,19 @@ class _BukuresipiAppState extends State<BukuresipiApp> {
     context.read<RecipesController>().load(); // places load below, awaited
     try {
       final share = await shares.get(shareId);
-      if (share.recipeId case final id?) return _router.go('/recipes/$id');
+      if (share.recipeId case final id?) return _openOver('/recipes/$id');
       if (share.placeId case final placeId?) {
         await places.load();
         final place = places.places
             .where((p) => p.restaurant.id == placeId)
             .firstOrNull;
-        if (place != null) return _router.go('/places/${place.id}');
+        if (place != null) return _openOver('/places/${place.id}');
       }
     } catch (_) {
       // Signed out, offline or gone: the book is the right place anyway.
     }
     // Couldn't read (or nothing found): Simpanan's inbox has Try again and Send a screenshot.
-    _router.go('/saved');
+    _openOver('/saved');
   }
 
   @override
@@ -175,6 +184,11 @@ class _BukuresipiAppState extends State<BukuresipiApp> {
     routerConfig: _router,
     scaffoldMessengerKey: _messenger,
     // Settings' theme switch spreads the new theme as a circle from the tap.
-    builder: (context, child) => ThemeReveal(child: child ?? const SizedBox()),
+    // extended_image (photo viewer, crop editor, its spinner) still reads package:flutter/material's Theme; the
+    // bridge hands it this theme's colours. Drop it once extended_image moves to material_ui.
+    builder: (context, child) => ThemeReveal(
+      // ignore: deprecated_member_use
+      child: MaterialUiCompatibilityBridge(child: child ?? const SizedBox()),
+    ),
   );
 }

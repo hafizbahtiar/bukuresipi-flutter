@@ -1,15 +1,33 @@
+import 'dart:async';
+
+import 'package:go_router/go_router.dart';
+import 'package:bukuresipi_flutter/features/receipts/domain/receipts_repository.dart';
+import 'package:bukuresipi_flutter/core/network/api_exception.dart';
 import 'package:bukuresipi_flutter/features/auth/presentation/auth_controller.dart';
 import 'package:bukuresipi_flutter/features/home/presentation/add_sheet.dart';
 import 'package:bukuresipi_flutter/features/shares/presentation/share_intake.dart';
 import 'package:bukuresipi_flutter/l10n/gen/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
 import '../../../fakes.dart';
+import '../../receipts/receipts_fixtures.dart';
 import '../../shares/presentation/share_intake_test.dart'
     show FakeCaptions, FakeIncoming, FakeShares;
+
+/// Each upload waits for the test's answer.
+class _Receipts extends FakeReceipts {
+  final uploads = <Completer<String>>[];
+
+  @override
+  Future<String> upload(String path) {
+    uploaded.add(path);
+    uploads.add(Completer());
+    return uploads.last.future;
+  }
+}
 
 void main() {
   testWidgets(
@@ -166,6 +184,63 @@ void main() {
       await t.pumpAndSettle();
       expect(find.text('https://x.y'), findsOneWidget);
       expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'a receipt says it is being sent; a failure keeps the photo and Try again sends it',
+    (t) async {
+      final l = lookupAppLocalizations(const Locale('en'));
+      final repo = _Receipts();
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        const MethodChannel('plugins.flutter.io/image_picker'),
+        (_) async => '/tmp/receipt.jpg',
+      );
+      await t.pumpWidget(
+        Provider<ReceiptsRepository>.value(
+          value: repo,
+          child: MaterialApp.router(
+            locale: const Locale('en'),
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            routerConfig: GoRouter(
+              routes: [
+                GoRoute(
+                  path: '/',
+                  builder: (context, _) => Scaffold(
+                    body: TextButton(
+                      onPressed: () => showAddSheet(context, step: 'receipt'),
+                      child: const Text('open'),
+                    ),
+                  ),
+                ),
+                GoRoute(
+                  path: '/receipts/:id',
+                  builder: (_, _) => const Scaffold(body: Text('receipt page')),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await t.tap(find.text('open'));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('photo-gallery')));
+      await t.pumpAndSettle();
+      expect(find.text(l.receiptSending), findsOneWidget);
+      repo.uploads
+          .removeAt(0)
+          .completeError(const ApiException(ApiException.network));
+      await t.pumpAndSettle();
+      expect(find.text(l.receiptSending), findsNothing);
+      expect(find.text(l.receiptNotSent), findsOneWidget);
+      await t.tap(find.text(l.tryAgain));
+      await t.pumpAndSettle();
+      repo.uploads.removeAt(0).complete('r-1');
+      await t.pumpAndSettle();
+      expect(repo.uploaded, ['/tmp/receipt.jpg', '/tmp/receipt.jpg']);
+      expect(find.text('receipt page'), findsOneWidget);
+      expect(find.text(l.receiptSending), findsNothing);
     },
   );
 }

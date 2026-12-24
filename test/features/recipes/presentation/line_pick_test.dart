@@ -1,7 +1,7 @@
 import 'package:bukuresipi_flutter/core/widgets/catalogue_photo.dart';
 import 'package:bukuresipi_flutter/core/network/api_exception.dart';
 import 'package:bukuresipi_flutter/features/recipes/domain/recipe.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../recipes_fixtures.dart';

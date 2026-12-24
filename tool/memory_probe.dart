@@ -6,7 +6,7 @@ import 'dart:ui' as ui;
 
 import 'package:bukuresipi_flutter/core/network/photo_cache.dart';
 import 'package:bukuresipi_flutter/features/shares/data/webview_caption_reader.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_inappwebview/flutter_inappwebview.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 
