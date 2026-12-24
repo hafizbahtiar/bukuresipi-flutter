@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -171,6 +171,7 @@ class _OwnerCataloguePageState extends State<OwnerCataloguePage> {
     final done = await showBaseSheet<String>(
       context,
       floating: false,
+      draggable: false,
       builder: (_) => CatalogueEditSheet(
         kind: _kind!,
         row: row,
@@ -235,6 +236,7 @@ class _OwnerCataloguePageState extends State<OwnerCataloguePage> {
     final done = await showBaseSheet<String>(
       context,
       floating: false,
+      draggable: false,
       builder: (_) => CatalogueEditSheet(
         kind: kind,
         initialName: s.name,

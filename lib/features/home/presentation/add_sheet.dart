@@ -1,12 +1,13 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_mlkit_document_scanner/google_mlkit_document_scanner.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
+import '../../../core/network/api_exception.dart';
 import '../../../core/utils/lost_photo.dart';
 import '../../../core/theme/app_theme_constant.dart';
 import '../../../core/widgets/base.dart';
@@ -22,11 +23,11 @@ import 'pages/home_page.dart';
 /// The bottom bar's "+": every way to add something, in one sheet. Paste a link, Receipt and Meal go on to their next
 /// step in that same sheet ([SheetSwitcher]), never a second one. A link and a screenshot go through the same intake
 /// as the phone's share sheet; a receipt is uploaded and opened; a meal photo is estimated, and once saved the day's
-/// calories show; a typed recipe opens the editor.
-Future<void> showAddSheet(BuildContext context) async {
+/// calories show; a typed recipe opens the editor. [step] opens it on that row's next step ('receipt').
+Future<void> showAddSheet(BuildContext context, {String? step}) async {
   final pick = await showBaseSheet<_Pick>(
     context,
-    builder: (_) => const _AddSheet(),
+    builder: (_) => _AddSheet(step: step),
   );
   if (pick == null || !context.mounted) return;
   switch (pick) {
@@ -57,7 +58,9 @@ typedef _Pick = ({String kind, Object? value});
 /// The menu, then (in the same sheet) the link field or camera/photos. The sheet owns the link field, so it lives
 /// until the sheet has finished closing.
 class _AddSheet extends StatefulWidget {
-  const _AddSheet();
+  const _AddSheet({this.step});
+
+  final String? step;
 
   @override
   State<_AddSheet> createState() => _AddSheetState();
@@ -65,7 +68,7 @@ class _AddSheet extends StatefulWidget {
 
 class _AddSheetState extends State<_AddSheet> {
   /// null = the menu; 'link', 'receipt' or 'meal' = that row's next step.
-  String? _step;
+  late String? _step = widget.step;
 
   /// false = Back to the menu (the steps slide the other way).
   bool _forward = true;
@@ -236,18 +239,47 @@ Future<void> _addReceipt(BuildContext context, ImageSource source) async {
   if (path != null) await upload(path);
 }
 
-/// Uploads the receipt photo and opens it. Takes what it needs from [context] now: the photo may come later.
+/// Uploads the receipt photo (says so meanwhile) and opens it; failed = asks to send the same photo again. Takes what it needs from [context] now: the photo may come later.
 Future<void> Function(String path) _uploadReceipt(BuildContext context) {
   final l = AppLocalizations.of(context);
   final repo = context.read<ReceiptsRepository>();
   final messenger = ScaffoldMessenger.of(context);
   final router = GoRouter.of(context);
   return (path) async {
-    try {
-      final id = await repo.upload(path);
-      unawaited(router.push('/receipts/$id'));
-    } catch (e) {
-      messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
+    while (true) {
+      messenger.showSnackBar(
+        SnackBar(
+          duration: const Duration(minutes: 5), // hidden when the upload ends
+          content: Text(l.receiptSending),
+        ),
+      );
+      try {
+        final id = await repo.upload(path);
+        messenger.hideCurrentSnackBar();
+        unawaited(router.push('/receipts/$id'));
+        return;
+      } catch (e) {
+        messenger.hideCurrentSnackBar();
+        final status = ApiException.from(e).status;
+        final page = router.routerDelegate.navigatorKey.currentContext;
+        // A refusal (the day's limit, not a photo) stays refused; anything else may pass with the same photo.
+        final passing = status == null || status == 429 || status >= 500;
+        if (page == null ||
+            !page.mounted ||
+            !passing ||
+            ApiException.from(e).code == 'receipt_limit') {
+          messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
+          return;
+        }
+        if (!await showBaseDialog(
+          page,
+          title: l.receiptNotSent,
+          message: errorText(l, e),
+          confirmLabel: l.tryAgain,
+        )) {
+          return;
+        }
+      }
     }
   };
 }

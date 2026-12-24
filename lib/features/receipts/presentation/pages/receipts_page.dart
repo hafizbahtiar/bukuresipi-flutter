@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -11,6 +11,8 @@ import '../../../../core/widgets/skeleton.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../auth/presentation/auth_controller.dart';
 import '../../../auth/presentation/auth_text.dart';
+import '../../../home/presentation/add_sheet.dart';
+import '../../../home/presentation/widgets/feed_empty.dart';
 import '../../../places/presentation/places_controller.dart';
 import '../../../places/presentation/widgets/halal_status.dart';
 import '../../../shares/presentation/widgets/share_image.dart';
@@ -109,6 +111,22 @@ class ReceiptsSectionState extends State<ReceiptsSection> {
           ...loaded.where((r) => r.inReview),
           ...loaded.where((r) => !r.inReview),
         ];
+        // Nothing to add up yet: no RM 0.00 over a blank chart.
+        if (receipts.isEmpty && stats.visits == 0) {
+          return SliverToBoxAdapter(
+            child: FeedEmpty(
+              key: const ValueKey('receipts-empty'),
+              icon: Icons.receipt_long_outlined,
+              title: l.receiptsEmpty,
+              body: l.receiptsEmptyBody,
+              primary: (
+                Icons.add,
+                l.receiptsEmptyAdd,
+                () => showAddSheet(context, step: 'receipt'),
+              ),
+            ),
+          );
+        }
         return LedgerLayout(
           summary: [
             SliverToBoxAdapter(
@@ -120,59 +138,48 @@ class ReceiptsSectionState extends State<ReceiptsSection> {
           activity: [
             if (receipts.isNotEmpty)
               SliverToBoxAdapter(child: SectionHeader(l.recentReceipts)),
-            if (receipts.isEmpty)
-              SliverToBoxAdapter(
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(spaceM, 24, spaceM, 0),
-                  child: Text(
-                    l.receiptsEmpty,
-                    style: text.bodyMedium?.copyWith(color: nb.inkSoft),
+            SliverList.builder(
+              itemCount: receipts.length,
+              itemBuilder: (context, index) {
+                final r = receipts[index];
+                return BaseTile(
+                  key: ValueKey('receipt-${r.id}'),
+                  onTap: () => _open(r.id),
+                  leading: BaseTile.icon(
+                    context,
+                    r.failed
+                        ? Icons.error_outline
+                        : Icons.receipt_long_outlined,
+                    color: r.failed ? nb.errorInk : null,
                   ),
-                ),
-              )
-            else
-              SliverList.builder(
-                itemCount: receipts.length,
-                itemBuilder: (context, index) {
-                  final r = receipts[index];
-                  return BaseTile(
-                    key: ValueKey('receipt-${r.id}'),
-                    onTap: () => _open(r.id),
-                    leading: BaseTile.icon(
-                      context,
-                      r.failed
-                          ? Icons.error_outline
-                          : Icons.receipt_long_outlined,
-                      color: r.failed ? nb.errorInk : null,
-                    ),
-                    title: r.place?.name ?? r.shop ?? l.addReceipt,
-                    subtitle: r.visitedAt == null
-                        ? null
-                        : loc.formatMediumDate(r.visitedAt!),
-                    tags: [
-                      if (r.inReview)
-                        TileTag(l.receiptToCheck, tone: TagTone.warn),
-                      if (r.reading) TileTag(l.receiptReading),
-                      if (r.failed)
-                        TileTag(
-                          (r.notRestaurant
-                                  ? l.receiptNotRestaurant
-                                  : l.receiptFailed)
-                              .split('.')
-                              .first,
-                          tone: TagTone.danger,
-                        ),
-                    ],
-                    trailing: Text(
-                      r.totalSen == null ? '' : rm(r.totalSen!),
-                      style: text.titleSmall?.copyWith(
-                        fontWeight: FontWeight.w700,
-                        fontFeatures: const [FontFeature.tabularFigures()],
+                  title: r.place?.name ?? r.shop ?? l.addReceipt,
+                  subtitle: r.visitedAt == null
+                      ? null
+                      : loc.formatMediumDate(r.visitedAt!),
+                  tags: [
+                    if (r.inReview)
+                      TileTag(l.receiptToCheck, tone: TagTone.warn),
+                    if (r.reading) TileTag(l.receiptReading),
+                    if (r.failed)
+                      TileTag(
+                        (r.notRestaurant
+                                ? l.receiptNotRestaurant
+                                : l.receiptFailed)
+                            .split('.')
+                            .first,
+                        tone: TagTone.danger,
                       ),
+                  ],
+                  trailing: Text(
+                    r.totalSen == null ? '' : rm(r.totalSen!),
+                    style: text.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
                     ),
-                  );
-                },
-              ),
+                  ),
+                );
+              },
+            ),
             if (_next != null)
               SliverToBoxAdapter(
                 child: Center(

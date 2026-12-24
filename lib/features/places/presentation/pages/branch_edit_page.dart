@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show listEquals;
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/widgets/draft_photos.dart';
 
@@ -107,14 +108,27 @@ class _BranchEditPageState extends State<BranchEditPage> {
   /// null = not loaded (no tab: an editor that started empty could wipe the saved hours).
   ({bool market, List<MarketDay> days})? _schedule;
 
+  /// The days / hours have their own Save.
+  final _daysUnsaved = ValueNotifier(false);
+
   /// A draft photo picked as the restaurant's cover: set when the branch is saved.
   String? _photo;
 
   final _aiFields = <String>{};
 
+  late final _fields = [_label, _address, _city, _state, _latText, _lngText];
+  late final List<String> _first;
+
+  bool _dirty() =>
+      !_saving &&
+      (_photo != null ||
+          _daysUnsaved.value ||
+          !listEquals([for (final c in _fields) c.text.trim()], _first));
+
   @override
   void initState() {
     super.initState();
+    _first = [for (final c in _fields) c.text.trim()];
     _latText.addListener(_coordsChanged);
     _lngText.addListener(_coordsChanged);
     if (widget.onSuggest != null) {
@@ -167,6 +181,7 @@ class _BranchEditPageState extends State<BranchEditPage> {
     _lngText.dispose();
     _mapsLink.dispose();
     _pinQuery.dispose();
+    _daysUnsaved.dispose();
     super.dispose();
   }
 
@@ -503,6 +518,16 @@ class _BranchEditPageState extends State<BranchEditPage> {
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final navigator = Navigator.of(context);
+    // Saving closes the page, and this button does not save the days.
+    if (_daysUnsaved.value) {
+      final sure = await showBaseDialog(
+        context,
+        message: l.branchDaysUnsavedAsk,
+        tone: DialogTone.danger,
+        confirmLabel: l.save,
+      );
+      if (!sure || !mounted) return;
+    }
     final lat = _typedLat;
     final lng = _typedLng;
     final sendPin = _pinChanged && lat != null && lng != null;
@@ -567,145 +592,154 @@ class _BranchEditPageState extends State<BranchEditPage> {
     final strip = _scope == BranchEditScope.shared
         ? OwnerStrip(l.ownerEditsEveryone)
         : null;
-    return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: compact ? kMinInteractiveDimension : 76,
-        title: compact && strip != null
-            ? Row(
-                children: [
-                  Flexible(
-                    child: FittedBox(fit: BoxFit.scaleDown, child: title),
-                  ),
-                  const SizedBox(width: spaceS),
-                  Expanded(
-                    flex: 2,
-                    child: Tooltip(message: l.ownerEditsEveryone, child: strip),
-                  ),
-                ],
-              )
-            : title,
-        bottom: compact ? null : strip,
-        actions: [
-          if (_saving)
-            const Padding(
-              padding: EdgeInsets.all(spaceM),
-              child: SizedBox.square(
-                dimension: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            )
-          else
-            IconButton(
-              key: const ValueKey('branch-save'),
-              tooltip: _scope == BranchEditScope.shared
-                  ? l.saveForEveryone
-                  : l.save,
-              icon: const Icon(Icons.check),
-              onPressed: canSave ? _save : null,
-            ),
-        ],
-      ),
-      body: GestureDetector(
-        excludeFromSemantics: true,
-        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-        // Keep the owner's tabs focused: branch info, location/search, halal, then business details.
-        child: EditTabs(
-          hideTabs: compact,
-          sections: [
-            DetailSection(
-              id: 'branch-tab-details',
-              label: l.branchTabDetails,
-              rows: [
-                // One row, not a lazy list: every field exists at once (a draft fills fields below the fold).
-                tab([
-                  if (owner) ...[
-                    BranchCoverField(
-                      branchId: widget.branch.id,
-                      picked: _photo,
-                      initialCover: widget.branch.cover,
-                      searchPhotos: () => context
-                          .read<PlacesController>()
-                          .searchBranchCoverPhotos(widget.branch.id),
-                      onPhotoPicked: (url) => setState(() => _photo = url),
+    return UnsavedGuard(
+      dirty: _dirty,
+      fields: [..._fields, _daysUnsaved],
+      child: Scaffold(
+        appBar: AppBar(
+          toolbarHeight: compact ? kMinInteractiveDimension : 76,
+          title: compact && strip != null
+              ? Row(
+                  children: [
+                    Flexible(
+                      child: FittedBox(fit: BoxFit.scaleDown, child: title),
                     ),
-                    const SizedBox(height: spaceM),
-                  ] else ...[
-                    // The owner's page says it in its strip; a user's edit is theirs alone.
-                    Text(
-                      l.branchPersonalOnly,
-                      style: text.bodySmall?.copyWith(color: nb.inkSoft),
-                    ),
-                    const SizedBox(height: spaceS),
-                  ],
-                  const SizedBox(height: spaceS),
-                  _field(
-                    key: const ValueKey('branch-label'),
-                    controller: _label,
-                    label: l.branchLabel,
-                    ai: _aiFields.contains('label'),
-                  ),
-                  _field(
-                    key: const ValueKey('branch-address'),
-                    controller: _address,
-                    label: l.branchAddress,
-                    ai: _aiFields.contains('address'),
-                  ),
-                  FutureBuilder(
-                    future: _areas,
-                    builder: (context, s) => _areaFields(l, s.data ?? const []),
-                  ),
-                  const SizedBox(height: spaceS),
-                  if (!owner || widget.onSuggest == null)
-                    _location(l, nb, text, latError, lngError),
-                ]),
-              ],
-            ),
-            if (owner && widget.onSuggest != null)
-              DetailSection(
-                id: 'branch-tab-find',
-                label: l.branchLocation,
-                rows: [
-                  tab([
-                    _location(l, nb, text, latError, lngError),
-                    const SizedBox(height: spaceM),
-                    _aiCard(l, nb, text),
-                    const SizedBox(height: spaceM),
-                    _pinSearch(l, nb, text),
-                  ]),
-                ],
-              ),
-            if (owner)
-              DetailSection(
-                id: 'branch-tab-halal',
-                label: l.halalEditTitle,
-                rows: [
-                  tab([
-                    BranchHalalEditor(
-                      branch: widget.branch,
-                      draft: _suggestion?.jakim,
-                    ),
-                  ]),
-                ],
-              ),
-            if (owner)
-              DetailSection(
-                id: 'branch-tab-company',
-                label: l.branchTabBusiness,
-                rows: [
-                  tab([
-                    BranchCompanyPanel(branch: widget.branch),
-                    if (_schedule case (:final market, :final days)?) ...[
-                      const SizedBox(height: spaceM),
-                      MarketDaysEditor(
-                        branchId: widget.branch.id,
-                        initial: days,
-                        market: market,
+                    const SizedBox(width: spaceS),
+                    Expanded(
+                      flex: 2,
+                      child: Tooltip(
+                        message: l.ownerEditsEveryone,
+                        child: strip,
                       ),
-                    ],
-                  ]),
-                ],
+                    ),
+                  ],
+                )
+              : title,
+          bottom: compact ? null : strip,
+          actions: [
+            if (_saving)
+              const Padding(
+                padding: EdgeInsets.all(spaceM),
+                child: SizedBox.square(
+                  dimension: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              )
+            else
+              IconButton(
+                key: const ValueKey('branch-save'),
+                tooltip: _scope == BranchEditScope.shared
+                    ? l.saveForEveryone
+                    : l.save,
+                icon: const Icon(Icons.check),
+                onPressed: canSave ? _save : null,
               ),
           ],
+        ),
+        body: GestureDetector(
+          excludeFromSemantics: true,
+          onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+          // Keep the owner's tabs focused: branch info, location/search, halal, then business details.
+          child: EditTabs(
+            hideTabs: compact,
+            sections: [
+              DetailSection(
+                id: 'branch-tab-details',
+                label: l.branchTabDetails,
+                rows: [
+                  // One row, not a lazy list: every field exists at once (a draft fills fields below the fold).
+                  tab([
+                    if (owner) ...[
+                      BranchCoverField(
+                        branchId: widget.branch.id,
+                        picked: _photo,
+                        initialCover: widget.branch.cover,
+                        searchPhotos: () => context
+                            .read<PlacesController>()
+                            .searchBranchCoverPhotos(widget.branch.id),
+                        onPhotoPicked: (url) => setState(() => _photo = url),
+                      ),
+                      const SizedBox(height: spaceM),
+                    ] else ...[
+                      // The owner's page says it in its strip; a user's edit is theirs alone.
+                      Text(
+                        l.branchPersonalOnly,
+                        style: text.bodySmall?.copyWith(color: nb.inkSoft),
+                      ),
+                      const SizedBox(height: spaceS),
+                    ],
+                    const SizedBox(height: spaceS),
+                    _field(
+                      key: const ValueKey('branch-label'),
+                      controller: _label,
+                      label: l.branchLabel,
+                      ai: _aiFields.contains('label'),
+                    ),
+                    _field(
+                      key: const ValueKey('branch-address'),
+                      controller: _address,
+                      label: l.branchAddress,
+                      ai: _aiFields.contains('address'),
+                    ),
+                    FutureBuilder(
+                      future: _areas,
+                      builder: (context, s) =>
+                          _areaFields(l, s.data ?? const []),
+                    ),
+                    const SizedBox(height: spaceS),
+                    if (!owner || widget.onSuggest == null)
+                      _location(l, nb, text, latError, lngError),
+                  ]),
+                ],
+              ),
+              if (owner && widget.onSuggest != null)
+                DetailSection(
+                  id: 'branch-tab-find',
+                  label: l.branchLocation,
+                  rows: [
+                    tab([
+                      _location(l, nb, text, latError, lngError),
+                      const SizedBox(height: spaceM),
+                      _aiCard(l, nb, text),
+                      const SizedBox(height: spaceM),
+                      _pinSearch(l, nb, text),
+                    ]),
+                  ],
+                ),
+              if (owner)
+                DetailSection(
+                  id: 'branch-tab-halal',
+                  label: l.halalEditTitle,
+                  rows: [
+                    tab([
+                      BranchHalalEditor(
+                        branch: widget.branch,
+                        draft: _suggestion?.jakim,
+                      ),
+                    ]),
+                  ],
+                ),
+              if (owner)
+                DetailSection(
+                  id: 'branch-tab-company',
+                  label: l.branchTabBusiness,
+                  rows: [
+                    tab([
+                      BranchCompanyPanel(branch: widget.branch),
+                      if (_schedule case (:final market, :final days)?) ...[
+                        const SizedBox(height: spaceM),
+                        MarketDaysEditor(
+                          branchId: widget.branch.id,
+                          initial: days,
+                          market: market,
+                          unsaved: _daysUnsaved,
+                        ),
+                      ],
+                    ]),
+                  ],
+                ),
+            ],
+          ),
         ),
       ),
     );

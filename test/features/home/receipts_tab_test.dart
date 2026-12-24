@@ -2,8 +2,9 @@ import 'package:bukuresipi_flutter/features/auth/presentation/auth_controller.da
 import 'package:bukuresipi_flutter/features/home/presentation/receipts_tab.dart';
 import 'package:bukuresipi_flutter/features/receipts/domain/receipts_repository.dart';
 import 'package:bukuresipi_flutter/l10n/gen/app_localizations.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -79,18 +80,18 @@ void main() {
 
     // One page: the switch changes what is under it (the hidden side is kept, offstage) while the title stays in place.
     expect(find.text('900 / 2000 kcal'), findsNothing);
-    expect(find.byKey(const ValueKey('spend-chart')), findsOneWidget);
+    expect(find.byKey(const ValueKey('receipts-empty')), findsOneWidget);
 
     await t.tap(find.text('Calories').first);
     await t.pumpAndSettle();
     expect(find.text('900 / 2000 kcal'), findsOneWidget);
-    expect(find.byKey(const ValueKey('spend-chart')), findsNothing);
+    expect(find.byKey(const ValueKey('receipts-empty')), findsNothing);
     expect(find.byType(Scaffold), findsOneWidget);
 
     await t.tap(find.text('Receipts').first);
     await t.pumpAndSettle();
     expect(find.text('Receipts and calories'), findsOneWidget);
-    expect(find.byKey(const ValueKey('spend-chart')), findsOneWidget);
+    expect(find.byKey(const ValueKey('receipts-empty')), findsOneWidget);
   });
 
   testWidgets(
@@ -123,12 +124,12 @@ void main() {
       expect(find.byType(CircularProgressIndicator), findsNothing);
       await t.pumpAndSettle();
 
-      // Back on Receipts: pull down from the very top of the page (the chart).
+      // Back on Receipts: pull down from the very top of the page.
       await t.tap(find.text('Receipts').first);
       await t.pumpAndSettle();
       final calls = repo.statCalls;
       await t.fling(
-        find.byKey(const ValueKey('spend-chart')),
+        find.byKey(const ValueKey('receipts-empty')),
         const Offset(0, 400),
         1000,
       );
@@ -172,17 +173,17 @@ void main() {
     );
     await t.pumpAndSettle();
     await t.fling(
-      find.byKey(const ValueKey('spend-chart')),
+      find.byKey(const ValueKey('receipts-empty')),
       const Offset(-300, 0),
       1000,
     );
     await t.pumpAndSettle();
     expect(find.text('900 / 2000 kcal'), findsOneWidget);
-    expect(find.byKey(const ValueKey('spend-chart')), findsNothing);
+    expect(find.byKey(const ValueKey('receipts-empty')), findsNothing);
 
     await t.fling(find.text('900 / 2000 kcal'), const Offset(300, 0), 1000);
     await t.pumpAndSettle();
     expect(find.text('Receipts and calories'), findsOneWidget);
-    expect(find.byKey(const ValueKey('spend-chart')), findsOneWidget);
+    expect(find.byKey(const ValueKey('receipts-empty')), findsOneWidget);
   });
 }

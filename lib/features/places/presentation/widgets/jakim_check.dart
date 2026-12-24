@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:intl/intl.dart';
 import 'package:provider/provider.dart';
 
@@ -9,7 +9,12 @@ import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/ai_button.dart';
 import '../../../../core/widgets/base.dart'
-    show MenuAction, showActionSheet, showBasePicker;
+    show
+        DialogTone,
+        MenuAction,
+        showActionSheet,
+        showBaseDialog,
+        showBasePicker;
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../auth/presentation/auth_text.dart';
 import '../../domain/place.dart';
@@ -20,6 +25,14 @@ void _snack(BuildContext context, String text) {
   if (!context.mounted) return;
   ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
 }
+
+/// A branch's certificate is what every user sees: taking it off asks first.
+Future<bool> _askRemove(BuildContext context, String label) => showBaseDialog(
+  context,
+  message: AppLocalizations.of(context).halalCertRemoveAsk,
+  tone: DialogTone.danger,
+  confirmLabel: label,
+);
 
 String _day(BuildContext context, DateTime d) =>
     DateFormat.yMMMd(Localizations.localeOf(context).toString()).format(d);
@@ -180,10 +193,14 @@ class _BranchHalalEditorState extends State<BranchHalalEditor> {
         }
       });
 
-  Future<void> _remove() => _run(
-    (on) => _saving = on ? -1 : null,
-    (places) => places.setHalalCert(widget.branch.id, null, ''),
-  );
+  Future<void> _remove() async {
+    final label = AppLocalizations.of(context).halalCertRemove;
+    if (!await _askRemove(context, label) || !mounted) return;
+    await _run(
+      (on) => _saving = on ? -1 : null,
+      (places) => places.setHalalCert(widget.branch.id, null, ''),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -958,7 +975,12 @@ class _PlaceHalalEditorState extends State<PlaceHalalEditor> {
         busy: busy,
         onPressed: off == null
             ? null
-            : () => _act(i, (p) => p.setHalalCert(id, null, '')),
+            : () async {
+                if (!await _askRemove(context, l.jakimUnpair) || !mounted) {
+                  return;
+                }
+                await _act(i, (p) => p.setHalalCert(id, null, ''));
+              },
       );
     }
     if (url == null || branches.isEmpty) return const SizedBox.shrink();

@@ -1,6 +1,6 @@
 import 'package:bukuresipi_flutter/core/theme/app_theme.dart';
 import 'package:bukuresipi_flutter/core/widgets/pill_switch.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 /// A pill over two pages, wired as the recipe and receipt pages do.

@@ -7,8 +7,11 @@ import 'package:bukuresipi_flutter/features/places/presentation/widgets/market_d
 import 'package:bukuresipi_flutter/features/places/presentation/widgets/market_layers.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/widgets/market_sheet.dart';
 import 'package:bukuresipi_flutter/l10n/gen/app_localizations.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:cupertino_ui/cupertino_ui.dart'
+    show GlobalCupertinoLocalizations;
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:provider/provider.dart';
@@ -253,6 +256,66 @@ void main() {
         await t.tap(find.text('Business'));
         await t.pumpAndSettle();
         expect(find.text('Saturday'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'unsaved days ask before back and before the branch is saved without them; saved days do not',
+      (t) async {
+        repo.schedule = (market: true, days: const [sat]);
+        var saves = 0;
+        await pump(
+          t,
+          Builder(
+            builder: (context) => TextButton(
+              child: const Text('open'),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => BranchEditPage(
+                    placeId: 'p',
+                    branch: const Branch(id: 'b', label: 'Pasar Malam SS2'),
+                    canEditShared: true,
+                    onSave: (_, _) async => saves++,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        Future<void> tap(Finder f) async {
+          await t.tap(f);
+          await t.pumpAndSettle();
+        }
+
+        Finder key(String k) => find.byKey(ValueKey(k));
+        Future<void> back() async {
+          await t.binding.handlePopRoute();
+          await t.pumpAndSettle();
+        }
+
+        await tap(find.text('open'));
+        await tap(find.text('Business'));
+        await tap(key('market-add'));
+        await back();
+        await tap(key('dialog-cancel'));
+        expect(key('market-row-1'), findsOneWidget); // still here
+
+        await tap(key('branch-save'));
+        await tap(key('dialog-cancel'));
+        expect(saves, 0);
+        await tap(key('branch-save'));
+        await tap(key('dialog-confirm'));
+        expect(saves, 1);
+        expect(find.byType(BranchEditPage), findsNothing);
+        expect(repo.setSchedules, isEmpty);
+
+        await tap(find.text('open'));
+        await tap(find.text('Business'));
+        await tap(key('market-add'));
+        await tap(key('market-save-days'));
+        expect(repo.setSchedules, hasLength(1));
+        await back(); // nothing left to lose: closes
+        expect(find.byType(BranchEditPage), findsNothing);
       },
     );
 

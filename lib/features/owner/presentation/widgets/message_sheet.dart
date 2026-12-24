@@ -1,6 +1,6 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
@@ -42,6 +42,11 @@ class _MessageSheetState extends State<MessageSheet> {
   bool _forward = true;
   String? _image; // the photo's local path
   String _kind = 'message';
+  // The picked template's words: only the owner's own changes are worth asking about.
+  (String, String) _template = ('', '');
+
+  bool _dirty() =>
+      !_busy && (_image != null || (_title.text, _body.text) != _template);
 
   @override
   void dispose() {
@@ -138,6 +143,7 @@ class _MessageSheetState extends State<MessageSheet> {
     final t = n == null ? null : _templates(l)[n - 1];
     _title.text = t?.$2 ?? '';
     _body.text = t?.$3 ?? '';
+    _template = (_title.text, _body.text);
     _kind = n == 1 ? 'update' : 'message';
     _go('form');
   });
@@ -170,23 +176,27 @@ class _MessageSheetState extends State<MessageSheet> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return SheetSwitcher(
-      forward: _forward,
-      child: switch (_step) {
-        'form' => _form(l),
-        'photo' => Column(
-          key: const ValueKey('message-step-photo'),
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            SheetStepTitle(
-              title: l.ownerMessagePhoto,
-              onBack: () => _go('form', forward: false),
-            ),
-            PhotoSourceTiles(camera: l.coverCamera, onPick: _pickPhoto),
-          ],
-        ),
-        _ => _templateStep(l),
-      },
+    return UnsavedGuard(
+      dirty: _dirty,
+      fields: [_title, _body],
+      child: SheetSwitcher(
+        forward: _forward,
+        child: switch (_step) {
+          'form' => _form(l),
+          'photo' => Column(
+            key: const ValueKey('message-step-photo'),
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              SheetStepTitle(
+                title: l.ownerMessagePhoto,
+                onBack: () => _go('form', forward: false),
+              ),
+              PhotoSourceTiles(camera: l.coverCamera, onPick: _pickPhoto),
+            ],
+          ),
+          _ => _templateStep(l),
+        },
+      ),
     );
   }
 

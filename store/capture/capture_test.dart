@@ -36,7 +36,7 @@ import 'package:bukuresipi_flutter/features/shopping/domain/shopping.dart';
 import 'package:bukuresipi_flutter/features/shopping/presentation/pages/shopping_page.dart';
 import 'package:bukuresipi_flutter/features/shopping/presentation/shopping_controller.dart';
 import 'package:bukuresipi_flutter/l10n/gen/app_localizations.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -654,7 +654,11 @@ void main() {
         );
         await render(
           '01-home',
-          navShell(FeedPage(locate: () async => (lat: 3.15, lng: 101.70))),
+          navShell(
+            FeedPage(
+              locate: ({required ask}) async => (lat: 3.15, lng: 101.70),
+            ),
+          ),
         );
         await render(
           '02-saved',

@@ -41,13 +41,18 @@ class ShoppingController extends ChangeNotifier {
   int _generation = 0;
   String? _error;
 
-  List<ShoppingItem> get items => _items;
+  List<ShoppingItem> get items => _hidden.isEmpty
+      ? _items
+      : [
+          for (final i in _items)
+            if (!_hidden.contains(i.id)) i,
+        ];
   bool get loading => _loading;
   bool get loaded => _loaded;
 
   /// ApiException code of the last failed load.
   String? get error => _error;
-  bool get anyDone => _items.any((i) => i.done);
+  bool get anyDone => items.any((i) => i.done);
 
   void clear() {
     _generation++; // a load still in flight belongs to the previous user: drop its answer
@@ -57,6 +62,7 @@ class ShoppingController extends ChangeNotifier {
     _loading = false;
     _loaded = false;
     _items = const [];
+    _hidden.clear();
     _error = null;
     _family = false;
     lastRecipeList = null;
@@ -229,9 +235,31 @@ class ShoppingController extends ChangeNotifier {
     );
   }
 
+  /// Removed on screen while Undo is offered: kept out of [items], also from a reload, until [remove] or [unhide].
+  final _hidden = <String>{};
+
+  void hide(String id) {
+    _hidden.add(id);
+    notifyListeners();
+  }
+
+  void unhide(String id) {
+    if (_hidden.remove(id)) notifyListeners();
+  }
+
   Future<void> remove(String id) async {
+    final hidden = _hidden.remove(id);
     final index = _items.indexWhere((i) => i.id == id);
-    if (index < 0) return;
+    if (index < 0) {
+      if (!hidden) return;
+      // Hidden, then the other list was opened (still to delete) or it was cleared as bought (already gone).
+      try {
+        await _repo.delete(id);
+      } on ApiException catch (e) {
+        if (e.status != 404) rethrow;
+      }
+      return;
+    }
     final item = _items[index];
     _items = [..._items]..removeAt(index);
     notifyListeners();

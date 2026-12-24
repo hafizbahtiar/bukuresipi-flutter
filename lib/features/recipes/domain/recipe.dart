@@ -206,6 +206,32 @@ class RecipeIngredient {
 
   String get label => name ?? rawText ?? '';
 
+  /// What the line says beyond its amount and [name] ("dipotong 12"): shown under them so no word is lost.
+  /// null = nothing more, or the line is shown as written.
+  String? get note {
+    final name = this.name;
+    var rest = rawText;
+    if (name == null || rest == null) return null;
+    String cut(String from, String? part, String before, String after) =>
+        part == null || part.trim().isEmpty
+        ? from
+        : from.replaceFirst(
+            RegExp(
+              '$before${RegExp.escape(part.trim())}$after',
+              caseSensitive: false,
+              unicode: true,
+            ),
+            ' ',
+          );
+    rest = cut(rest, quantity, r'(?<!\d)', r'(?!\d)');
+    rest = cut(rest, unit, r'(?<!\p{L})', r'(?!\p{L})');
+    rest = cut(rest, name, r'(?<!\p{L})(?:of\s+)?', r'(?!\p{L})');
+    rest = rest
+        .replaceAll(RegExp(r'\s+'), ' ')
+        .replaceAll(RegExp(r'^[\s,;:.\-–½¼¾⅓⅔]+|[\s,;:.\-–]+$'), '');
+    return RegExp(r'\p{L}', unicode: true).hasMatch(rest) ? rest : null;
+  }
+
   /// "500 g", or null when the post gave no amount. [factor]: for more or fewer people (see [scaleQuantity]).
   String? amount([double factor = 1]) {
     final parts = [

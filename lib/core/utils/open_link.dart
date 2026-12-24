@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Opens [url] outside the app (browser, TikTok, Google Maps). Shows [failed] if nothing can open it.

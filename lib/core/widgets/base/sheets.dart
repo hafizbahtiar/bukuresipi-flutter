@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:image_picker/image_picker.dart' show ImageSource;
 
 import '../../../l10n/gen/app_localizations.dart';
@@ -31,22 +31,29 @@ const _stepMotion = Duration(milliseconds: 350);
 /// menus, choices, pickers and info. Its bottom edge stays put on an unseen line: it grows up out of it and folds
 /// back down into it (drag the handle down to close). false: Material's standard full-width sheet, for a form you
 /// type into and save (a name, a review, a reason): it rises above the keyboard. [builder] gives the content only
-/// (no SafeArea).
+/// (no SafeArea). [draggable] false (full-width only): no handle and no drag to close, for a form with an
+/// `UnsavedGuard`; Material closes a dragged sheet without asking it.
 Future<T?> showBaseSheet<T>(
   BuildContext context, {
   required WidgetBuilder builder,
   bool floating = true,
+  bool draggable = true,
 }) {
+  assert(draggable || !floating);
   final still = MediaQuery.disableAnimationsOf(context);
   if (!floating) {
     return showModalBottomSheet<T>(
       context: context,
       isScrollControlled: true, // as tall as its content, up to the screen
       useSafeArea: true,
+      enableDrag: draggable,
       sheetAnimationStyle: still ? AnimationStyle.noAnimation : sheetMotion,
       // The standard sheet stays under the keyboard by itself: lift the form above it.
       builder: (sheet) => Padding(
-        padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(sheet).bottom),
+        padding: EdgeInsets.only(
+          top: draggable ? 0 : spaceM, // the handle's room
+          bottom: MediaQuery.viewInsetsOf(sheet).bottom,
+        ),
         child: SafeArea(child: builder(sheet)),
       ),
     );

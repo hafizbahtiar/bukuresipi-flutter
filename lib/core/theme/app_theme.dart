@@ -1,5 +1,4 @@
-import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
+import 'package:material_ui/material_ui.dart';
 
 /// Brand from the website (bukuresipi-astro global.css): a notebook page. Paper, ink, pale-blue rules, a red margin
 /// line, pandan green, kunyit yellow. Familjen Grotesk for text; Caveat (handwriting) only for what a person would
@@ -23,7 +22,7 @@ abstract final class AppTheme {
           surface: nb.paper,
           onSurface: nb.ink,
           onSurfaceVariant: nb.inkSoft,
-          outline: nb.rule,
+          outline: nb.edge,
           outlineVariant: nb.line,
           error: nb.errorInk,
           onError: nb.paper,
@@ -34,15 +33,16 @@ abstract final class AppTheme {
     final base = ThemeData(
       colorScheme: scheme,
       useMaterial3: true,
+      fontFamily: 'FamiljenGrotesk',
       scaffoldBackgroundColor: nb.paper,
     );
-    final text = GoogleFonts.familjenGroteskTextTheme(base.textTheme)
-        .apply(bodyColor: nb.ink, displayColor: nb.ink);
+    final text = base.textTheme.apply(bodyColor: nb.ink, displayColor: nb.ink);
     return base.copyWith(
       textTheme: text,
       extensions: [
         nb.copyWith(
-          hand: GoogleFonts.caveat(
+          hand: TextStyle(
+            fontFamily: 'Caveat',
             color: nb.pandanDeep,
             fontWeight: FontWeight.w600,
           ),
@@ -84,11 +84,11 @@ abstract final class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: nb.line),
+          borderSide: BorderSide(color: nb.edge),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
-          borderSide: BorderSide(color: nb.line),
+          borderSide: BorderSide(color: nb.edge),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(10),
@@ -105,7 +105,10 @@ abstract final class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(999),
           ),
-          textStyle: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+          textStyle: text.labelLarge?.copyWith(
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       // Pandan, pill-shaped like the filled buttons: the book's one "new" action (Recipes > New recipe).
@@ -119,7 +122,7 @@ abstract final class AppTheme {
         extendedPadding: const EdgeInsets.symmetric(horizontal: 16),
         extendedIconLabelSpacing: 8,
         iconSize: 20,
-        extendedTextStyle: const TextStyle(
+        extendedTextStyle: text.labelLarge?.copyWith(
           fontSize: 14,
           fontWeight: FontWeight.w700,
         ),
@@ -247,6 +250,15 @@ class Notebook extends ThemeExtension<Notebook> {
   Color get errorInk => paper.computeLuminance() < 0.5
       ? const Color(0xFFFFA39B)
       : const Color(0xFFB52D28);
+
+  /// The edge of a field or an outlined button: at least 3:1 on [paper]. [line] is only for cards and dividers.
+  Color get edge => paper.computeLuminance() < 0.5
+      ? const Color(0xFF647367)
+      : const Color(0xFF7F8D84);
+
+  /// [kunyit] for an icon on [paper]: the brand yellow is 1.6:1 on white, this is 3.6:1.
+  Color get kunyitInk =>
+      paper.computeLuminance() < 0.5 ? kunyit : const Color(0xFFB27C00);
 
   static Notebook of(BuildContext context) {
     final t = Theme.of(context);

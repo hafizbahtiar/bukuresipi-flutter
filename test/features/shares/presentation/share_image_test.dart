@@ -4,7 +4,7 @@ import 'package:bukuresipi_flutter/core/network/photo_cache.dart';
 import 'package:bukuresipi_flutter/core/widgets/skeleton.dart';
 import 'package:bukuresipi_flutter/features/shares/domain/share_repository.dart';
 import 'package:bukuresipi_flutter/features/shares/presentation/widgets/share_image.dart';
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 

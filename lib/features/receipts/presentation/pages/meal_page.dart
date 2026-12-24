@@ -1,6 +1,7 @@
 import 'dart:io';
 
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show listEquals;
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
@@ -37,12 +38,25 @@ class _MealPageState extends State<MealPage> {
   Object? _error;
   bool _saving = false;
   late DateTime _at = widget.meal?.eatenAt ?? DateTime.now();
+  // As opened or estimated, to tell what the user changed.
+  late final DateTime _firstAt;
+  List<MealItem> _firstItems = const [];
+
+  bool _dirty() =>
+      !_saving &&
+      (_at != _firstAt ||
+          !listEquals(
+            _items?.where((i) => i.name.isNotEmpty).toList() ?? const [],
+            _firstItems,
+          ));
 
   @override
   void initState() {
     super.initState();
+    _firstAt = _at;
     if (widget.meal case final m?) {
       _items = [...m.items];
+      _firstItems = m.items;
       _keys.addAll(m.items.map((_) => UniqueKey()));
     } else {
       _estimate();
@@ -88,6 +102,7 @@ class _MealPageState extends State<MealPage> {
       if (!mounted) return;
       setState(() {
         _items = [...items];
+        _firstItems = items;
         _keys.addAll(items.map((_) => UniqueKey()));
       });
     } catch (e) {
@@ -178,146 +193,153 @@ class _MealPageState extends State<MealPage> {
         );
     double sum(double? Function(MealItem) f) =>
         named.fold(0, (n, i) => n + i.eaten * f(i)!);
-    return Scaffold(
-      appBar: AppBar(
-        title: NotebookTitle(l.mealTitle),
-        actions: [
-          if (widget.meal != null)
-            IconButton(
-              key: const ValueKey('meal-delete'),
-              tooltip: l.delete,
-              onPressed: _delete,
-              icon: const Icon(Icons.delete_outline),
-            ),
-        ],
-      ),
-      bottomNavigationBar: items == null
-          ? null
-          : SafeArea(
-              child: Padding(
-                padding: const EdgeInsets.all(spaceM),
-                child: FilledButton(
-                  key: const ValueKey('meal-save'),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size.fromHeight(48),
+    return UnsavedGuard(
+      dirty: _dirty,
+      child: Scaffold(
+        appBar: AppBar(
+          title: NotebookTitle(l.mealTitle),
+          actions: [
+            if (widget.meal != null)
+              IconButton(
+                key: const ValueKey('meal-delete'),
+                tooltip: l.delete,
+                onPressed: _delete,
+                icon: const Icon(Icons.delete_outline),
+              ),
+          ],
+        ),
+        bottomNavigationBar: items == null
+            ? null
+            : SafeArea(
+                child: Padding(
+                  padding: const EdgeInsets.all(spaceM),
+                  child: FilledButton(
+                    key: const ValueKey('meal-save'),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size.fromHeight(48),
+                    ),
+                    onPressed: _saving || named.isEmpty ? null : _save,
+                    child: Text(l.save),
                   ),
-                  onPressed: _saving || named.isEmpty ? null : _save,
-                  child: Text(l.save),
                 ),
               ),
-            ),
-      body: ListView(
-        padding: const EdgeInsets.only(bottom: spaceM),
-        children: [
-          if (widget.path case final path?)
-            Padding(
-              padding: const EdgeInsets.all(spaceM),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(12),
-                child: Image.file(
-                  File(path),
-                  height: 220,
-                  fit: BoxFit.cover,
-                  cacheWidth: 1000,
-                  errorBuilder: (_, _, _) =>
-                      SizedBox(height: 220, child: ColoredBox(color: nb.mist)),
+        body: ListView(
+          padding: const EdgeInsets.only(bottom: spaceM),
+          children: [
+            if (widget.path case final path?)
+              Padding(
+                padding: const EdgeInsets.all(spaceM),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(12),
+                  child: Image.file(
+                    File(path),
+                    height: 220,
+                    fit: BoxFit.cover,
+                    cacheWidth: 1000,
+                    errorBuilder: (_, _, _) => SizedBox(
+                      height: 220,
+                      child: ColoredBox(color: nb.mist),
+                    ),
+                  ),
                 ),
               ),
-            ),
-          if (_error != null)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: spaceM),
-              child: Column(
-                children: [
-                  Text(errorText(l, _error!), textAlign: TextAlign.center),
-                  TextButton(onPressed: _estimate, child: Text(l.tryAgain)),
-                ],
-              ),
-            )
-          else if (items == null)
-            Padding(
-              padding: const EdgeInsets.all(spaceM),
-              child: Column(
-                children: [
-                  const CircularProgressIndicator(),
-                  const SizedBox(height: 12),
-                  Text(l.mealReading),
-                ],
-              ),
-            )
-          else ...[
-            if (widget.path != null)
+            if (_error != null)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: spaceM),
-                child: Text(
-                  l.mealHint,
-                  style: text.bodySmall?.copyWith(color: nb.inkSoft),
+                child: Column(
+                  children: [
+                    Text(errorText(l, _error!), textAlign: TextAlign.center),
+                    TextButton(onPressed: _estimate, child: Text(l.tryAgain)),
+                  ],
+                ),
+              )
+            else if (items == null)
+              Padding(
+                padding: const EdgeInsets.all(spaceM),
+                child: Column(
+                  children: [
+                    const CircularProgressIndicator(),
+                    const SizedBox(height: 12),
+                    Text(l.mealReading),
+                  ],
+                ),
+              )
+            else ...[
+              if (widget.path != null)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: spaceM),
+                  child: Text(
+                    l.mealHint,
+                    style: text.bodySmall?.copyWith(color: nb.inkSoft),
+                  ),
+                ),
+              ListTile(
+                key: const ValueKey('meal-time'),
+                leading: const Icon(Icons.schedule),
+                title: Text(l.mealTime),
+                trailing: Text(
+                  formatTime(context, _at),
+                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                ),
+                onTap: _pickTime,
+              ),
+              for (var i = 0; i < items.length; i++)
+                _DishRow(
+                  key: _keys[i],
+                  item: items[i],
+                  onRename: (name) => _rename(i, name),
+                  onLess: items[i].eaten > 0.5
+                      ? () => _servings(i, -0.5)
+                      : null,
+                  onMore: items[i].eaten < 20 ? () => _servings(i, 0.5) : null,
+                  onRemove: () => setState(() {
+                    items.removeAt(i);
+                    _keys.removeAt(i);
+                  }),
+                ),
+              Align(
+                alignment: Alignment.centerLeft,
+                child: TextButton.icon(
+                  // The API takes 20 dishes a meal (MEAL_MAX_ITEMS).
+                  onPressed: items.length < 20 ? _add : null,
+                  icon: const Icon(Icons.add),
+                  label: Text(l.mealAddDish),
                 ),
               ),
-            ListTile(
-              key: const ValueKey('meal-time'),
-              leading: const Icon(Icons.schedule),
-              title: Text(l.mealTime),
-              trailing: Text(
-                formatTime(context, _at),
-                style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
-              ),
-              onTap: _pickTime,
-            ),
-            for (var i = 0; i < items.length; i++)
-              _DishRow(
-                key: _keys[i],
-                item: items[i],
-                onRename: (name) => _rename(i, name),
-                onLess: items[i].eaten > 0.5 ? () => _servings(i, -0.5) : null,
-                onMore: items[i].eaten < 20 ? () => _servings(i, 0.5) : null,
-                onRemove: () => setState(() {
-                  items.removeAt(i);
-                  _keys.removeAt(i);
-                }),
-              ),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: TextButton.icon(
-                // The API takes 20 dishes a meal (MEAL_MAX_ITEMS).
-                onPressed: items.length < 20 ? _add : null,
-                icon: const Icon(Icons.add),
-                label: Text(l.mealAddDish),
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: spaceM),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l.mealTotal('${total.round()}'),
-                    style: text.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                    ),
-                  ),
-                  if (allMacros)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: spaceM),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
                     Text(
-                      l.mealMacros(
-                        '${sum((i) => i.carbsG).round()}',
-                        '${sum((i) => i.proteinG).round()}',
-                        '${sum((i) => i.fatG).round()}',
+                      l.mealTotal('${total.round()}'),
+                      style: text.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w800,
                       ),
-                      style: text.bodyMedium,
                     ),
-                  const SizedBox(height: 4),
-                  Text(
-                    l.caloriesDisclaimer,
-                    style: text.bodySmall?.copyWith(
-                      color: nb.inkSoft,
-                      fontSize: 11,
+                    if (allMacros)
+                      Text(
+                        l.mealMacros(
+                          '${sum((i) => i.carbsG).round()}',
+                          '${sum((i) => i.proteinG).round()}',
+                          '${sum((i) => i.fatG).round()}',
+                        ),
+                        style: text.bodyMedium,
+                      ),
+                    const SizedBox(height: 4),
+                    Text(
+                      l.caloriesDisclaimer,
+                      style: text.bodySmall?.copyWith(
+                        color: nb.inkSoft,
+                        fontSize: 11,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
+            ],
           ],
-        ],
+        ),
       ),
     );
   }

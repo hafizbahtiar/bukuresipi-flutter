@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/router/base_page_transitions.dart';
@@ -44,6 +44,17 @@ class _PlaceEditPageState extends State<PlaceEditPage> {
 
   /// An AI photo URL, selected for review and applied with the rest of the form on Save.
   String? _coverAiUrl;
+
+  bool _dirty() {
+    final r = widget.restaurant;
+    return !_saving &&
+        (_name.text.trim() != r.name.trim() ||
+            _cuisine.text.trim() != (r.cuisine ?? '').trim() ||
+            _category != r.category ||
+            _subcategory != r.subcategory ||
+            _cover != null ||
+            _coverAiUrl != null);
+  }
 
   Future<void> _pickCategory() async {
     final l = AppLocalizations.of(context);
@@ -166,130 +177,136 @@ class _PlaceEditPageState extends State<PlaceEditPage> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 76,
-        title: NotebookTitle(l.placeEdit),
-        bottom: OwnerStrip(l.ownerEditsEveryone),
-        actions: [
-          _saving
-              ? const Padding(
-                  padding: EdgeInsets.all(spaceM),
-                  child: SizedBox.square(
-                    dimension: 20,
-                    child: CircularProgressIndicator(strokeWidth: 2),
+    return UnsavedGuard(
+      dirty: _dirty,
+      fields: [_name, _cuisine],
+      child: Scaffold(
+        appBar: AppBar(
+          toolbarHeight: 76,
+          title: NotebookTitle(l.placeEdit),
+          bottom: OwnerStrip(l.ownerEditsEveryone),
+          actions: [
+            _saving
+                ? const Padding(
+                    padding: EdgeInsets.all(spaceM),
+                    child: SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(strokeWidth: 2),
+                    ),
+                  )
+                : IconButton(
+                    key: const ValueKey('place-save'),
+                    tooltip: l.saveForEveryone,
+                    icon: const Icon(Icons.check),
+                    onPressed: _save,
                   ),
-                )
-              : IconButton(
-                  key: const ValueKey('place-save'),
-                  tooltip: l.saveForEveryone,
-                  icon: const Icon(Icons.check),
-                  onPressed: _save,
-                ),
-        ],
-      ),
-      // The standard segments (as the place page): Place, and Halal for a food place.
-      body: EditTabs(
-        sections: [
-          DetailSection(
-            id: 'place-edit-tab-details',
-            label: l.placeEditTabDetails,
-            rows: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, spaceM),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    PlaceCoverField(
-                      restaurantId: widget.restaurant.id,
-                      choice: _cover,
-                      aiUrl: _coverAiUrl,
-                      onChanged: (c) => setState(() => _cover = c),
-                      onAiUrlChanged: (url) => setState(() {
-                        _coverAiUrl = url;
-                        if (url != null) _cover = null;
-                      }),
-                    ),
-                    const SizedBox(height: spaceM),
-                    InfoCard(
-                      text: l.placeEditShared,
-                      icon: Icons.groups_outlined,
-                    ),
-                    const SizedBox(height: spaceM),
-                    TextField(
-                      key: const ValueKey('place-name'),
-                      controller: _name,
-                      textCapitalization: TextCapitalization.words,
-                      textInputAction: TextInputAction.next,
-                      maxLength: 120,
-                      onChanged: (_) {
-                        if (_tried) setState(() {});
-                      },
-                      decoration: InputDecoration(
-                        labelText: l.placeName,
-                        errorText: _tried && _name.text.trim().isEmpty
-                            ? l.placeNameRequired
-                            : null,
+          ],
+        ),
+        // The standard segments (as the place page): Place, and Halal for a food place.
+        body: EditTabs(
+          sections: [
+            DetailSection(
+              id: 'place-edit-tab-details',
+              label: l.placeEditTabDetails,
+              rows: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, spaceM),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      PlaceCoverField(
+                        restaurantId: widget.restaurant.id,
+                        choice: _cover,
+                        aiUrl: _coverAiUrl,
+                        onChanged: (c) => setState(() => _cover = c),
+                        onAiUrlChanged: (url) => setState(() {
+                          _coverAiUrl = url;
+                          if (url != null) _cover = null;
+                        }),
                       ),
-                    ),
-                    const SizedBox(height: spaceS),
-                    _pickerField(
-                      key: const ValueKey('place-category'),
-                      label: l.placeCategory,
-                      icon: placeCategoryIcon(_category),
-                      value: placeCategoryLabel(l, _category),
-                      onTap: _pickCategory,
-                    ),
-                    if (PlaceRestaurant.categories[_category]?.isNotEmpty ??
-                        false) ...[
                       const SizedBox(height: spaceM),
-                      _pickerField(
-                        key: const ValueKey('place-subcategory'),
-                        label: l.placeSubcategory,
-                        icon: placeCategoryIcon(_category, _subcategory),
-                        value: placeSubcategoryLabel(l, _subcategory ?? ''),
-                        onTap: _pickSubcategory,
+                      InfoCard(
+                        text: l.placeEditShared,
+                        icon: Icons.groups_outlined,
                       ),
-                    ],
-                    const SizedBox(height: spaceM),
-                    if (_food)
+                      const SizedBox(height: spaceM),
                       TextField(
-                        key: const ValueKey('place-cuisine'),
-                        controller: _cuisine,
-                        textCapitalization: TextCapitalization.sentences,
-                        textInputAction: TextInputAction.done,
-                        maxLength: 100,
-                        onSubmitted: (_) => _save(),
-                        decoration: InputDecoration(labelText: l.placeCuisine),
+                        key: const ValueKey('place-name'),
+                        controller: _name,
+                        textCapitalization: TextCapitalization.words,
+                        textInputAction: TextInputAction.next,
+                        maxLength: 120,
+                        onChanged: (_) {
+                          if (_tried) setState(() {});
+                        },
+                        decoration: InputDecoration(
+                          labelText: l.placeName,
+                          errorText: _tried && _name.text.trim().isEmpty
+                              ? l.placeNameRequired
+                              : null,
+                        ),
                       ),
-                  ],
+                      const SizedBox(height: spaceS),
+                      _pickerField(
+                        key: const ValueKey('place-category'),
+                        label: l.placeCategory,
+                        icon: placeCategoryIcon(_category),
+                        value: placeCategoryLabel(l, _category),
+                        onTap: _pickCategory,
+                      ),
+                      if (PlaceRestaurant.categories[_category]?.isNotEmpty ??
+                          false) ...[
+                        const SizedBox(height: spaceM),
+                        _pickerField(
+                          key: const ValueKey('place-subcategory'),
+                          label: l.placeSubcategory,
+                          icon: placeCategoryIcon(_category, _subcategory),
+                          value: placeSubcategoryLabel(l, _subcategory ?? ''),
+                          onTap: _pickSubcategory,
+                        ),
+                      ],
+                      const SizedBox(height: spaceM),
+                      if (_food)
+                        TextField(
+                          key: const ValueKey('place-cuisine'),
+                          controller: _cuisine,
+                          textCapitalization: TextCapitalization.sentences,
+                          textInputAction: TextInputAction.done,
+                          maxLength: 100,
+                          onSubmitted: (_) => _save(),
+                          decoration: InputDecoration(
+                            labelText: l.placeCuisine,
+                          ),
+                        ),
+                    ],
+                  ),
                 ),
+              ],
+            ),
+            if (_food)
+              DetailSection(
+                id: 'place-edit-tab-halal',
+                label: l.halalEditTitle,
+                rows: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: spaceM),
+                    child: PlaceHalalEditor(restaurant: widget.restaurant),
+                  ),
+                ],
               ),
-            ],
-          ),
-          if (_food)
-            DetailSection(
-              id: 'place-edit-tab-halal',
-              label: l.halalEditTitle,
-              rows: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: spaceM),
-                  child: PlaceHalalEditor(restaurant: widget.restaurant),
-                ),
-              ],
-            ),
-          if (_food)
-            DetailSection(
-              id: 'place-edit-tab-company',
-              label: l.companyTab,
-              rows: [
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: spaceM),
-                  child: PlaceCompanyPanel(placeId: widget.restaurant.id),
-                ),
-              ],
-            ),
-        ],
+            if (_food)
+              DetailSection(
+                id: 'place-edit-tab-company',
+                label: l.companyTab,
+                rows: [
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: spaceM),
+                    child: PlaceCompanyPanel(placeId: widget.restaurant.id),
+                  ),
+                ],
+              ),
+          ],
+        ),
       ),
     );
   }

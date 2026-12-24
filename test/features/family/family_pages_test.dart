@@ -4,8 +4,9 @@ import 'package:bukuresipi_flutter/features/family/presentation/family_controlle
 import 'package:bukuresipi_flutter/features/family/presentation/pages/family_join_page.dart';
 import 'package:bukuresipi_flutter/features/family/presentation/pages/family_page.dart';
 import 'package:bukuresipi_flutter/l10n/gen/app_localizations.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -178,5 +179,39 @@ void main() {
       find.text(lookupAppLocalizations(const Locale('en')).familyLimitNote(3)),
       findsOneWidget,
     );
+  });
+
+  testWidgets('a failed load says so and retries, never "start a family"', (
+    t,
+  ) async {
+    final l = lookupAppLocalizations(const Locale('en'));
+    repo
+      ..current = aFamily()
+      ..down = true;
+    await pump(t, '/family');
+    expect(find.text(l.familyStart), findsNothing);
+    repo.down = false;
+    await t.tap(find.text(l.recipesLoadFailed2));
+    await t.pumpAndSettle();
+    expect(find.text('Rumah Ali'), findsOneWidget);
+  });
+
+  testWidgets('Make owner asks first', (t) async {
+    final l = lookupAppLocalizations(const Locale('en'));
+    repo.current = aFamily();
+    await pump(t, '/family');
+    for (final (answer, handed) in [
+      ('dialog-cancel', <String>[]),
+      ('dialog-confirm', ['u-2']),
+    ]) {
+      await t.tap(find.text('Siti'));
+      await t.pumpAndSettle();
+      await t.tap(find.text(l.familyMakeOwner));
+      await t.pumpAndSettle();
+      expect(find.text(l.familyMakeOwnerConfirm('Siti')), findsOneWidget);
+      await t.tap(find.byKey(ValueKey(answer)));
+      await t.pumpAndSettle();
+      expect(repo.handed, handed);
+    }
   });
 }

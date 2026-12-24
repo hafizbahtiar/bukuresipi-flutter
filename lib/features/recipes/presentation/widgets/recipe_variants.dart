@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/utils/open_link.dart';
@@ -241,7 +241,7 @@ class _MatchBadge extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final nb = Notebook.of(context);
-    final color = match >= 0.85 ? nb.pandanDeep : nb.kunyit;
+    final color = match >= 0.85 ? nb.pandanDeep : nb.kunyitInk;
     return Container(
       width: 40,
       height: 40,

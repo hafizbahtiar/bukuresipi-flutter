@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../core/theme/app_theme.dart';
@@ -192,7 +192,7 @@ class _MapSearchBarState extends State<MapSearchBar> {
                   color: nb.paper,
                   elevation: 3,
                   shadowColor: nb.ink.withValues(alpha: 0.3),
-                  shape: StadiumBorder(side: BorderSide(color: nb.line)),
+                  shape: StadiumBorder(side: BorderSide(color: nb.edge)),
                   child: SizedBox(
                     height: MapSearchBar.height,
                     // One icon: a search glass on the left that turns into ✕ and slides right once you type.

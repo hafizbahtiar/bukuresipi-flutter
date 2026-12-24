@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/widgets/base.dart';
 import '../../../../core/widgets/catalogue_photo.dart';
@@ -124,6 +124,34 @@ class _ShoppingPageState extends State<ShoppingPage> {
     await Future<void>.delayed(_Appear.duration);
     await _run(action);
     if (mounted) setState(() => _leaving.removeAll(keys));
+  }
+
+  /// Off the list at once; the server hears it when the Undo message closes (an app closed before that keeps the
+  /// line). Leaving the page does not stop it: the message and the controller outlive it.
+  Future<void> _remove(ShoppingItem item) async {
+    final l = AppLocalizations.of(context);
+    final messenger = ScaffoldMessenger.of(context);
+    final shopping = context.read<ShoppingController>();
+    await _leave([shopping.keyOf(item)], () async => shopping.hide(item.id));
+    messenger.hideCurrentSnackBar(); // the line removed before this one is settled now
+    final closed = await messenger
+        .showSnackBar(
+          SnackBar(
+            persist: false,
+            content: Text(l.shoppingRemoved(item.text)),
+            action: SnackBarAction(
+              label: l.undo,
+              onPressed: () => shopping.unhide(item.id),
+            ),
+          ),
+        )
+        .closed;
+    if (closed == SnackBarClosedReason.action) return;
+    try {
+      await shopping.remove(item.id);
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
+    }
   }
 
   Future<void> _clearDone() async {
@@ -281,9 +309,7 @@ class _ShoppingPageState extends State<ShoppingPage> {
                       item: item,
                       saving: shopping.isLocal(item),
                       onToggle: () => _toggle(item),
-                      onDelete: () => _leave([
-                        shopping.keyOf(item),
-                      ], () => shopping.remove(item.id)),
+                      onDelete: () => _remove(item),
                     ),
                   ),
             ],

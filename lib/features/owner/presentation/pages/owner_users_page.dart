@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/widgets/notebook.dart';
@@ -131,6 +131,7 @@ class _OwnerUsersPageState extends State<OwnerUsersPage> {
         final sent = await showBaseSheet<bool>(
           context,
           floating: false,
+          draggable: false,
           builder: (_) => MessageSheet(toId: u.id, toEmail: u.email),
         );
         if (sent == true) {

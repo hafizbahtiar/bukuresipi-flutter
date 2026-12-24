@@ -1,11 +1,11 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../l10n/gen/app_localizations.dart';
 import '../auth_text.dart';
 import '../password_strength.dart';
 import 'auth_widgets.dart';
 
-/// New password + live strength meter and checklist + confirmation. Used by register, reset and change password.
+/// New password (its one required rule until you type, then a live strength meter and checklist) + confirmation. Used by register, reset and change password.
 class NewPasswordFields extends StatelessWidget {
   const NewPasswordFields({
     super.key,
@@ -61,9 +61,15 @@ class _Meter extends StatelessWidget {
     final l = AppLocalizations.of(context);
     final c = Theme.of(context).colorScheme;
     final small = Theme.of(context).textTheme.bodySmall;
+    if (text.isEmpty) {
+      return Text(
+        l.ruleLength,
+        style: small?.copyWith(color: c.onSurfaceVariant),
+      );
+    }
     final check = checkPassword(text);
     final strength = check.strength;
-    final filled = text.isEmpty ? 0 : strength.index + 1;
+    final filled = strength.index + 1;
     final color = switch (strength) {
       Strength.weak => c.error,
       Strength.fair => const Color(0xFFD9822B),
@@ -132,14 +138,13 @@ class _Meter extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              if (text.isNotEmpty)
-                Text(
-                  word,
-                  style: small?.copyWith(
-                    color: color,
-                    fontWeight: FontWeight.w700,
-                  ),
+              Text(
+                word,
+                style: small?.copyWith(
+                  color: color,
+                  fontWeight: FontWeight.w700,
                 ),
+              ),
             ],
           ),
         ),

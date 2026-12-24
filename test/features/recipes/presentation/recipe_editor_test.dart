@@ -2,8 +2,9 @@ import 'package:bukuresipi_flutter/features/recipes/domain/recipe.dart';
 import 'package:bukuresipi_flutter/features/recipes/presentation/pages/recipe_edit_page.dart';
 import 'package:bukuresipi_flutter/features/recipes/presentation/recipes_controller.dart';
 import 'package:bukuresipi_flutter/l10n/gen/app_localizations.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -308,4 +309,30 @@ void main() {
     expect(fake.covers, isEmpty);
     expect(fake.coversRemoved, isEmpty);
   });
+
+  testWidgets(
+    'a removed ingredient or step comes back in its place with Undo',
+    (t) async {
+      await pumpEditor(t, recipe: recipeDetail());
+      final l = lookupAppLocalizations(const Locale('en'));
+      for (final (tab, message) in [
+        ('ingredients', null),
+        ('steps', l.recipeStepRemoved),
+      ]) {
+        await editTab(t, tab);
+        List<String> texts() => [
+          for (final f in t.widgetList<TextField>(find.byType(TextField)))
+            f.controller!.text,
+        ];
+        final before = texts();
+        await t.tap(find.byTooltip(l.remove).first);
+        await t.pumpAndSettle();
+        expect(texts(), isNot(before));
+        if (message != null) expect(find.text(message), findsOneWidget);
+        await t.tap(find.text(l.undo));
+        await t.pumpAndSettle();
+        expect(texts(), before);
+      }
+    },
+  );
 }

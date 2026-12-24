@@ -91,4 +91,19 @@ void main() {
       expect(shown(), [('Gula', false), ('Garam', false)]);
     },
   );
+
+  test(
+    'a hidden line is still deleted after the other list was opened',
+    () async {
+      final repo = FakeShopping();
+      final shopping = ShoppingController(repo);
+      await shopping.addText('Sabun');
+      final id = shopping.items.single.id;
+      shopping.hide(id);
+      expect(shopping.items, isEmpty);
+      await shopping.show(family: true);
+      await shopping.remove(id);
+      expect(repo.items, isEmpty);
+    },
+  );
 }

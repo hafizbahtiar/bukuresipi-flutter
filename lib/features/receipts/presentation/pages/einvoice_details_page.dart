@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart' show listEquals;
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/theme/app_theme_constant.dart';
@@ -27,6 +28,11 @@ class _EinvoiceDetailsPageState extends State<EinvoiceDetailsPage> {
   final _phone = TextEditingController();
   final _address = TextEditingController();
   bool _loaded = false;
+  late final _fields = [_name, _tin, _id, _email, _phone, _address];
+  List<String> _stored = const [];
+
+  bool _dirty() =>
+      _loaded && !listEquals([for (final c in _fields) c.text.trim()], _stored);
 
   @override
   void initState() {
@@ -45,7 +51,11 @@ class _EinvoiceDetailsPageState extends State<EinvoiceDetailsPage> {
       _phone.text = d.phone;
       _address.text = d.address;
     }
-    if (mounted) setState(() => _loaded = true);
+    if (!mounted) return;
+    setState(() {
+      _stored = [for (final c in _fields) c.text.trim()];
+      _loaded = true;
+    });
   }
 
   Future<void> _save() async {
@@ -71,7 +81,7 @@ class _EinvoiceDetailsPageState extends State<EinvoiceDetailsPage> {
 
   @override
   void dispose() {
-    for (final c in [_name, _tin, _id, _email, _phone, _address]) {
+    for (final c in _fields) {
       c.dispose();
     }
     super.dispose();
@@ -103,69 +113,73 @@ class _EinvoiceDetailsPageState extends State<EinvoiceDetailsPage> {
         decoration: InputDecoration(labelText: label, helperText: help),
       ),
     );
-    return Scaffold(
-      appBar: AppBar(
-        toolbarHeight: 76,
-        title: NotebookTitle(l.einvoiceDetailsTitle),
-      ),
-      body: WidePage(
-        child: !_loaded
-            ? const Center(child: CircularProgressIndicator())
-            : ListView(
-                padding: const EdgeInsets.fromLTRB(
-                  spaceM,
-                  spaceS,
-                  spaceM,
-                  spaceL,
-                ),
-                children: [
-                  InfoCard(
-                    text: l.einvoiceDetailsHelp,
-                    icon: Icons.lock_outline,
+    return UnsavedGuard(
+      dirty: _dirty,
+      fields: _fields,
+      child: Scaffold(
+        appBar: AppBar(
+          toolbarHeight: 76,
+          title: NotebookTitle(l.einvoiceDetailsTitle),
+        ),
+        body: WidePage(
+          child: !_loaded
+              ? const Center(child: CircularProgressIndicator())
+              : ListView(
+                  padding: const EdgeInsets.fromLTRB(
+                    spaceM,
+                    spaceS,
+                    spaceM,
+                    spaceL,
                   ),
-                  const SizedBox(height: spaceM),
-                  field(
-                    'name',
-                    _name,
-                    l.einvoiceName,
-                    hints: const [AutofillHints.name],
-                    help: l.einvoiceNameHelp,
-                  ),
-                  field('tin', _tin, l.einvoiceTin, help: l.einvoiceTinHelp),
-                  field('id', _id, l.einvoiceIdNumber),
-                  field(
-                    'email',
-                    _email,
-                    l.einvoiceEmail,
-                    type: TextInputType.emailAddress,
-                    hints: const [AutofillHints.email],
-                  ),
-                  field(
-                    'phone',
-                    _phone,
-                    l.einvoicePhone,
-                    type: TextInputType.phone,
-                    hints: const [AutofillHints.telephoneNumber],
-                  ),
-                  field(
-                    'address',
-                    _address,
-                    l.einvoiceAddress,
-                    type: TextInputType.streetAddress,
-                    hints: const [AutofillHints.fullStreetAddress],
-                    lines: 3,
-                  ),
-                  const SizedBox(height: spaceS),
-                  FilledButton(
-                    key: const ValueKey('einvoice-details-save'),
-                    onPressed: _save,
-                    style: FilledButton.styleFrom(
-                      minimumSize: const Size.fromHeight(48),
+                  children: [
+                    InfoCard(
+                      text: l.einvoiceDetailsHelp,
+                      icon: Icons.lock_outline,
                     ),
-                    child: Text(l.save),
-                  ),
-                ],
-              ),
+                    const SizedBox(height: spaceM),
+                    field(
+                      'name',
+                      _name,
+                      l.einvoiceName,
+                      hints: const [AutofillHints.name],
+                      help: l.einvoiceNameHelp,
+                    ),
+                    field('tin', _tin, l.einvoiceTin, help: l.einvoiceTinHelp),
+                    field('id', _id, l.einvoiceIdNumber),
+                    field(
+                      'email',
+                      _email,
+                      l.einvoiceEmail,
+                      type: TextInputType.emailAddress,
+                      hints: const [AutofillHints.email],
+                    ),
+                    field(
+                      'phone',
+                      _phone,
+                      l.einvoicePhone,
+                      type: TextInputType.phone,
+                      hints: const [AutofillHints.telephoneNumber],
+                    ),
+                    field(
+                      'address',
+                      _address,
+                      l.einvoiceAddress,
+                      type: TextInputType.streetAddress,
+                      hints: const [AutofillHints.fullStreetAddress],
+                      lines: 3,
+                    ),
+                    const SizedBox(height: spaceS),
+                    FilledButton(
+                      key: const ValueKey('einvoice-details-save'),
+                      onPressed: _save,
+                      style: FilledButton.styleFrom(
+                        minimumSize: const Size.fromHeight(48),
+                      ),
+                      child: Text(l.save),
+                    ),
+                  ],
+                ),
+        ),
       ),
     );
   }

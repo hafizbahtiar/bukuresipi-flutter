@@ -5,8 +5,9 @@ import 'package:bukuresipi_flutter/features/shopping/presentation/pages/shopping
 import 'package:bukuresipi_flutter/features/shopping/presentation/shopping_controller.dart';
 import 'package:bukuresipi_flutter/l10n/gen/app_localizations.dart';
 import 'package:bukuresipi_flutter/features/recipes/domain/recipe.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -81,6 +82,35 @@ void main() {
       expect(shopping.items.map((i) => i.text), ['Sabun']);
     },
   );
+
+  testWidgets('a removed line can be undone; the server hears it only after', (
+    t,
+  ) async {
+    await shopping.addText('Sabun');
+    await shopping.addText('Beras');
+    await pump(t);
+    await t.tap(find.byTooltip('Remove').first);
+    await t.pumpAndSettle();
+    expect(find.text('Sabun'), findsNothing);
+    await shopping.load(); // a reload must not bring it back meanwhile
+    await t.pumpAndSettle();
+    expect(find.text('Sabun'), findsNothing);
+    await t.tap(find.text('Undo'));
+    await t.pumpAndSettle();
+    expect(find.text('Sabun'), findsOneWidget);
+    expect(repo.items, hasLength(2));
+
+    // Two in a row: the second message settles the first line.
+    await t.tap(find.byTooltip('Remove').first);
+    await t.pumpAndSettle();
+    await t.tap(find.byTooltip('Remove').first);
+    await t.pumpAndSettle();
+    expect(repo.items.map((i) => i.text), ['Beras']);
+    await t.pump(const Duration(seconds: 5));
+    await t.pumpAndSettle();
+    expect(repo.items, isEmpty);
+    expect(shopping.items, isEmpty);
+  });
 
   testWidgets('typing an item adds it', (t) async {
     await pump(t);

@@ -1,9 +1,14 @@
+import '../../shares/presentation/share_intake_test.dart'
+    show FakeCaptions, FakeIncoming, FakeShares;
+
+import 'package:bukuresipi_flutter/features/shares/presentation/share_intake.dart';
 import 'package:bukuresipi_flutter/core/network/api_exception.dart';
 import 'package:bukuresipi_flutter/features/auth/presentation/auth_controller.dart';
 import 'package:bukuresipi_flutter/features/auth/presentation/pages/login_page.dart';
 import 'package:bukuresipi_flutter/l10n/gen/app_localizations.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
@@ -50,6 +55,30 @@ void main() {
     expect(t.takeException(), isNull);
   });
 
+  testWidgets('a screen reader names the email and password fields', (t) async {
+    final semantics = t.ensureSemantics();
+    await pump(t, FakeAuthRepository());
+    for (final (i, label) in ['Email', 'Password'].indexed) {
+      final node = t.getSemantics(find.byType(EditableText).at(i));
+      expect(node.label, label);
+      expect(node.flagsCollection.isTextField, isTrue);
+    }
+    semantics.dispose();
+  });
+
+  testWidgets('an empty password asks for one, not "wrong password"', (
+    t,
+  ) async {
+    await pump(t, FakeAuthRepository());
+    await t.enterText(find.byType(TextFormField).first, 'a@example.com');
+    final button = find.widgetWithText(FilledButton, 'Sign in');
+    await t.ensureVisible(button);
+    await t.tap(button);
+    await t.pumpAndSettle();
+    expect(find.text('Enter your password.'), findsOneWidget);
+    expect(find.text('Wrong email or password.'), findsNothing);
+  });
+
   testWidgets('an invalid email is caught before any request', (t) async {
     final repo = FakeAuthRepository()
       ..loginError = StateError('must not be called');
@@ -75,5 +104,37 @@ void main() {
     await t.tap(button);
     await t.pumpAndSettle();
     expect(find.text('Wrong email or password.'), findsOneWidget);
+  });
+
+  testWidgets('a share waiting for sign-in: the page says why they are here', (
+    t,
+  ) async {
+    final l = lookupAppLocalizations(const Locale('en'));
+    final auth = AuthController(FakeAuthRepository());
+    await auth.restore();
+    final intake = ShareIntake(
+      FakeIncoming(),
+      FakeShares(),
+      auth,
+      FakeCaptions(),
+    );
+    await t.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: auth),
+          ChangeNotifierProvider.value(value: intake),
+        ],
+        child: const MaterialApp(
+          locale: Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: LoginPage(),
+        ),
+      ),
+    );
+    expect(find.text(l.shareWaitingLogin), findsNothing);
+    intake.add(const Incoming.text('https://www.tiktok.com/@a/video/1'));
+    await t.pump();
+    expect(find.text(l.shareWaitingLogin), findsOneWidget);
   });
 }

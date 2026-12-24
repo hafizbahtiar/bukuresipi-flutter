@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -367,7 +367,7 @@ class _PlaceTile extends StatelessWidget {
       mark: Icon(
         selected ? Icons.storefront : Icons.storefront_outlined,
         size: 20,
-        color: p.noPinBranches < p.branchCount ? nb.pandan : nb.kunyit,
+        color: p.noPinBranches < p.branchCount ? nb.pandan : nb.kunyitInk,
       ),
       trailing: p.cover == null
           ? null

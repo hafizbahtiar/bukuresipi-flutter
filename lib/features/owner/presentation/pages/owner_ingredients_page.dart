@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -68,6 +68,7 @@ class _OwnerIngredientsPageState extends State<OwnerIngredientsPage> {
     final linked = await showBaseSheet<int>(
       context,
       floating: false,
+      draggable: false,
       builder: (_) => IngredientGapSheet(gap: gap, categories: _categories),
     );
     if (linked == null || !mounted) return;

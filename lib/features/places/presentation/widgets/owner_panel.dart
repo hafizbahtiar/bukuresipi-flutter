@@ -1,4 +1,4 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_theme_constant.dart';
@@ -117,7 +117,7 @@ class PanelChip extends StatelessWidget {
 Color _toneColor(Notebook nb, PanelTone tone) => switch (tone) {
   PanelTone.success => nb.pandanDeep,
   PanelTone.info => nb.inkSoft,
-  PanelTone.warning => nb.kunyit,
+  PanelTone.warning => nb.kunyitInk,
   PanelTone.error => nb.margin,
 };
 

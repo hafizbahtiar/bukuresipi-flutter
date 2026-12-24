@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../../../../core/theme/app_theme_constant.dart';
 
+import '../../../../core/widgets/base.dart';
 import '../../../../core/widgets/notebook.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../auth/presentation/auth_text.dart';
@@ -69,77 +70,88 @@ class _ReportReviewSheetState extends State<ReportReviewSheet> {
     final l = AppLocalizations.of(context);
     final text = Theme.of(context).textTheme;
     // The floating sheet keeps itself above the keyboard.
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Flexible(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, 8),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Text(
-                  widget.title ?? l.reviewReportTitle,
-                  style: text.titleLarge?.copyWith(fontWeight: FontWeight.w700),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  l.reviewReportReason,
-                  style: text.labelLarge?.copyWith(
-                    color: Theme.of(context).colorScheme.outline,
+    return UnsavedGuard(
+      dirty: () => !_saving && _note.text.trim().isNotEmpty,
+      fields: [_note],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(spaceM, 0, spaceM, 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    widget.title ?? l.reviewReportTitle,
+                    style: text.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
-                ),
-                const SizedBox(height: 6),
-                NotebookSegmented<ReviewReason>(
-                  selected: _reason,
-                  onChanged: (reason) => setState(() => _reason = reason),
-                  segments: [
-                    for (final reason in ReviewReason.values)
-                      NotebookSegment(value: reason, label: _label(l, reason)),
-                  ],
-                ),
-                if (widget.withNote) ...[
                   const SizedBox(height: 14),
-                  TextField(
-                    controller: _note,
-                    minLines: 2,
-                    maxLines: 4,
-                    maxLength: 500,
-                    decoration: InputDecoration(labelText: l.reviewReportNote),
+                  Text(
+                    l.reviewReportReason,
+                    style: text.labelLarge?.copyWith(
+                      color: Theme.of(context).colorScheme.outline,
+                    ),
                   ),
+                  const SizedBox(height: 6),
+                  NotebookSegmented<ReviewReason>(
+                    selected: _reason,
+                    onChanged: (reason) => setState(() => _reason = reason),
+                    segments: [
+                      for (final reason in ReviewReason.values)
+                        NotebookSegment(
+                          value: reason,
+                          label: _label(l, reason),
+                        ),
+                    ],
+                  ),
+                  if (widget.withNote) ...[
+                    const SizedBox(height: 14),
+                    TextField(
+                      controller: _note,
+                      minLines: 2,
+                      maxLines: 4,
+                      maxLength: 500,
+                      decoration: InputDecoration(
+                        labelText: l.reviewReportNote,
+                      ),
+                    ),
+                  ],
                 ],
+              ),
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(spaceM, 8, spaceM, 16),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextButton(
+                    onPressed: _saving ? null : () => Navigator.pop(context),
+                    child: Text(l.cancel),
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: FilledButton(
+                    onPressed: _saving ? null : _submit,
+                    child: _saving
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator.adaptive(
+                              strokeWidth: 2,
+                            ),
+                          )
+                        : Text(widget.submitLabel ?? l.reviewReport),
+                  ),
+                ),
               ],
             ),
           ),
-        ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(spaceM, 8, spaceM, 16),
-          child: Row(
-            children: [
-              Expanded(
-                child: TextButton(
-                  onPressed: _saving ? null : () => Navigator.pop(context),
-                  child: Text(l.cancel),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: FilledButton(
-                  onPressed: _saving ? null : _submit,
-                  child: _saving
-                      ? const SizedBox.square(
-                          dimension: 18,
-                          child: CircularProgressIndicator.adaptive(
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : Text(widget.submitLabel ?? l.reviewReport),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

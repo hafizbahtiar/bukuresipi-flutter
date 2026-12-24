@@ -1,7 +1,9 @@
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/widgets/load_view.dart';
+import '../../../../core/network/api_exception.dart';
 import '../../../../core/utils/open_link.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_theme_constant.dart';
@@ -154,6 +156,7 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
   Future<void> _report(Place place) => showBaseSheet<void>(
     context,
     floating: false,
+    draggable: false,
     builder: (_) => PlaceReportSheet(
       subject: ReportSubject.fromPlace(place),
       onSubmit: (draft) => context.read<PlacesController>().report(draft),
@@ -178,7 +181,8 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
     }
     try {
       await places.remove(place.id);
-      await navigator.maybePop();
+      // Not maybePop: an unsaved note goes with the place, so nothing is left to ask.
+      if (navigator.canPop()) navigator.pop();
     } catch (e) {
       _snack(errorText(l, e));
     }
@@ -187,16 +191,27 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
   @override
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
-    final place = context.watch<PlacesController>().byId(widget.id);
+    final places = context.watch<PlacesController>();
+    final place = places.byId(widget.id);
     if (place == null) {
       return Scaffold(
         appBar: AppBar(),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(32),
-            child: Text(l.placeGone),
-          ),
-        ),
+        // Opened from a notification, the places may still be loading, or have failed: gone only once they are here.
+        body: !places.loaded || places.error != null
+            ? LoadView(
+                loading: !places.loaded,
+                error: places.error == null
+                    ? null
+                    : ApiException(places.error!),
+                onReload: places.load,
+                child: null,
+              )
+            : Center(
+                child: Padding(
+                  padding: const EdgeInsets.all(32),
+                  child: Text(l.placeGone),
+                ),
+              ),
       );
     }
     if (_savedNote == null) {
@@ -404,145 +419,148 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
       ],
     );
 
-    return Scaffold(
-      body: GestureDetector(
-        // A tap off the note closes the keyboard.
-        excludeFromSemantics: true,
-        onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-        child: DetailTabs(
-          coverBar: coverBar,
-          header: header,
-          sections: [
-            if (branches.isNotEmpty)
-              DetailSection(
-                id: 'place-tab-branches',
-                label: '${l.branchesTitle} (${branches.length})',
-                rows: [
-                  for (final b
-                      in _allBranches
-                          ? branches
-                          : branches.take(_branchesShown + 1))
-                    _BranchRow(place: place, branch: b),
-                  if (!_allBranches && branches.length > _branchesShown + 1)
+    return UnsavedGuard(
+      dirty: () => dirty && !_savingNote,
+      child: Scaffold(
+        body: GestureDetector(
+          // A tap off the note closes the keyboard.
+          excludeFromSemantics: true,
+          onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+          child: DetailTabs(
+            coverBar: coverBar,
+            header: header,
+            sections: [
+              if (branches.isNotEmpty)
+                DetailSection(
+                  id: 'place-tab-branches',
+                  label: '${l.branchesTitle} (${branches.length})',
+                  rows: [
+                    for (final b
+                        in _allBranches
+                            ? branches
+                            : branches.take(_branchesShown + 1))
+                      _BranchRow(place: place, branch: b),
+                    if (!_allBranches && branches.length > _branchesShown + 1)
+                      Padding(
+                        padding: const EdgeInsets.all(spaceS),
+                        child: TextButton(
+                          key: const ValueKey('branches-show-all'),
+                          onPressed: () => setState(() => _allBranches = true),
+                          child: Text(l.branchesShowAll(branches.length)),
+                        ),
+                      ),
+                  ],
+                ),
+              if (r.isFood)
+                DetailSection(
+                  id: 'place-tab-halal',
+                  label: l.placeTabHalal,
+                  rows: [
+                    if (certified.isNotEmpty) ...[
+                      SectionHeader(l.halalCertTitle),
+                      for (final b in certified)
+                        HalalCertRow(
+                          key: ValueKey('halal-cert-${b.id}'),
+                          title: b.label ?? b.where ?? b.halalCert!.premise,
+                          cert: b.halalCert!,
+                          note: b == certified.last,
+                        ),
+                    ],
+                    if (r.halalBrand case final brand?
+                        when brandOnly.isNotEmpty) ...[
+                      SectionHeader(l.halalBrandTitle),
+                      HalalBrandRow(
+                        outlets: brand.outlets,
+                        url: brand.url,
+                        branches: brandOnly,
+                      ),
+                    ],
+                    if (halal) ...[
+                      SectionHeader(l.halalTitle),
+                      HalalQuoteRow(
+                        claim: r.halalClaim,
+                        quote: r.halalQuote!,
+                        sourceUrl: r.halalSourceUrl,
+                      ),
+                    ],
+                    if (!halal && certified.isEmpty && brandOnly.isEmpty)
+                      ListTile(
+                        key: const ValueKey('halal-empty'),
+                        leading: Icon(Icons.help_outline, color: nb.inkSoft),
+                        title: Text(l.halalEmptyTitle),
+                        subtitle: Text(l.halalEmptyText),
+                      ),
+                    // Always said, whatever is above.
                     Padding(
-                      padding: const EdgeInsets.all(spaceS),
-                      child: TextButton(
-                        key: const ValueKey('branches-show-all'),
-                        onPressed: () => setState(() => _allBranches = true),
-                        child: Text(l.branchesShowAll(branches.length)),
+                      padding: const EdgeInsets.fromLTRB(
+                        spaceM,
+                        spaceM,
+                        spaceM,
+                        0,
+                      ),
+                      child: Text(
+                        l.halalDisclaimer,
+                        style: text.bodySmall?.copyWith(color: nb.inkSoft),
                       ),
                     ),
-                ],
-              ),
-            if (r.isFood)
-              DetailSection(
-                id: 'place-tab-halal',
-                label: l.placeTabHalal,
-                rows: [
-                  if (certified.isNotEmpty) ...[
-                    SectionHeader(l.halalCertTitle),
-                    for (final b in certified)
-                      HalalCertRow(
-                        key: ValueKey('halal-cert-${b.id}'),
-                        title: b.label ?? b.where ?? b.halalCert!.premise,
-                        cert: b.halalCert!,
-                        note: b == certified.last,
+                  ],
+                ),
+              if (_prices.isNotEmpty)
+                DetailSection(
+                  id: 'place-tab-prices',
+                  label: l.pricesTitle,
+                  rows: [
+                    SectionHeader(l.pricesTitle),
+                    for (final p in _prices)
+                      ListTile(
+                        title: Text(p.name),
+                        subtitle: Text(l.pricesPeople(p.people)),
+                        trailing: Text(rm(p.priceSen), style: text.titleMedium),
                       ),
-                  ],
-                  if (r.halalBrand case final brand?
-                      when brandOnly.isNotEmpty) ...[
-                    SectionHeader(l.halalBrandTitle),
-                    HalalBrandRow(
-                      outlets: brand.outlets,
-                      url: brand.url,
-                      branches: brandOnly,
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        spaceM,
+                        spaceM,
+                        spaceM,
+                        0,
+                      ),
+                      child: Text(
+                        l.pricesNote,
+                        style: text.bodySmall?.copyWith(color: nb.inkSoft),
+                      ),
                     ),
                   ],
-                  if (halal) ...[
-                    SectionHeader(l.halalTitle),
-                    HalalQuoteRow(
-                      claim: r.halalClaim,
-                      quote: r.halalQuote!,
-                      sourceUrl: r.halalSourceUrl,
+                ),
+              if (place.mine)
+                DetailSection(
+                  id: 'place-tab-note',
+                  label: l.noteTitle,
+                  rows: [
+                    SectionHeader(l.noteTitle),
+                    _NoteField(
+                      controller: _note,
+                      saving: _savingNote,
+                      onSave: dirty ? () => _saveNote(place) : null,
+                    ),
+                    SectionHeader(l.visibilityTitle),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        spaceM,
+                        0,
+                        spaceM,
+                        spaceM,
+                      ),
+                      child: VisibilityChoice(
+                        value: place.visibility,
+                        anonymous: place.anonymous,
+                        inFamily: inFamily,
+                        onChanged: (v, a) => _setVisibility(place, v, a),
+                      ),
                     ),
                   ],
-                  if (!halal && certified.isEmpty && brandOnly.isEmpty)
-                    ListTile(
-                      key: const ValueKey('halal-empty'),
-                      leading: Icon(Icons.help_outline, color: nb.inkSoft),
-                      title: Text(l.halalEmptyTitle),
-                      subtitle: Text(l.halalEmptyText),
-                    ),
-                  // Always said, whatever is above.
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      spaceM,
-                      spaceM,
-                      spaceM,
-                      0,
-                    ),
-                    child: Text(
-                      l.halalDisclaimer,
-                      style: text.bodySmall?.copyWith(color: nb.inkSoft),
-                    ),
-                  ),
-                ],
-              ),
-            if (_prices.isNotEmpty)
-              DetailSection(
-                id: 'place-tab-prices',
-                label: l.pricesTitle,
-                rows: [
-                  SectionHeader(l.pricesTitle),
-                  for (final p in _prices)
-                    ListTile(
-                      title: Text(p.name),
-                      subtitle: Text(l.pricesPeople(p.people)),
-                      trailing: Text(rm(p.priceSen), style: text.titleMedium),
-                    ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      spaceM,
-                      spaceM,
-                      spaceM,
-                      0,
-                    ),
-                    child: Text(
-                      l.pricesNote,
-                      style: text.bodySmall?.copyWith(color: nb.inkSoft),
-                    ),
-                  ),
-                ],
-              ),
-            if (place.mine)
-              DetailSection(
-                id: 'place-tab-note',
-                label: l.noteTitle,
-                rows: [
-                  SectionHeader(l.noteTitle),
-                  _NoteField(
-                    controller: _note,
-                    saving: _savingNote,
-                    onSave: dirty ? () => _saveNote(place) : null,
-                  ),
-                  SectionHeader(l.visibilityTitle),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      spaceM,
-                      0,
-                      spaceM,
-                      spaceM,
-                    ),
-                    child: VisibilityChoice(
-                      value: place.visibility,
-                      anonymous: place.anonymous,
-                      inFamily: inFamily,
-                      onChanged: (v, a) => _setVisibility(place, v, a),
-                    ),
-                  ),
-                ],
-              ),
-          ],
+                ),
+            ],
+          ),
         ),
       ),
     );
@@ -602,7 +620,7 @@ class _BranchRow extends StatelessWidget {
       leading: BaseTile.icon(
         context,
         branch.hasPin ? Icons.place : Icons.location_off_outlined,
-        color: branch.hasPin ? nb.pandanDeep : nb.kunyit,
+        color: branch.hasPin ? nb.pandanDeep : nb.kunyitInk,
       ),
       tags: branchTags(l, branch, mine: place.isMyBranch(branch)),
       onTap: () => BranchPage.open(context, place, branch),

@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
 
 import '../../../../core/widgets/photo_preview.dart';
@@ -83,6 +83,7 @@ class _OwnerMessagesPageState extends State<OwnerMessagesPage> {
     final sent = await showBaseSheet<bool>(
       context,
       floating: false,
+      draggable: false,
       builder: (_) => const MessageSheet(),
     );
     if (sent != true || !mounted) return;

@@ -1,4 +1,5 @@
-import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
@@ -35,10 +36,13 @@ class SharePage extends StatelessWidget {
   Widget build(BuildContext context) {
     final l = AppLocalizations.of(context);
     final intake = context.watch<ShareIntake>();
-    // A completed share can be opened in Simpanan; otherwise return to Home.
+    // A completed share can be opened in Simpanan; otherwise return to Home, or to the page the share opened over.
     void close({bool saved = false}) {
       intake.dismiss();
-      if (saved) {
+      if (context.canPop()) {
+        final router = GoRouter.of(context)..pop();
+        if (saved) router.push('/saved');
+      } else if (saved) {
         context.go('/saved');
       } else {
         context.go('/', extra: HomePage.homeTab);
@@ -50,10 +54,18 @@ class SharePage extends StatelessWidget {
       await context.read<PushController?>()?.askOnce();
       if (!context.mounted) return;
       final fromApp = intake.fromApp;
+      final over = context.canPop();
       close();
       context.read<RecentShares>().load();
       // From another app: back to it (Android; iOS ignores it). From the "+" sheet: stay, on Home.
-      if (!fromApp) SystemNavigator.pop();
+      if (fromApp) return;
+      // SystemNavigator.pop ends the activity, and a form left open under the share with it.
+      if (over && defaultTargetPlatform == TargetPlatform.android) {
+        await const MethodChannel('bukuresipi/device')
+            .invokeMethod<void>('background');
+      } else {
+        SystemNavigator.pop();
+      }
     }
 
     final item = intake.current;

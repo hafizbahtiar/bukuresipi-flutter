@@ -1,6 +1,6 @@
 import 'dart:typed_data';
 
-import 'package:flutter/material.dart';
+import 'package:material_ui/material_ui.dart';
 import 'package:go_router/go_router.dart';
 import 'package:provider/provider.dart';
 
@@ -275,11 +275,7 @@ class _AccountPageState extends State<AccountPage> {
                         color: colors.onSurfaceVariant,
                       ),
                     ),
-                    if (!verified)
-                      Padding(
-                        padding: const EdgeInsets.only(top: spaceS),
-                        child: status,
-                      ),
+                    if (!verified) status,
                   ],
                 ),
               ),
@@ -307,10 +303,11 @@ class _AccountPageState extends State<AccountPage> {
                     ListTile(
                       leading: mark(Icons.people_outline),
                       title: Text(l.familyTitle),
-                      subtitle: Text(
-                        context.watch<FamilyController?>()?.family?.name ??
-                            l.familyStart,
-                      ),
+                      subtitle: switch (context.watch<FamilyController?>()) {
+                        FamilyController(:final family?) => Text(family.name),
+                        FamilyController(error: _?) => null, // not known
+                        _ => Text(l.familyStart),
+                      },
                       trailing: const TileChevron(),
                       onTap: () => context.push('/family'),
                     ),
@@ -432,7 +429,13 @@ class _VerifiedChip extends StatelessWidget {
       child: InkWell(
         borderRadius: BorderRadius.circular(999),
         onTap: sending ? null : onResend,
-        child: chip,
+        // A small chip in a full-height target.
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(
+            minHeight: kMinInteractiveDimension,
+          ),
+          child: Center(widthFactor: 1, heightFactor: 1, child: chip),
+        ),
       ),
     );
   }

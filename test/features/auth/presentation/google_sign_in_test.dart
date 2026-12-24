@@ -8,8 +8,9 @@ import 'package:bukuresipi_flutter/features/auth/presentation/pages/settings_pag
 import 'package:bukuresipi_flutter/features/auth/presentation/pages/delete_account_page.dart';
 import 'package:bukuresipi_flutter/features/auth/presentation/pages/login_page.dart';
 import 'package:bukuresipi_flutter/l10n/gen/app_localizations.dart';
-import 'package:flutter/material.dart';
-import 'package:flutter_localizations/flutter_localizations.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:flutter_localizations/flutter_localizations.dart'
+    show GlobalWidgetsLocalizations;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -207,4 +208,16 @@ void main() {
     await pump(t, const SettingsPage(), user: testUser);
     expect(find.text('Google'), findsNothing);
   });
+
+  testWidgets(
+    'signing out of a Google-only account never asks for a password',
+    (t) async {
+      await pump(t, const SettingsPage(), user: _googleOnly);
+      final row = find.byKey(const ValueKey('settings-sign-out'));
+      await t.scrollUntilVisible(row, 200);
+      await t.tap(row);
+      await t.pumpAndSettle();
+      expect(find.text('You can sign in again with Google.'), findsOneWidget);
+    },
+  );
 }
