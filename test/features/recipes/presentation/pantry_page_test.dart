@@ -4,6 +4,7 @@ import 'package:bukuresipi_flutter/core/network/api_exception.dart';
 import 'package:bukuresipi_flutter/features/recipes/domain/recipe.dart';
 import 'package:bukuresipi_flutter/features/recipes/presentation/pages/pantry_page.dart';
 import 'package:bukuresipi_flutter/features/recipes/presentation/recipes_controller.dart';
+import 'package:bukuresipi_flutter/features/shopping/domain/shopping.dart';
 import 'package:bukuresipi_flutter/features/shopping/presentation/shopping_controller.dart';
 import 'package:bukuresipi_flutter/l10n/gen/app_localizations.dart';
 import 'package:material_ui/material_ui.dart';
@@ -309,6 +310,118 @@ void main() {
     expect(recipes.pantryAsked.last.$1, ['Telur']);
     expect(find.text('Telur Kicap'), findsOneWidget);
   });
+
+  testWidgets('"telur, kicap" is two ingredients, not one', (t) async {
+    SharedPreferences.setMockInitialValues({
+      'pantry.ingredients': ['Telur'],
+    });
+    await t.pumpWidget(_app(FakeRecipes(), FakeShopping()));
+    await t.pumpAndSettle();
+    await t.enterText(
+      find.byKey(const ValueKey('pantry-field')),
+      'telur, Kicap ,, Bawang merah',
+    );
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pumpAndSettle();
+    expect(
+      (await SharedPreferences.getInstance()).getStringList(
+        'pantry.ingredients',
+      ),
+      ['Telur', 'Kicap', 'Bawang merah'],
+    );
+  });
+
+  testWidgets('suggestions do not come back once the ingredient is added', (
+    t,
+  ) async {
+    SharedPreferences.setMockInitialValues({});
+    final recipes = FakeRecipes()..ingredientNames = ['Telur masin'];
+    await t.pumpWidget(_app(recipes, FakeShopping()));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('pantry-field')), 'Telur');
+    await t.testTextInput.receiveAction(TextInputAction.done);
+    await t.pump(const Duration(milliseconds: 300));
+    await t.pumpAndSettle();
+    expect(find.text('Telur'), findsOneWidget);
+    expect(find.text('Telur masin'), findsNothing);
+  });
+
+  testWidgets('Find also counts the ingredient still in the field', (t) async {
+    SharedPreferences.setMockInitialValues({
+      'pantry.ingredients': ['Telur'],
+    });
+    final recipes = FakeRecipes();
+    await t.pumpWidget(_app(recipes, FakeShopping()));
+    await t.pumpAndSettle();
+    await t.enterText(find.byKey(const ValueKey('pantry-field')), 'Kicap');
+    await t.tap(find.byKey(const ValueKey('pantry-find')));
+    await t.pumpAndSettle();
+    expect(recipes.pantryAsked.single.$1, ['Telur', 'Kicap']);
+  });
+
+  testWidgets('two quick taps on add missing send the recipe once', (t) async {
+    SharedPreferences.setMockInitialValues({
+      'pantry.ingredients': ['Telur'],
+    });
+    final recipes = FakeRecipes()
+      ..pantryAnswer = [
+        (
+          recipe: Recipe(
+            id: 'r-2',
+            name: 'Telur Kicap',
+            createdAt: DateTime(2026),
+          ),
+          have: 1,
+          required: 2,
+          missing: const ['Kicap'],
+          unknown: const [],
+        ),
+      ];
+    final shopping = _SlowShopping();
+    await t.pumpWidget(_app(recipes, shopping));
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('pantry-find')));
+    await t.pumpAndSettle();
+    final add = find.byTooltip('Add missing to shopping list');
+    await t.tap(add);
+    await t.tap(add);
+    shopping.added.complete();
+    await t.pumpAndSettle();
+    expect(shopping.recipesAdded, ['r-2']);
+    await t.tap(add); // usable again after it is done
+    await t.pumpAndSettle();
+    expect(shopping.recipesAdded, ['r-2', 'r-2']);
+  });
+}
+
+Widget _app(FakeRecipes recipes, FakeShopping shopping) => MultiProvider(
+  providers: [
+    ChangeNotifierProvider(create: (_) => RecipesController(recipes)),
+    ChangeNotifierProvider(create: (_) => ShoppingController(shopping)),
+  ],
+  child: const MaterialApp(
+    locale: Locale('en'),
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: PantryPage(),
+  ),
+);
+
+class _SlowShopping extends FakeShopping {
+  final added = Completer<void>();
+
+  @override
+  Future<List<ShoppingItem>> addRecipe(
+    String recipeId, {
+    bool family = false,
+    bool skipOptional = false,
+    List<String> have = const [],
+    bool staples = false,
+    int? servings,
+  }) async {
+    await added.future;
+    return super.addRecipe(recipeId, have: have, staples: staples);
+  }
 }
 
 class _SlowPantry extends FakeRecipes {

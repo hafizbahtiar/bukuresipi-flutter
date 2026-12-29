@@ -57,6 +57,7 @@ class _PantryPageState extends State<PantryPage> {
   bool _finding = false;
   List<DishSuggestion>? _dishes;
   bool _suggesting = false;
+  final _adding = <String>{}; // recipes on their way to the shopping list
 
   @override
   void initState() {
@@ -93,13 +94,13 @@ class _PantryPageState extends State<PantryPage> {
 
   void _suggest(String text) {
     _debounce?.cancel();
+    final mine = ++_query; // an answer still on its way is for older text
     final q = text.trim();
     if (q.length < 2) {
       setState(() => _suggestions = const []);
       return;
     }
     _debounce = Timer(const Duration(milliseconds: 250), () async {
-      final mine = ++_query;
       try {
         final names = await context.read<RecipesController>().searchIngredients(
           q,
@@ -117,25 +118,31 @@ class _PantryPageState extends State<PantryPage> {
   static const _maxItems = 30;
   static const _maxName = 50;
 
-  void _add(String name) {
-    final n = name.trim();
-    if (n.isEmpty) return;
-    final known = _have.any((h) => h.toLowerCase() == n.toLowerCase());
-    if (!known && _have.length >= _maxItems) {
+  /// One name, or several with commas ("telur, bawang"): the server reads each name as one ingredient.
+  void _add(String text) {
+    final have = [..._have];
+    for (final n in text.split(',').map((n) => n.trim())) {
+      if (n.isEmpty) continue;
+      if (!have.any((h) => h.toLowerCase() == n.toLowerCase())) have.add(n);
+    }
+    final added = have.length > _have.length;
+    if (added && have.length > _maxItems) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(AppLocalizations.of(context).pantryFull)),
       );
       return;
     }
+    _debounce?.cancel();
+    _query++;
     setState(() {
-      if (!_have.any((h) => h.toLowerCase() == n.toLowerCase())) {
-        _have = [..._have, n];
+      if (added) {
+        _have = have;
         _stale();
       }
       _field.clear();
       _suggestions = const [];
     });
-    _remember();
+    if (added) _remember();
   }
 
   void _remove(String name) {
@@ -155,6 +162,7 @@ class _PantryPageState extends State<PantryPage> {
   Future<void> _find() async {
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    _add(_field.text); // typed but not added yet
     final asked = _have;
     final staples = _staples;
     setState(() => _finding = true);
@@ -195,6 +203,8 @@ class _PantryPageState extends State<PantryPage> {
   }
 
   Future<void> _addMissing(PantryMatch m) async {
+    if (!_adding.add(m.recipe.id)) return;
+    setState(() {});
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final shopping = context.read<ShoppingController>();
@@ -216,6 +226,9 @@ class _PantryPageState extends State<PantryPage> {
       );
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
+    } finally {
+      _adding.remove(m.recipe.id);
+      if (mounted) setState(() {});
     }
   }
 
@@ -402,7 +415,9 @@ class _PantryPageState extends State<PantryPage> {
                     ? null
                     : IconButton(
                         tooltip: l.pantryAddMissing,
-                        onPressed: () => _addMissing(m),
+                        onPressed: _adding.contains(m.recipe.id)
+                            ? null
+                            : () => _addMissing(m),
                         icon: const Icon(Icons.add_shopping_cart),
                       ),
               ),
