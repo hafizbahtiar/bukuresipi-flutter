@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 
 import '../utils/log.dart';
 import '../storage/token_store.dart';
+import 'api_exception.dart';
 
 /// How long a request that waits on the AI may take: the server gives the AI 120 s, and a few calls ask it twice.
 const aiWait = Duration(minutes: 3);
@@ -10,6 +11,9 @@ const aiWait = Duration(minutes: 3);
 /// app is too old) and, unless `extra: {'auth': false}`, the access token. A 401 on an authenticated request
 /// refreshes the session once (shared by concurrent requests: refresh tokens rotate, so a second refresh with the
 /// same token would fail) and retries. A rejected refresh ends the session.
+///
+/// A request belongs to the session it was first sent in ([Tokens.session]). Once that is over its answer, good or bad,
+/// is dropped (`session_over`) and it is never sent again: the phone may be signed in to another account by then.
 class ApiClient {
   ApiClient({
     required String baseUrl,
@@ -36,7 +40,9 @@ class ApiClient {
         onError: _onError,
         onResponse: (r, h) {
           log('<- ${r.statusCode} ${r.requestOptions.path}');
-          h.next(r);
+          _over(r.requestOptions)
+              ? h.reject(_sessionOver(r.requestOptions))
+              : h.next(r);
         },
       ),
     );
@@ -57,11 +63,23 @@ class ApiClient {
 
   Future<_Refresh>? _refreshing;
 
+  bool _over(RequestOptions options) {
+    final session = options.extra['session'];
+    return session != null && session != tokens.current?.session;
+  }
+
+  static DioException _sessionOver(RequestOptions options) => DioException(
+    requestOptions: options,
+    error: const ApiException(ApiException.sessionOver),
+  );
+
   void _onRequest(RequestOptions options, RequestInterceptorHandler handler) {
     log('-> ${options.method} ${options.path}');
-    final access = tokens.current?.access;
-    if (options.extra['auth'] != false && access != null) {
-      options.headers['Authorization'] = 'Bearer $access';
+    if (_over(options)) return handler.reject(_sessionOver(options)); // a retry
+    final current = tokens.current;
+    if (options.extra['auth'] != false && current != null) {
+      options.headers['Authorization'] = 'Bearer ${current.access}';
+      options.extra['session'] = current.session;
     }
     handler.next(options);
   }
@@ -76,6 +94,7 @@ class ApiClient {
     );
     final options = error.requestOptions;
     if (res?.statusCode == 426) onUpdateRequired?.call();
+    if (_over(options)) return handler.next(_sessionOver(options));
     final sent = options.headers['Authorization'];
     if (res?.statusCode != 401 ||
         sent == null ||
@@ -92,8 +111,11 @@ class ApiClient {
 
     final outcome = await (_refreshing ??= _refresh(current.refresh)
         .whenComplete(() => _refreshing = null));
+    if (_over(options)) return handler.next(_sessionOver(options));
     if (outcome == _Refresh.ok) return _retry(options, handler, error);
-    if (outcome == _Refresh.rejected) {
+    // A password change may have renewed the tokens meanwhile: then the refused one is not the phone's any more.
+    if (outcome == _Refresh.rejected &&
+        tokens.current?.refresh == current.refresh) {
       await tokens.clear();
       onSessionEnded?.call();
     }
@@ -106,7 +128,10 @@ class ApiClient {
         '/auth/refresh',
         data: {'refreshToken': refreshToken},
       );
-      await tokens.save(Tokens.fromJson(res.data!));
+      // The user signed out (or in to another account) while this was on its way: their tokens stay as they are.
+      final current = tokens.current;
+      if (current?.refresh != refreshToken) return _Refresh.failed;
+      await tokens.save(Tokens.fromJson(res.data!, session: current!.session));
       return _Refresh.ok;
     } on DioException catch (e) {
       // 401 = session gone (expired, logged out elsewhere, password changed). Anything else: keep the session.

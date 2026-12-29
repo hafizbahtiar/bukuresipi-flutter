@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bukuresipi_flutter/features/auth/presentation/auth_controller.dart';
 import 'package:bukuresipi_flutter/features/receipts/domain/receipt.dart';
 import 'package:bukuresipi_flutter/features/receipts/domain/receipts_repository.dart';
@@ -9,6 +11,26 @@ import 'package:provider/provider.dart';
 
 import '../../../fakes.dart';
 import '../receipts_fixtures.dart';
+
+/// The next page answers only when told.
+class _SlowMore extends FakeReceipts {
+  final more = Completer<void>();
+
+  @override
+  Future<({List<Receipt> items, String? next})> list({
+    String? cursor,
+    String? place,
+    int? limit,
+  }) async {
+    if (cursor != null) await more.future;
+    // The API's cursor: the last receipt of the page before.
+    final from = cursor == null
+        ? 0
+        : items.indexWhere((r) => r.id == cursor) + 1;
+    final page = items.skip(from).take(2).toList();
+    return (items: page, next: from + 2 < items.length ? page.last.id : null);
+  }
+}
 
 void main() {
   late FakeAuthRepository authRepo;
@@ -55,6 +77,30 @@ void main() {
     await t.pumpAndSettle();
     expect(find.byKey(const ValueKey('receipt-r-3')), findsOneWidget);
     expect(find.byKey(const ValueKey('receipts-more')), findsNothing);
+  });
+
+  testWidgets('a reload while the next page loads shows no receipt twice', (
+    t,
+  ) async {
+    t.view.physicalSize = const Size(1200, 6000);
+    addTearDown(t.view.reset);
+    final repo = _SlowMore()
+      ..items = [
+        for (final i in [4, 3, 2, 1]) receipt(id: 'r-$i', status: 'saved'),
+      ];
+    await pump(t, repo);
+    await t.tap(find.byKey(const ValueKey('receipts-more')));
+    await t.pump();
+    repo.items = [receipt(id: 'r-5', status: 'saved'), ...repo.items];
+    await t.state<ReceiptsSectionState>(find.byType(ReceiptsSection)).refresh();
+    repo.more.complete();
+    await t.pumpAndSettle();
+    for (final id in ['r-5', 'r-4']) {
+      expect(find.byKey(ValueKey('receipt-$id')), findsOneWidget);
+    }
+    // Still there to ask for the page that follows the new list.
+    expect(find.byKey(const ValueKey('receipt-r-2')), findsNothing);
+    expect(find.byKey(const ValueKey('receipts-more')), findsOneWidget);
   });
 
   testWidgets(

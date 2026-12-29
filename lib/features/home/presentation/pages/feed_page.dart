@@ -121,6 +121,10 @@ class _FeedPageState extends State<FeedPage> {
   /// page replaces them, so a refresh never blanks the grid.
   bool _stale = false;
 
+  /// The restaurants left over after the last recipe are on screen. Not [_done]: a refresh fetches again, and they
+  /// stay until its cards replace the old ones.
+  bool _rest = false;
+
   /// Where and when the restaurant cards were asked for.
   ({double lat, double lng})? _at;
   DateTime? _askedAt;
@@ -303,12 +307,27 @@ class _FeedPageState extends State<FeedPage> {
       if (!_inDishes) {
         final page = await recipes.community(query: q, cursor: _cursor);
         if (generation != _generation || !mounted) return;
+        // The whole feed was on screen and the catalogue is next: its first page comes in with this one, so the cards
+        // after the recipes don't drop out in between.
+        ({List<Dish> dishes, String? next})? first;
+        var failed = false;
+        if (_rest && page.next == null) {
+          try {
+            first = await recipes.dishes(query: q);
+          } catch (_) {
+            failed = true;
+          }
+          if (generation != _generation || !mounted) return;
+        }
         setState(() {
-          if (_stale) _dishes = const [];
+          if (_stale) _dishes = first?.dishes ?? const [];
           _community = [if (!_stale) ..._community, ...page.recipes];
           _stale = false;
-          _cursor = page.next;
+          _cursor = page.next ?? first?.next;
           _inDishes = page.next == null;
+          _done = first != null && first.next == null;
+          _rest = _done || failed;
+          _nextFailed = failed;
         });
       } else {
         final page = await recipes.dishes(query: q, cursor: _cursor);
@@ -316,7 +335,7 @@ class _FeedPageState extends State<FeedPage> {
         setState(() {
           _dishes = [..._dishes, ...page.dishes];
           _cursor = page.next;
-          _done = page.next == null;
+          _rest = _done = page.next == null;
         });
       }
     } catch (_) {
@@ -728,7 +747,7 @@ class _FeedPageState extends State<FeedPage> {
       cards.add(card);
     }
     // Recipes all shown (or not wanted): the rest of the restaurants follow.
-    if (_done || !showRecipes) {
+    if (_rest || !showRecipes) {
       cards.addAll(restaurants.skip(next).map(place));
     }
     // Ads among the cards. Not for the owner in release (their use is not ad traffic); debug builds show the owner

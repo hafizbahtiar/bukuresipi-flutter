@@ -44,29 +44,40 @@ class ShareRepositoryImpl implements ShareRepository {
       });
 
   @override
-  Future<String> submitImage(String shared) async {
+  Future<String> submitImage(String shared, {bool Function()? active}) async {
     // An image from another app's share sheet comes full size: shrunk like the app's own picks (the AI reads it).
     final path = await fitImage(shared);
-    final subtype =
-        await imageSubtype(path) ?? _types[path.split('.').last.toLowerCase()];
-    if (subtype == null) throw const ApiException('invalid_image');
-    final file = File(path);
-    if (await file.length() > maxImageBytes) {
-      throw const ApiException('invalid_image');
-    }
-    return apiCall(() async {
-      final form = FormData.fromMap({
-        'image': await MultipartFile.fromFile(
-          path,
-          contentType: DioMediaType('image', subtype),
-        ),
+    try {
+      final subtype =
+          await imageSubtype(path) ??
+          _types[path.split('.').last.toLowerCase()];
+      if (subtype == null) throw const ApiException('invalid_image');
+      final file = File(path);
+      if (await file.length() > maxImageBytes) {
+        throw const ApiException('invalid_image');
+      }
+      return await apiCall(() async {
+        final form = FormData.fromMap({
+          'image': await MultipartFile.fromFile(
+            path,
+            contentType: DioMediaType('image', subtype),
+          ),
+        });
+        if (active?.call() == false) {
+          throw const ApiException(ApiException.sessionOver);
+        }
+        return (await _dio.post<Map<String, dynamic>>(
+              '/shares',
+              data: form,
+            )).data!['id']
+            as String;
       });
-      return (await _dio.post<Map<String, dynamic>>(
-            '/shares',
-            data: form,
-          )).data!['id']
-          as String;
-    });
+    } finally {
+      // The shrunk copy is ours alone; the shared photo itself may be sent again.
+      if (path != shared) {
+        await File(path).delete().then<void>((_) {}, onError: (_) {});
+      }
+    }
   }
 
   @override

@@ -29,14 +29,21 @@ class AuthController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// A fresh profile. One that arrives after sign-out is dropped: it would show the app signed in with no session.
+  void _update(User user) {
+    if (_status != AuthStatus.signedOut) _set(AuthStatus.signedIn, user);
+  }
+
   /// At launch: open signed in from the saved user at once, then confirm with the API.
   Future<void> restore() async {
     if (!_repo.hasSession) return _set(AuthStatus.signedOut, null);
     final cached = _repo.cachedUser;
     if (cached != null) _set(AuthStatus.signedIn, cached);
     try {
-      _set(AuthStatus.signedIn, await _repo.me());
+      _update(await _repo.me());
     } on ApiException catch (e) {
+      // Whoever ended that session has set the state since, perhaps to another account.
+      if (e.code == ApiException.sessionOver) return;
       // ApiClient drops the tokens when the API refuses the refresh. Still holding them = the refresh itself failed
       // (a server error, a timeout): the session is fine, so nothing is wiped.
       if (e.status == 401 && !_repo.hasSession) {
@@ -81,33 +88,31 @@ class AuthController extends ChangeNotifier {
   }
 
   /// Throws ApiException (invalid_input for a name with no letter or over 40 characters).
-  Future<void> setName(String name) async =>
-      _set(AuthStatus.signedIn, await _repo.setName(name));
+  Future<void> setName(String name) async => _update(await _repo.setName(name));
 
   /// Throws ApiException (invalid_input outside 500-10,000).
   Future<void> setKcalTarget(int? kcal) async =>
-      _set(AuthStatus.signedIn, await _repo.setKcalTarget(kcal));
+      _update(await _repo.setKcalTarget(kcal));
 
   /// Shopping product hints: brands from Malaysia first. Throws ApiException.
   Future<void> setLocalFirst(bool on) async =>
-      _set(AuthStatus.signedIn, await _repo.setLocalFirst(on));
+      _update(await _repo.setLocalFirst(on));
 
   /// Throws ApiException (invalid_input outside RM 10 to RM 100,000).
   Future<void> setFoodBudget(int? sen) async =>
-      _set(AuthStatus.signedIn, await _repo.setFoodBudget(sen));
+      _update(await _repo.setFoodBudget(sen));
 
   Future<void> setAvatar(String path) async =>
-      _set(AuthStatus.signedIn, await _repo.setAvatar(path));
+      _update(await _repo.setAvatar(path));
 
-  Future<void> removeAvatar() async =>
-      _set(AuthStatus.signedIn, await _repo.removeAvatar());
+  Future<void> removeAvatar() async => _update(await _repo.removeAvatar());
 
   Future<Uint8List?> avatar(String userId, String avatar) =>
       _repo.avatar(userId, avatar);
 
   Future<void> refreshUser() async {
     if (_status == AuthStatus.signedIn) {
-      _set(AuthStatus.signedIn, await _repo.me());
+      _update(await _repo.me());
     }
   }
 
@@ -155,10 +160,9 @@ class AuthController extends ChangeNotifier {
   }
 
   Future<void> linkGoogle(String idToken) async =>
-      _set(AuthStatus.signedIn, await _repo.linkGoogle(idToken));
+      _update(await _repo.linkGoogle(idToken));
 
-  Future<void> unlinkGoogle() async =>
-      _set(AuthStatus.signedIn, await _repo.unlinkGoogle());
+  Future<void> unlinkGoogle() async => _update(await _repo.unlinkGoogle());
 
   Future<void> deleteAccountWithGoogle(String idToken) async {
     final userId = _user?.id;

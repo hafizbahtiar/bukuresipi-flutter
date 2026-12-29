@@ -1,8 +1,17 @@
+import 'dart:async';
+
 import 'package:bukuresipi_flutter/core/network/api_exception.dart';
+import 'package:bukuresipi_flutter/features/auth/domain/user.dart';
 import 'package:bukuresipi_flutter/features/auth/presentation/auth_controller.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../fakes.dart';
+
+class _SlowMe extends FakeAuthRepository {
+  final answer = Completer<User>();
+  @override
+  Future<User> me() => answer.future;
+}
 
 void main() {
   test('no stored session -> signed out', () async {
@@ -75,6 +84,22 @@ void main() {
     await c.verifyEmail('token'); // must not throw: the link is single-use
     expect(c.status, AuthStatus.signedIn);
   });
+
+  test(
+    'a profile that arrives after signing out does not sign back in',
+    () async {
+      final repo = _SlowMe()
+        ..session = true
+        ..cached = testUser;
+      final c = AuthController(repo);
+      final launch = c.restore();
+      await c.logout();
+      repo.answer.complete(testUser);
+      await launch;
+      expect(c.status, AuthStatus.signedOut);
+      expect(c.user, isNull);
+    },
+  );
 
   test('deleting the account signs this device out', () async {
     final repo = FakeAuthRepository()..session = true;

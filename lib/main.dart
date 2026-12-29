@@ -37,6 +37,7 @@ import 'features/places/presentation/save_prefs.dart';
 import 'features/push/push_controller.dart';
 import 'features/push/push_messaging.dart';
 import 'features/recipes/data/recipes_repository_impl.dart';
+import 'features/recipes/presentation/pages/pantry_page.dart' show clearPantry;
 import 'features/recipes/presentation/recipes_controller.dart';
 import 'features/shopping/data/shopping_repository_impl.dart';
 import 'features/shopping/presentation/shopping_controller.dart';
@@ -71,6 +72,30 @@ Future<FirebasePushMessaging?> _startFirebase() async {
     debugPrint('firebase: did not start: $e');
     return null;
   }
+}
+
+/// However the session ends (sign-out, expired, ended from another phone, account deleted), what this account left in
+/// memory and on this phone goes, so the next one starts clean.
+void bindSignOut(
+  AuthController auth,
+  SharedPreferences prefs,
+  PlacesController places,
+  RecipesController recipes,
+  ShoppingController shopping,
+  FamilyController family,
+) {
+  void clear() {
+    if (auth.status != AuthStatus.signedOut) return;
+    places.clear();
+    recipes.clear();
+    shopping.clear();
+    family.clear();
+    clearSavePrefs(prefs);
+    clearPantry(prefs);
+  }
+
+  auth.addListener(clear);
+  clear(); // a launch with no session was signed out before this listened
 }
 
 Future<void> main() async {
@@ -136,15 +161,7 @@ Future<void> main() async {
       shopping.forgetFamily();
     }
   });
-  auth.addListener(() {
-    if (auth.status == AuthStatus.signedOut) {
-      places.clear();
-      recipes.clear();
-      shopping.clear();
-      family.clear();
-      clearSavePrefs(prefs);
-    }
-  });
+  bindSignOut(auth, prefs, places, recipes, shopping, family);
   final ShareRepository shareRepo = ShareRepositoryImpl(api.dio);
   final ReceiptsRepository receiptsRepo = ReceiptsRepositoryImpl(api.dio);
   final captions = WebViewCaptionReader();
@@ -167,6 +184,7 @@ Future<void> main() async {
     shareRepo,
     auth,
     captions,
+    prefs,
   ); // started by the app, once the router exists
 
   PushController? push;

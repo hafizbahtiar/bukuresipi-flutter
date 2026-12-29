@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:typed_data';
+import 'dart:io';
 
 import 'package:bukuresipi_flutter/core/network/api_exception.dart';
 import 'package:bukuresipi_flutter/features/auth/domain/user.dart';
@@ -8,7 +8,9 @@ import 'package:bukuresipi_flutter/features/shares/domain/caption_reader.dart';
 import 'package:bukuresipi_flutter/features/shares/domain/share.dart';
 import 'package:bukuresipi_flutter/features/shares/domain/share_repository.dart';
 import 'package:bukuresipi_flutter/features/shares/presentation/share_intake.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../fakes.dart';
 
@@ -17,6 +19,9 @@ class FakeShares implements ShareRepository {
   final captions = <String?>[];
   Object? error;
   Completer<void>? gate;
+
+  /// Thrown once [gate] opens: a send that fails on the way.
+  Object? lateError;
 
   /// The API answered from an earlier read of the post.
   bool reused = false;
@@ -28,15 +33,17 @@ class FakeShares implements ShareRepository {
   }) async {
     if (error != null) throw error!;
     await gate?.future;
+    if (lateError != null) throw lateError!;
     sent.add('link:$url');
     captions.add(caption);
     return (id: 'share-1', done: reused);
   }
 
   @override
-  Future<String> submitImage(String path) async {
+  Future<String> submitImage(String path, {bool Function()? active}) async {
     if (error != null) throw error!;
     await gate?.future;
+    if (lateError != null) throw lateError!;
     sent.add('image:$path');
     return 'share-2';
   }
@@ -137,7 +144,7 @@ void main() {
   late FakeShares shares;
   late FakeIncoming incoming;
   late FakeCaptions captions;
-  late FakeAuthRepository authRepo;
+  late _Accounts authRepo;
   late AuthController auth;
   late List<String> shown;
 
@@ -145,7 +152,7 @@ void main() {
     shares = FakeShares();
     incoming = FakeIncoming();
     captions = FakeCaptions();
-    authRepo = FakeAuthRepository()..session = signedIn;
+    authRepo = _Accounts()..session = signedIn;
     auth = AuthController(authRepo);
     await auth.restore();
     shown = [];
@@ -406,6 +413,301 @@ void main() {
     intake.dispose();
   });
 
+  group('signing out', () {
+    const userB = User(
+      id: 'u-b',
+      email: 'b@example.org',
+      name: null,
+      role: 'user',
+      lang: 'en',
+      emailVerified: true,
+    );
+    const one = Incoming.url('https://a.com/1');
+    const two = Incoming.url('https://a.com/2');
+
+    Future<void> signInAsB() async {
+      authRepo.next = userB;
+      await auth.login('b@example.org', 'pw');
+      expect(auth.user?.id, 'u-b');
+      await pumpEventQueue();
+    }
+
+    for (final (how, end) in <(String, Future<void> Function())>[
+      ('sign-out', () => auth.logout()),
+      ('a session ended elsewhere', () => auth.sessionEnded()),
+      ('a deleted account', () => auth.deleteAccount('a@example.com', 'pw')),
+    ]) {
+      test(
+        '$how: a waiting link and photo are never sent as the next account',
+        () async {
+          final intake = await start();
+          shares.gate = Completer();
+          await share([one, two, const Incoming.image('/tmp/shot.jpg')]);
+          await end();
+          final (state, item) = (intake.state, intake.current);
+          await signInAsB();
+          shares.gate!.complete();
+          await pumpEventQueue();
+          expect(shares.sent, ['link:https://a.com/1']); // A's own request
+          expect(state, isA<ShareIdle>());
+          expect(item, isNull);
+          expect(intake.state, isA<ShareIdle>());
+        },
+      );
+    }
+
+    /// The app opens on a share while the session is still being checked (no saved user).
+    Future<(ShareIntake, AuthController, _SlowMe, Future<void>)> open() async {
+      await start(signedIn: false);
+      final repo = _SlowMe()..session = true;
+      final slow = AuthController(repo);
+      final launch = slow.restore();
+      incoming.first = [one];
+      final intake = ShareIntake(incoming, shares, slow, captions);
+      await intake.start();
+      return (intake, slow, repo, launch);
+    }
+
+    test(
+      'opened with the session already gone: its share is dropped',
+      () async {
+        final (intake, slow, repo, launch) = await open();
+        repo
+          ..session = false
+          ..answer.completeError(
+            const ApiException('unauthorized', status: 401),
+          );
+        await launch;
+        expect(slow.status, AuthStatus.signedOut);
+        final state = intake.state;
+        await slow.login('b@example.org', 'pw');
+        await pumpEventQueue();
+        expect(shares.sent, isEmpty);
+        expect(state, isA<ShareIdle>());
+      },
+    );
+
+    test(
+      'opened signed in: its share is sent once the profile is known',
+      () async {
+        final (intake, _, repo, launch) = await open();
+        repo.answer.complete(testUser);
+        await launch;
+        await pumpEventQueue();
+        expect(shares.sent, ['link:https://a.com/1']);
+        expect(intake.state, isA<ShareAccepted>());
+      },
+    );
+
+    test('a share made before sign-in stays through a sign-out', () async {
+      final intake = await start(signedIn: false);
+      await share([one, two]);
+      shares.gate = Completer();
+      await auth.login('a@example.com', 'pw'); // one is on its way, two waits
+      await share([const Incoming.url('https://a.com/3')]); // A's own
+      await auth.logout();
+      final (state, item) = (intake.state, intake.current);
+      shares.gate!.complete();
+      await pumpEventQueue();
+      shares.sent.clear();
+      await signInAsB();
+      expect(shares.sent, ['link:https://a.com/2']);
+      expect(state, isA<ShareWaitingForLogin>());
+      expect(item?.value, 'https://a.com/2');
+    });
+
+    for (final early in [true, false]) {
+      test(
+        'a send that fails ${early ? 'before' : 'after'} the sign-out is not '
+        'sent again by the next account',
+        () async {
+          final intake = await start();
+          shares
+            ..gate = Completer()
+            ..lateError = const ApiException(ApiException.network);
+          await share([one]);
+          if (early) {
+            shares.gate!.complete();
+            await pumpEventQueue();
+            expect(intake.state, isA<ShareFailed>());
+          }
+          await auth.logout();
+          if (!early) shares.gate!.complete();
+          await pumpEventQueue();
+          shares
+            ..gate = null
+            ..lateError = null;
+          await signInAsB();
+          intake.retry();
+          await pumpEventQueue();
+          expect(shares.sent, isEmpty);
+          expect(intake.current, isNull);
+        },
+      );
+    }
+
+    group('the app closed and opened again', () {
+      late SharedPreferences prefs;
+      late File photo;
+      setUp(() async {
+        SharedPreferences.setMockInitialValues({});
+        prefs = await SharedPreferences.getInstance();
+        final dir = Directory.systemTemp.createTempSync('restart');
+        addTearDown(() => dir.deleteSync(recursive: true));
+        photo = File('${dir.path}/shot.jpg')..createSync();
+      });
+
+      /// A new run of the app on the same phone. [as] null = no session.
+      Future<ShareIntake> open(User? as) async {
+        shares = FakeShares();
+        incoming = FakeIncoming();
+        captions = FakeCaptions();
+        authRepo = _Accounts()
+          ..session = as != null
+          ..cached = as
+          ..meResult = as;
+        auth = AuthController(authRepo);
+        await auth.restore();
+        final intake = ShareIntake(incoming, shares, auth, captions, prefs);
+        addTearDown(intake.dispose);
+        return intake;
+      }
+
+      test(
+        'signed in: what waited (on its way, queued, offline) is sent, once',
+        () async {
+          var intake = await open(testUser);
+          await intake.start();
+          shares.error = const ApiException(ApiException.network);
+          await share([one]); // offline
+          shares
+            ..error = null
+            ..gate = Completer();
+          await share([
+            two,
+            Incoming.image(photo.path),
+          ]); // killed while sending
+
+          intake = await open(testUser);
+          await intake.start();
+          await pumpEventQueue();
+          expect(
+            shares.sent,
+            unorderedEquals([
+              'link:https://a.com/1',
+              'link:https://a.com/2',
+              'image:${photo.path}',
+            ]),
+          );
+          expect(intake.fromApp, isTrue); // the app does not close itself after
+
+          await (await open(testUser)).start();
+          await pumpEventQueue();
+          expect(shares.sent, isEmpty);
+        },
+      );
+
+      test('the session is gone: A\'s are dropped, one made before sign-in is '
+          'sent', () async {
+        var intake = await open(null);
+        await intake.start();
+        await share([one, two]);
+        shares.gate = Completer();
+        await auth.login('a@example.com', 'pw');
+        await share([const Incoming.url('https://a.com/3')]);
+
+        intake = await open(null);
+        await intake.start();
+        expect(intake.state, isA<ShareWaitingForLogin>());
+        await signInAsB();
+        expect(shares.sent, ['link:https://a.com/2']);
+      });
+
+      test('signed out: nothing of it is left on the phone', () async {
+        final intake = await open(testUser);
+        await intake.start();
+        shares.gate = Completer();
+        await share([one, two]);
+        expect(prefs.getKeys(), isNotEmpty);
+        await auth.logout();
+        await pumpEventQueue();
+        expect(prefs.getKeys(), isEmpty);
+      });
+
+      test('a saved queue that cannot be read is ignored', () async {
+        await prefs.setString('waiting_shares', '[["url"]]');
+        final intake = await open(testUser);
+        await intake.start();
+        await share([one]);
+        expect(shares.sent, ['link:https://a.com/1']);
+      });
+    });
+
+    test('offline while signed in: the share is kept for Try again', () async {
+      final intake = await start();
+      shares.error = const ApiException(ApiException.network);
+      await share([one]);
+      await auth.refreshUser(); // the same person, a fresh profile
+      shares.error = null;
+      intake.retry();
+      await pumpEventQueue();
+      expect(shares.sent, ['link:https://a.com/1']);
+    });
+
+    test("the app's copies of dropped photos go; the user's own photo and one "
+        'shared before sign-in stay', () async {
+      TestWidgetsFlutterBinding.ensureInitialized();
+      final phone = Directory.systemTemp.createTempSync('phone');
+      addTearDown(() => phone.deleteSync(recursive: true));
+      final cache = Directory('${phone.path}/cache')..createSync();
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            const MethodChannel('plugins.flutter.io/path_provider'),
+            (_) async => cache.path,
+          );
+      File photo(String name) =>
+          File('${phone.path}/$name')..createSync(recursive: true);
+      final sending = photo('cache/sending.jpg');
+      final waiting = photo('cache/waiting.jpg');
+      final picked = photo('cache/scaled_picked.jpg');
+      // image_picker's full copy of the one above.
+      final full = photo(
+        'cache/0b8b1f5e-6d0e-4a55-9d39-0a1b2c3d4e5f/picked.jpg',
+      );
+      final original = photo('DCIM/original.jpg');
+      final before = photo('cache/before.jpg');
+
+      await start(signedIn: false);
+      shares.gate = Completer();
+      await share([
+        const Incoming.url('https://a.com/0'),
+        Incoming.image(before.path),
+      ]);
+      await auth.login('a@example.com', 'pw');
+      await share([
+        for (final f in [waiting, picked, original]) Incoming.image(f.path),
+      ]);
+      await auth.logout();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect(
+        [waiting, picked, full, original, before].map((f) => f.existsSync()),
+        [false, false, false, true, true],
+      );
+
+      // One on its way at sign-out.
+      shares.gate!.complete();
+      await pumpEventQueue();
+      shares.gate = Completer();
+      await auth.login('a@example.com', 'pw');
+      expect(before.existsSync(), isTrue); // being sent
+      await share([Incoming.image(sending.path)]);
+      await auth.logout();
+      shares.gate!.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+      expect([before, sending].map((f) => f.existsSync()), [false, false]);
+    });
+  });
+
   group('sendPhoneCaption', () {
     const now = [Duration.zero, Duration.zero, Duration.zero];
     const url = 'https://www.tiktok.com/@a/video/1';
@@ -527,4 +829,20 @@ void main() {
     await Future<void>.delayed(Duration.zero);
     expect(intake.state, isA<ShareAccepted>());
   });
+}
+
+class _Accounts extends FakeAuthRepository {
+  /// Who the next sign-in is.
+  User next = testUser;
+  @override
+  Future<User> login(String email, String password) async {
+    await super.login(email, password);
+    return next;
+  }
+}
+
+class _SlowMe extends FakeAuthRepository {
+  final answer = Completer<User>();
+  @override
+  Future<User> me() => answer.future;
 }

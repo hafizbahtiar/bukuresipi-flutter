@@ -154,6 +154,7 @@ class FakeRecipes implements RecipesRepository {
 
   /// While set and not completed, community / dishes answers wait for it (a slow network).
   Completer<void>? communityGate;
+  int communityAsks = 0;
   Completer<void>? dishesGate;
   List<Dish> dishList = [];
   final copied = <String>[];
@@ -183,6 +184,7 @@ class FakeRecipes implements RecipesRepository {
     String? cursor,
     int? limit,
   }) async {
+    communityAsks++;
     await communityGate?.future;
     return (
       recipes: communityList

@@ -76,8 +76,9 @@ class _ReviewsPageState extends State<ReviewsPage> {
 
   Review? get _mine => _reviews.where((r) => r.mine).firstOrNull;
 
+  // Called when a save lands: the page may be gone by then.
   void _replaceRating(RatingSummary rating) {
-    if (_page == null) return;
+    if (!mounted || _page == null) return;
     setState(() => _page = _page!.copyWith(rating: rating));
   }
 

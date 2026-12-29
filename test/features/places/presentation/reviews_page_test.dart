@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bukuresipi_flutter/features/auth/domain/user.dart';
 import 'package:bukuresipi_flutter/features/auth/presentation/auth_controller.dart';
 import 'package:bukuresipi_flutter/features/places/domain/rating.dart';
@@ -96,6 +98,24 @@ void main() {
     await t.pumpAndSettle();
 
     expect(repo.reviewSaves, [('b-1', 4, 'Sedap, datang lagi.', false)]);
+  });
+
+  testWidgets('a review saved after its page closed throws nothing', (t) async {
+    final slow = _SlowReview()..reviewPage = repo.reviewPage;
+    controller = PlacesController(slow);
+    await pump(t);
+    await t.tap(find.text('Write a review'));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField), 'Sedap, datang lagi.');
+    await t.pump();
+    await t.tap(find.widgetWithText(FilledButton, 'Save'));
+    await t.pump();
+    await t.pumpWidget(const SizedBox()); // signed out, or the page was left
+    final saving = slow.saving!;
+    slow.gate.complete();
+    await saving;
+    await t.pump();
+    expect(t.takeException(), isNull);
   });
 
   group('anonymous review', () {
@@ -254,4 +274,24 @@ void main() {
       expect(find.text('Save this place before reviewing it.'), findsNothing);
     },
   );
+}
+
+/// Its save answers only when [gate] opens.
+class _SlowReview extends FakePlaces {
+  final gate = Completer<void>();
+  Future<void>? saving;
+
+  @override
+  Future<({RatingSummary rating, Review? review})> saveReview(
+    String branchId,
+    int stars,
+    String text, {
+    bool anonymous = false,
+  }) {
+    final done = gate.future.then(
+      (_) => super.saveReview(branchId, stars, text, anonymous: anonymous),
+    );
+    saving = done;
+    return done;
+  }
 }

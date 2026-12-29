@@ -237,6 +237,20 @@ void main() {
     expect(find.byKey(const ValueKey('receipt-rescan-hint')), findsOneWidget);
   });
 
+  testWidgets('a date read in the future can still be corrected', (t) async {
+    await pump(
+      t,
+      FakeReceipts()
+        ..answers = [
+          receipt(visitedAt: DateTime.now().add(const Duration(days: 400))),
+        ],
+    );
+    await t.tap(find.byIcon(Icons.edit_calendar_outlined));
+    await t.pumpAndSettle();
+    expect(find.byType(DatePickerDialog), findsOneWidget);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('a line is one 48 px tick, read out with its dish', (t) async {
     final semantics = t.ensureSemantics();
     final repo = FakeReceipts()

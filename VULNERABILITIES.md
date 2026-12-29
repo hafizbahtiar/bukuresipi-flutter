@@ -46,6 +46,10 @@ Severity: P0 blocks a release, P1 fix before the affected feature ships, P2 fix 
 
 ## Fixed
 
+- **2026-12-29 · Waiting shares sent as the next account.** A link or photo still waiting at sign-out went out as
+  whoever signed in next. Shares added while signed in are now dropped when that sign-in ends, with the app's own photo
+  copies (`share_intake.dart` `_dropMine`, `deleteSharedCopy`). Shares made before sign-in stay on purpose. The waiting
+  list is saved in the app's private preferences (links and photo paths; no backup) and removed at sign-out.
 - **2026-12-14 · V-APP-01 · Hidden WebView.** Incognito clears app-wide Android WebView cookies at startup.
   New cookies remain until the next read or session cleanup. Cache, DOM storage, third-party cookies, file
   and content access disabled. Sign-out and account changes queue cleanup after the active read.

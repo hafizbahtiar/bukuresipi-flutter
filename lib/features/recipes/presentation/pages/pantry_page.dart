@@ -18,7 +18,7 @@ import '../../../shopping/presentation/shopping_controller.dart';
 import '../../domain/recipe.dart';
 import '../recipes_controller.dart';
 
-/// What can I cook?: the user lists what is in the kitchen (kept on this phone only), the server ranks the recipes
+/// What can I cook?: the user lists what is in the kitchen (kept on this phone until sign-out), the server ranks the recipes
 /// they can read: cook now first, then the ones missing 1-3 things, which can go to the shopping list.
 class PantryPage extends StatefulWidget {
   const PantryPage({super.key});
@@ -44,6 +44,10 @@ Future<({List<String> have, bool staples})> pantryIngredients() async {
     return (have: <String>[], staples: true);
   }
 }
+
+/// Per account, not per phone: forgotten on sign-out.
+Future<void> clearPantry(SharedPreferences prefs) =>
+    Future.wait([prefs.remove(_key), prefs.remove(_staplesKey)]);
 
 class _PantryPageState extends State<PantryPage> {
   final _field = TextEditingController();

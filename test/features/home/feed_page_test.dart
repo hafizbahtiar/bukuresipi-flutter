@@ -730,25 +730,139 @@ void main() {
     },
   );
 
+  /// Starts a refresh. Not a fling: which gesture triggers one changes with the package.
+  Future<void> refresh(WidgetTester t) async {
+    unawaited(
+      t.state<RefreshIndicatorState>(find.byType(RefreshIndicator)).show(),
+    );
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+  }
+
+  /// Same cards for a second, frame by frame: never blank, never a skeleton.
+  Future<void> holds(WidgetTester t, List<String> cards) async {
+    for (var i = 0; i < 10; i++) {
+      await t.pump(const Duration(milliseconds: 100));
+      expect(cardKeys(t), cards);
+      expect(find.byType(FeedCardSkeleton), findsNothing);
+      expect(find.byKey(const ValueKey('feed-empty')), findsNothing);
+    }
+  }
+
+  const all = [
+    'feed-recipe-c-1',
+    'feed-dish-d-1',
+    'feed-dish-d-2',
+    'feed-place-b-2',
+    'feed-place-b-1', // after the last recipe
+  ];
+
+  for (final (kind, cards) in [
+    ('all', all),
+    ('recipes', all.sublist(0, 3)),
+    ('restaurants', all.sublist(3)),
+  ]) {
+    testWidgets(
+      'pull to refresh keeps the cards on screen until the new ones arrive: $kind',
+      (t) async {
+        await pump(t);
+        await t.tap(find.byKey(ValueKey('feed-kind-$kind')));
+        await t.pumpAndSettle();
+        expect(cardKeys(t), cards);
+        final asked = recipes.communityAsks;
+        recipes
+          ..communityGate = Completer()
+          ..dishesGate = Completer();
+        await refresh(t);
+        expect(recipes.communityAsks, asked + 1); // it did start
+        await holds(t, cards);
+        recipes.communityGate!.complete(); // the dishes are still on their way
+        await holds(t, cards);
+        recipes
+          ..communityList = [recipe(id: 'c-9', name: 'Baru')]
+          ..dishesGate!.complete();
+        await t.pumpAndSettle();
+        expect(cardKeys(t), cards);
+        await refresh(t);
+        await t.pumpAndSettle();
+        expect(cardKeys(t), [
+          for (final c in cards) c == 'feed-recipe-c-1' ? 'feed-recipe-c-9' : c,
+        ]);
+      },
+    );
+  }
+
   testWidgets(
-    'pull to refresh keeps the cards on screen until the new ones arrive',
+    'refresh before every recipe is in: the other restaurants do not jump in at the end',
     (t) async {
-      await pump(t);
-      final before = cardKeys(t);
-      expect(before, isNotEmpty);
+      final gate = Completer<void>();
+      await pump(t, dishesGate: gate, settle: false);
+      await t.pump(const Duration(seconds: 1));
+      expect(cardKeys(t), all.take(1));
       recipes.communityGate = Completer();
-      await t.fling(find.byType(CustomScrollView), const Offset(0, 400), 1500);
-      for (var i = 0; i < 10; i++) {
-        await t.pump(const Duration(milliseconds: 100));
-        expect(cardKeys(t), before); // never blank, never skeleton
-        expect(find.byType(FeedCardSkeleton), findsNothing);
-        expect(find.byKey(const ValueKey('feed-empty')), findsNothing);
-      }
+      await refresh(t);
+      expect(recipes.communityAsks, 2);
+      await holds(t, all.sublist(0, 1));
       recipes.communityGate!.complete();
+      await holds(t, all.sublist(0, 1));
+      gate.complete();
       await t.pumpAndSettle();
-      expect(cardKeys(t), before);
+      expect(cardKeys(t), all);
     },
   );
+
+  testWidgets('a refresh that fails keeps the cards; the next one works', (
+    t,
+  ) async {
+    await pump(t);
+    recipes.communityGate = Completer();
+    await refresh(t);
+    recipes.communityGate!.completeError(const ApiException('network'));
+    await t.pumpAndSettle();
+    expect(cardKeys(t), all);
+    recipes.communityGate = null;
+    await refresh(t);
+    await t.pumpAndSettle();
+    expect(cardKeys(t), all);
+
+    // Only the dishes fail: the new recipes and the restaurants show, and a tap fetches the dishes.
+    recipes.dishesGate = Completer();
+    await refresh(t);
+    recipes.dishesGate!.completeError(const ApiException('network'));
+    await t.pumpAndSettle();
+    expect(cardKeys(t), [all.first, ...all.skip(3)]);
+    recipes.dishesGate = null;
+    await t.tap(find.text(l.recipesLoadFailed2));
+    await t.pumpAndSettle();
+    expect(cardKeys(t), all);
+    expect(find.text(l.recipesLoadFailed2), findsNothing);
+  });
+
+  testWidgets('a new search: a restaurant that matches never drops out', (
+    t,
+  ) async {
+    await pump(t);
+    await t.tap(find.byKey(const ValueKey('feed-search')));
+    await t.pumpAndSettle();
+    await t.enterText(find.byType(TextField).last, 'ked');
+    await t.pump(const Duration(milliseconds: 300));
+    await t.pumpAndSettle();
+    recipes
+      ..communityGate = Completer()
+      ..dishesGate = Completer();
+    await t.tap(find.byKey(const ValueKey('feed-search-for')));
+    await t.pump();
+    await t.pump(const Duration(seconds: 1));
+    final kedai = find.byKey(const ValueKey('feed-place-b-1'));
+    expect(kedai, findsOneWidget);
+    recipes.communityGate!.complete();
+    await t.pump(const Duration(milliseconds: 100));
+    await t.pump(const Duration(milliseconds: 100));
+    expect(kedai, findsOneWidget);
+    recipes.dishesGate!.complete();
+    await t.pumpAndSettle();
+    expect(cardKeys(t), all.sublist(3)); // both names or labels match
+  });
 
   testWidgets(
     'no empty state between pages: no community recipes, dishes still coming',
@@ -829,6 +943,46 @@ void main() {
     expect(paged.asked.length, greaterThan(before));
     expect(paged.asked.toSet().length, paged.asked.length); // none twice
   });
+
+  testWidgets(
+    'a refresh of a feed shown to its end starts at the first page and pages on, not behind the restaurants',
+    (t) async {
+      final paged = _PagedRecipes();
+      await pumpFeed(
+        t,
+        paged,
+        FakePlaces()
+          ..nearbyResults = [
+            for (var i = 0; i < 90; i++)
+              nearbyBranch(branchId: 'b-$i', name: 'K $i', distanceM: i),
+          ],
+      );
+      final scroll = t.widget<CustomScrollView>(feed).controller!;
+      while (paged.asked.length < 10) {
+        scroll.jumpTo(scroll.position.maxScrollExtent);
+        await t.pumpAndSettle();
+      }
+      final last = find.byKey(const ValueKey('feed-place-b-89'));
+      for (var i = 0; i < 20 && last.evaluate().isEmpty; i++) {
+        scroll.jumpTo(scroll.position.maxScrollExtent);
+        await t.pumpAndSettle();
+      }
+      expect(last, findsOneWidget);
+      scroll.jumpTo(0);
+      await t.pumpAndSettle();
+      paged.asked.clear();
+      await refresh(t);
+      await t.pumpAndSettle();
+      expect(paged.asked, ['0']);
+      // 20 recipes and the restaurants among them, then the next page: a few screens, not past all 90.
+      for (var i = 0; i < 8 && paged.asked.length < 2; i++) {
+        expect(last, findsNothing);
+        await t.drag(feed, const Offset(0, -500));
+        await t.pumpAndSettle();
+      }
+      expect(paged.asked.take(2), ['0', '1']);
+    },
+  );
 
   testWidgets(
     'a later page that fails says so at the end, once; a tap goes on',

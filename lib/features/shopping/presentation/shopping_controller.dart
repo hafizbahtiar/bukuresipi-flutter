@@ -407,7 +407,11 @@ class ShoppingController extends ChangeNotifier {
   Future<void> clearDone() async {
     // The server clears what it knows as bought: waiting ticks go first.
     if (ticksWaiting) {
+      final session = _session;
       await _sendTicks();
+      if (session != _session) {
+        return; // signed out: not the next account's list
+      }
       if (ticksWaiting) throw const ApiException(ApiException.network);
     }
     final done = _items.where((i) => i.done).toList();

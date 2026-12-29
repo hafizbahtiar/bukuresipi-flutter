@@ -1,15 +1,23 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 
 class Tokens {
-  const Tokens({required this.access, required this.refresh});
+  const Tokens({required this.access, required this.refresh, this._session});
 
   final String access;
   final String refresh;
+  final String? _session;
 
-  factory Tokens.fromJson(Map<String, dynamic> json) => Tokens(
-    access: json['accessToken'] as String,
-    refresh: json['refreshToken'] as String,
-  );
+  /// Which sign-in these belong to: the refresh token it began with, handed on each time the tokens are renewed. A
+  /// new sign-in, the same person's too, is another session. Never leaves the memory.
+  String get session => _session ?? refresh;
+
+  /// [session]: these renew that one; null = a new sign-in.
+  factory Tokens.fromJson(Map<String, dynamic> json, {String? session}) =>
+      Tokens(
+        access: json['accessToken'] as String,
+        refresh: json['refreshToken'] as String,
+        session: session,
+      );
 }
 
 /// The signed-in session's tokens. Kept in memory after [load] so a request never waits on the keystore.

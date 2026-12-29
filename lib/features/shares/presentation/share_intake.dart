@@ -1,7 +1,11 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/utils/image_fit.dart';
 import '../../../core/utils/log.dart';
@@ -18,6 +22,32 @@ Future<XFile?> pickScreenshot() => ImagePicker().pickImage(
   maxHeight: 4000,
   imageQuality: photoQuality,
 );
+
+final _uuid = RegExp(r'^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$');
+
+/// Deletes the app's own copy of a shared photo. Anything outside the app's cache is the user's own file: never touched.
+Future<void> deleteSharedCopy(String path) async {
+  try {
+    final cache = (await getTemporaryDirectory()).resolveSymbolicLinksSync();
+    final name = path.split('/').last;
+    final copies = [
+      File(path),
+      // image_picker keeps the full photo as <uuid>/<name> beside the scaled_<name> it returns.
+      if (name.startsWith('scaled_'))
+        for (final dir in Directory(cache).listSync().whereType<Directory>())
+          if (_uuid.hasMatch(dir.path.split('/').last))
+            File('${dir.path}/${name.substring('scaled_'.length)}'),
+    ];
+    for (final file in copies) {
+      if (file.existsSync() &&
+          file.resolveSymbolicLinksSync().startsWith('$cache/')) {
+        file.deleteSync();
+      }
+    }
+  } catch (e) {
+    log('share: copy not deleted (${e.runtimeType})');
+  }
+}
 
 enum IncomingKind { text, image, url, unsupported }
 
@@ -154,12 +184,19 @@ Future<void> sendPhoneCaption(
 
 /// Takes what the user shares into the app and sends it to the API once they are signed in.
 class ShareIntake extends ChangeNotifier {
-  ShareIntake(this._source, this._repo, this._auth, this._captions);
+  ShareIntake(
+    this._source,
+    this._repo,
+    this._auth,
+    this._captions, [
+    this._prefs,
+  ]);
 
   final IncomingShares _source;
   final ShareRepository _repo;
   final AuthController _auth;
   final CaptionReader _captions;
+  final SharedPreferences? _prefs; // null = not kept over a restart (tests)
   StreamSubscription<List<Incoming>>? _sub;
 
   /// Set by the app: open the share screen.
@@ -168,14 +205,17 @@ class ShareIntake extends ChangeNotifier {
   ShareState _state = const ShareIdle();
   ShareState get state => _state;
 
-  final List<Incoming> _queue = [];
+  /// Waiting to be sent. mine: added while signed in, so it goes when that sign-in ends; one made before sign-in stays.
+  final List<({Incoming item, bool mine})> _queue = [];
+  Incoming? _inFlight;
   Incoming? _last;
 
   /// Refused since the share screen was last closed: shown once the queue is empty, so a later success never hides one.
   final List<(Incoming, ShareFailed)> _failed = [];
 
   /// What is being sent (or waits for sign-in): the share screen names it.
-  Incoming? get current => _sending || _queue.isEmpty ? _last : _queue.first;
+  Incoming? get current =>
+      (_sending || _queue.isEmpty ? _last : null) ?? _queue.firstOrNull?.item;
   bool _sending = false;
   bool _disposed = false;
   int _generation = 0;
@@ -191,11 +231,77 @@ class ShareIntake extends ChangeNotifier {
       _ownHosts.contains(Uri.tryParse(url)?.host.toLowerCase());
 
   Future<void> start() async {
+    _load();
     _auth.addListener(_maybeSend);
+    unawaited(_maybeSend());
     final initial = await _source.initial();
     if (_disposed) return;
     _fromPhone(initial);
     _sub = _source.stream.listen(_fromPhone);
+  }
+
+  static const _savedKey = 'waiting_shares';
+
+  void _load() {
+    final saved = _prefs?.getString(_savedKey);
+    if (saved == null) return;
+    try {
+      for (final [kind as String, value as String, mine as bool]
+          in jsonDecode(saved) as List) {
+        final image = kind == IncomingKind.image.name;
+        // The phone may have emptied the cache since.
+        if (image && !File(value).existsSync()) continue;
+        _queue.add((
+          item: image ? Incoming.image(value) : Incoming.url(value),
+          mine: mine,
+        ));
+      }
+    } catch (_) {
+      log('share: saved queue unreadable, dropped');
+    }
+    _fromApp = true; // once sent, stay in the app: nobody came from TikTok
+  }
+
+  void _save() {
+    final waiting = [
+      if (_inFlight case final item?) (item: item, mine: true),
+      for (final (item, why) in _failed)
+        if (why.canRetry) (item: item, mine: true),
+      ..._queue,
+    ];
+    if (waiting.isEmpty) {
+      _prefs?.remove(_savedKey);
+    } else {
+      _prefs?.setString(
+        _savedKey,
+        jsonEncode([
+          for (final w in waiting) [w.item.kind.name, w.item.value, w.mine],
+        ]),
+      );
+    }
+  }
+
+  void _deleteCopy(Incoming item) {
+    if (item.kind != IncomingKind.image) return;
+    // Two shares of one file name share one copy.
+    if (_queue.any((w) => w.item.value == item.value)) return;
+    unawaited(deleteSharedCopy(item.value!));
+  }
+
+  /// The sign-in ended: what it added goes with it, never to the next account.
+  void _dropMine() {
+    final gone = [
+      for (final w in _queue)
+        if (w.mine) w.item,
+      for (final (item, _) in _failed) item,
+    ];
+    _queue.removeWhere((w) => w.mine);
+    _failed.clear();
+    _inFlight = null; // its copy goes once the send has let go of it
+    _last = null;
+    gone.forEach(_deleteCopy);
+    _save();
+    if (_state is! ShareIdle) _set(const ShareIdle());
   }
 
   void _set(ShareState s, {bool show = false}) {
@@ -210,6 +316,8 @@ class ShareIntake extends ChangeNotifier {
     // A new share (a screenshot instead of a refused link) replaces what a retry can't help.
     if (!_sending) _failed.removeWhere((f) => !f.$2.canRetry);
     var queued = false;
+    // Not known yet = the phone holds a session: with none, the status is signedOut from the start.
+    final mine = _auth.status != AuthStatus.signedOut;
     for (final item in items) {
       // Shared text and URLs can contain one-time auth tokens; log only the media kind.
       log('share in: ${item.kind.name}');
@@ -220,7 +328,7 @@ class ShareIntake extends ChangeNotifier {
           if (uri == null || _ownHosts.contains(uri.host.toLowerCase())) {
             continue;
           }
-          _queue.add(item);
+          _queue.add((item: item, mine: mine));
           queued = true;
         case IncomingKind.text:
           final link = firstLink(item.value!);
@@ -231,16 +339,17 @@ class ShareIntake extends ChangeNotifier {
           }
           if (_isOwnLink(link)) continue;
           log('share: external link received');
-          _queue.add(Incoming.url(link));
+          _queue.add((item: Incoming.url(link), mine: mine));
           queued = true;
         case IncomingKind.image:
-          _queue.add(item);
+          _queue.add((item: item, mine: mine));
           queued = true;
         case IncomingKind.unsupported:
           _set(const ShareFailed('unsupported'), show: true);
       }
     }
     if (!queued) return;
+    _save();
     onShow?.call();
     _maybeSend();
   }
@@ -265,7 +374,7 @@ class ShareIntake extends ChangeNotifier {
     if (_sending) return;
     _queue.insertAll(0, [
       for (final (item, why) in _failed)
-        if (why.canRetry) item,
+        if (why.canRetry) (item: item, mine: true),
     ]);
     _failed.removeWhere((f) => f.$2.canRetry);
     _maybeSend();
@@ -273,33 +382,40 @@ class ShareIntake extends ChangeNotifier {
 
   void dismiss() {
     if (!_sending) _failed.clear();
+    _save();
     _set(const ShareIdle());
   }
 
   Future<void> _maybeSend() async {
     if (_account != _auth.user?.id) {
+      final left = _account != null;
       _account = _auth.user?.id;
       _generation++;
-      _failed.clear(); // another account's
+      if (left) _dropMine();
+    } else if (_auth.status == AuthStatus.signedOut &&
+        _queue.any((w) => w.mine)) {
+      _dropMine(); // opened with the session already gone
     }
-    if (_disposed || _queue.isEmpty || _sending) return;
+    if (_disposed || _queue.isEmpty) return;
     if (_auth.status != AuthStatus.signedIn) {
       if (_state is! ShareWaitingForLogin) _set(const ShareWaitingForLogin());
       return;
     }
+    if (_sending) return;
     final generation = _generation;
     bool active() =>
         !_disposed &&
         generation == _generation &&
         _auth.status == AuthStatus.signedIn;
     _sending = true;
-    final item = _queue.removeAt(0);
-    _last = item;
+    // Sent as this account from here on, so it is this account's even if made before sign-in.
+    final item = _queue.removeAt(0).item;
+    _last = _inFlight = item;
     _set(const ShareSending());
     try {
       final String id;
       if (item.kind == IncomingKind.image) {
-        id = await _repo.submitImage(item.value!);
+        id = await _repo.submitImage(item.value!, active: active);
       } else {
         // The link goes at once; the caption the phone reads follows (the API keeps the share "reading" for it).
         final sent = await _repo.submitLink(item.value!);
@@ -319,6 +435,12 @@ class ShareIntake extends ChangeNotifier {
       _failed.add((item, ShareFailed(ApiException.from(e).code)));
     } finally {
       _sending = false;
+      if (generation == _generation) {
+        _inFlight = null;
+        _save();
+      } else {
+        _deleteCopy(item);
+      }
       // A second share may have arrived while this one was sending: send it too.
       if (_queue.isNotEmpty && _auth.status == AuthStatus.signedIn) {
         unawaited(_maybeSend());

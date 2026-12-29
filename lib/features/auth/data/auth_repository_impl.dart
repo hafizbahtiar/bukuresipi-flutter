@@ -42,7 +42,8 @@ class AuthRepositoryImpl implements AuthRepository {
   }
 
   Future<User> _remember(Map<String, dynamic> json) async {
-    await _prefs.setString(_userKey, jsonEncode(json));
+    // An answer that arrives after sign-out must not put the account back on the phone.
+    if (hasSession) await _prefs.setString(_userKey, jsonEncode(json));
     return userFromJson(json);
   }
 
@@ -164,8 +165,12 @@ class AuthRepositoryImpl implements AuthRepository {
 
   @override
   Future<void> changePassword(String current, String next) => apiCall(
-    () async =>
-        _tokens.save(Tokens.fromJson(await _api.changePassword(current, next))),
+    () async => _tokens.save(
+      Tokens.fromJson(
+        await _api.changePassword(current, next),
+        session: _tokens.current?.session, // the same sign-in goes on
+      ),
+    ),
   );
 
   @override

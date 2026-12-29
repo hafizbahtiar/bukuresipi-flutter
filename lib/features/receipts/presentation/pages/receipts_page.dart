@@ -48,9 +48,11 @@ class ReceiptsSectionState extends State<ReceiptsSection> {
 
   Future<void> _loadMore() async {
     setState(() => _loadingMore = true);
+    final cursor = _next;
     try {
-      final page = await _repo.list(cursor: _next);
-      if (!mounted) return;
+      final page = await _repo.list(cursor: cursor);
+      // The list was reloaded meanwhile: this page no longer follows it (its receipts would show twice).
+      if (!mounted || cursor != _next) return;
       setState(() {
         _more.addAll(page.items);
         _next = page.next;

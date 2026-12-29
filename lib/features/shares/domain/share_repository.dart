@@ -10,7 +10,8 @@ abstract interface class ShareRepository {
   Future<({String id, bool done})> submitLink(String url, {String? caption});
 
   /// A screenshot or photo: JPG, PNG or WebP up to 5 MB.
-  Future<String> submitImage(String path);
+  /// [active] false once the photo is ready (signed out meanwhile): not sent, it would go as the next account.
+  Future<String> submitImage(String path, {bool Function()? active});
 
   Future<Share> get(String id);
 

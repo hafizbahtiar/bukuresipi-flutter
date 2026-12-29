@@ -169,6 +169,27 @@ void main() {
       expect(shown(), [('Garam', false)]);
     });
 
+    test("clear bought, signed out meanwhile: the next account's list is left "
+        'alone', () async {
+      goOffline();
+      await shopping.setDone('a', true);
+      await pumpEventQueue();
+      repo.gate = Completer();
+      final clearing = shopping.clearDone();
+      shopping.clear();
+      repo
+        ..saveError = null
+        ..listError = null
+        ..items = const [ShoppingItem(id: 'z', text: 'Teh', done: true)];
+      await shopping.load();
+      repo.saveError = offline;
+      repo.gate!.complete();
+      await clearing;
+      await pumpEventQueue();
+      expect(repo.items.map((i) => i.text), ['Teh']);
+      expect(shown(), [('Teh', true)]);
+    });
+
     test('signing out drops the kept list and ticks, also one still going '
         'out', () async {
       goOffline();

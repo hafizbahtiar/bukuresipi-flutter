@@ -97,6 +97,17 @@ void main() {
     expect(form.files.single.value.contentType.toString(), 'image/jpeg');
   });
 
+  test('signed out while the photo was being made smaller: not sent', () async {
+    final file = File('${Directory.systemTemp.createTempSync().path}/shot.PNG')
+      ..writeAsBytesSync([0x89, 0x50, 0x4e, 0x47]);
+    final repo = make((_) => (202, {'id': 's-4', 'status': 'pending'}));
+    await expectLater(
+      repo.submitImage(file.path, active: () => false),
+      throwsA(isA<ApiException>()),
+    );
+    expect(adapter.requests, isEmpty);
+  });
+
   test('HEIC or other formats are refused before uploading', () async {
     final repo = make((_) => (202, {}));
     await expectLater(

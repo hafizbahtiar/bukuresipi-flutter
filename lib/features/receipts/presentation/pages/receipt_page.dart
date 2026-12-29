@@ -422,19 +422,26 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
   }
 
   Future<void> _pickTime() async {
-    final at = _at ?? DateTime.now();
+    final now = DateTime.now();
+    final at = _at ?? now;
+    final first = DateTime(2000);
     final day = await showDatePicker(
       context: context,
-      initialDate: at,
-      firstDate: DateTime(2000),
-      lastDate: DateTime.now(),
+      // A misread date can lie outside what may be picked: the picker needs one inside.
+      initialDate: at.isAfter(now)
+          ? now
+          : at.isBefore(first)
+          ? first
+          : at,
+      firstDate: first,
+      lastDate: now,
     );
     if (day == null || !mounted) return;
     final time = await showTimePicker(
       context: context,
       initialTime: TimeOfDay.fromDateTime(at),
     );
-    if (time == null) return;
+    if (time == null || !mounted) return;
     setState(
       () =>
           _at = DateTime(day.year, day.month, day.day, time.hour, time.minute),

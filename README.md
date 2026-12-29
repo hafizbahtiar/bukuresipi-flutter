@@ -159,6 +159,8 @@ No flavors yet: every build uses `.env` (production API).
 `features/shares`: the OS share sheet (receive_sharing_intent) -> `ShareIntake` (takes the first https link out of
 shared text, or the image; ignores our own bukuresipi.com links) -> `POST /api/v1/shares` once signed in (a share made
 while signed out waits for sign-in) -> `/share` screen polls `GET /api/v1/shares/:id` until the post is read.
+Waiting shares are saved on the phone (`waiting_shares`) and sent when the app opens again. When a sign-in ends, the ones
+added during it are dropped with the app's copies of their photos; ones made before sign-in stay for the next sign-in.
 
 - **Android**: done (`SEND` text/plain + image/* filters in AndroidManifest.xml, `singleTask`).
 - **iOS**: needs a Share Extension target, which only Xcode + your Apple team can set up. In Xcode (`ios/Runner.xcworkspace`):

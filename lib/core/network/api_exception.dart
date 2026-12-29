@@ -16,9 +16,13 @@ class ApiException implements Exception {
   static const network = 'network';
   static const unknown = 'unknown';
 
+  /// The answer came after its session ended (signed out, perhaps in to another account): ApiClient dropped it.
+  static const sessionOver = 'session_over';
+
   factory ApiException.from(Object error) {
     if (error is ApiException) return error;
     if (error is DioException) {
+      if (error.error case final ApiException own) return own;
       final res = error.response;
       if (res == null) return const ApiException(network);
       final data = res.data;

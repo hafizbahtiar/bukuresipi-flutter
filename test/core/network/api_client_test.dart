@@ -65,6 +65,29 @@ void main() {
     expect(adapter.requests.last.headers['Authorization'], 'Bearer new-a');
   });
 
+  for (final refreshStatus in [200, 401]) {
+    test(
+      'signed in to another account while a refresh was on its way ($refreshStatus): its tokens stay',
+      () async {
+        const other = Tokens(access: 'b-a', refresh: 'b-r');
+        final api = client(
+          FakeAdapter((o) async {
+            if (o.path == '/auth/refresh') await tokens.save(other);
+            return server(o, refreshStatus: refreshStatus);
+          }),
+        );
+        var ended = false;
+        api.onSessionEnded = () => ended = true;
+        await expectLater(
+          api.dio.get('/auth/me'),
+          throwsA(isA<DioException>()),
+        );
+        expect(tokens.current, other);
+        expect(ended, isFalse);
+      },
+    );
+  }
+
   test('a 401 refreshes once, saves the rotated tokens and retries', () async {
     final adapter = FakeAdapter(server);
     final res = await client(adapter).dio.get('/auth/me');
