@@ -1,39 +1,133 @@
+import 'dart:convert';
+
 import 'package:dio/dio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../core/network/api_exception.dart';
+import '../../../core/utils/log.dart';
 import '../../recipes/domain/recipe.dart';
 import '../domain/shopping.dart';
 import '../domain/shopping_repository.dart';
 
 class ShoppingRepositoryImpl implements ShoppingRepository {
-  ShoppingRepositoryImpl(this._dio);
+  ShoppingRepositoryImpl(this._dio, this._prefs);
 
   final Dio _dio;
+  final SharedPreferences _prefs;
 
-  Future<List<ShoppingItem>> _items(
+  static Future<List<Map<String, dynamic>>> _rows(
     Future<Response<Map<String, dynamic>>> req,
-  ) async => [
-    for (final j
-        in ((await req).data!['items'] as List).cast<Map<String, dynamic>>())
-      shoppingItemFromJson(j),
-  ];
+  ) async => ((await req).data!['items'] as List).cast<Map<String, dynamic>>();
 
   static String _list(bool family) => family ? 'family' : 'mine';
 
+  static const _ticksKey = 'shopping.ticks';
+  static String _key(bool family) => 'shopping.${_list(family)}';
+
+  /// Raised by [forget]: an answer asked for before it is another account's and must not be kept.
+  int _epoch = 0;
+
+  List<Map<String, dynamic>>? _savedRows(bool family) {
+    final kept = _prefs.getString(_key(family));
+    if (kept == null) return null;
+    try {
+      return (jsonDecode(kept) as List).cast<Map<String, dynamic>>();
+    } catch (e) {
+      log('shopping: kept list not readable: $e');
+      return null;
+    }
+  }
+
+  void _keep(bool family, List<Map<String, dynamic>> rows, int epoch) {
+    if (epoch == _epoch) _prefs.setString(_key(family), jsonEncode(rows));
+  }
+
+  /// A change the server took, on the kept list too: the reload after it may not get through.
+  void _change(
+    bool family,
+    int epoch,
+    List<Map<String, dynamic>> Function(List<Map<String, dynamic>>) change,
+  ) {
+    if (_savedRows(family) case final rows?) _keep(family, change(rows), epoch);
+  }
+
+  Future<List<ShoppingItem>> _added(
+    bool family,
+    Future<Response<Map<String, dynamic>>> req,
+  ) async {
+    final epoch = _epoch;
+    final added = await _rows(req);
+    final ids = {for (final j in added) j['id']};
+    _change(
+      family,
+      epoch,
+      (rows) => [
+        for (final j in rows)
+          if (!ids.contains(j['id'])) j,
+        ...added,
+      ],
+    );
+    return added.map(shoppingItemFromJson).toList();
+  }
+
   @override
-  Future<List<ShoppingItem>> list({bool family = false}) => apiCall(
-    () => _items(
+  List<ShoppingItem>? saved({bool family = false}) {
+    try {
+      return _savedRows(family)?.map(shoppingItemFromJson).toList();
+    } catch (e) {
+      log('shopping: kept list not readable: $e');
+      return null;
+    }
+  }
+
+  @override
+  bool get hasSavedFamily => _prefs.containsKey(_key(true));
+
+  @override
+  Map<String, bool> get savedTicks {
+    try {
+      return (jsonDecode(_prefs.getString(_ticksKey) ?? '{}') as Map)
+          .cast<String, bool>();
+    } catch (e) {
+      log('shopping: kept ticks not readable: $e');
+      return const {};
+    }
+  }
+
+  @override
+  void saveTicks(Map<String, bool> ticks) => ticks.isEmpty
+      ? _prefs.remove(_ticksKey)
+      : _prefs.setString(_ticksKey, jsonEncode(ticks));
+
+  @override
+  void forget({bool familyOnly = false}) {
+    _prefs.remove(_key(true));
+    if (familyOnly) return;
+    _epoch++;
+    _prefs
+      ..remove(_key(false))
+      ..remove(_ticksKey);
+  }
+
+  @override
+  Future<List<ShoppingItem>> list({bool family = false}) => apiCall(() async {
+    final epoch = _epoch;
+    final rows = await _rows(
       _dio.get<Map<String, dynamic>>(
         '/shopping',
         queryParameters: {'list': _list(family)},
       ),
-    ),
-  );
+    );
+    final items = rows.map(shoppingItemFromJson).toList();
+    _keep(family, rows, epoch);
+    return items;
+  });
 
   @override
   Future<List<ShoppingItem>> addText(String text, {bool family = false}) =>
       apiCall(
-        () => _items(
+        () => _added(
+          family,
           _dio.post<Map<String, dynamic>>(
             '/shopping',
             data: {'text': text, 'list': _list(family)},
@@ -50,7 +144,8 @@ class ShoppingRepositoryImpl implements ShoppingRepository {
     bool staples = false,
     int? servings,
   }) => apiCall(
-    () => _items(
+    () => _added(
+      family,
       _dio.post<Map<String, dynamic>>(
         '/shopping',
         data: {
@@ -84,18 +179,35 @@ class ShoppingRepositoryImpl implements ShoppingRepository {
   });
 
   @override
-  Future<ShoppingItem> setDone(String id, bool done) => apiCall(
-    () async => shoppingItemFromJson(
-      (await _dio.patch<Map<String, dynamic>>(
-        '/shopping/$id',
-        data: {'done': done},
-      )).data!,
-    ),
-  );
+  Future<ShoppingItem> setDone(String id, bool done) => apiCall(() async {
+    final epoch = _epoch;
+    final row = (await _dio.patch<Map<String, dynamic>>(
+      '/shopping/$id',
+      data: {'done': done},
+    )).data!;
+    final item = shoppingItemFromJson(row);
+    for (final family in const [false, true]) {
+      _change(
+        family,
+        epoch,
+        (rows) => [for (final j in rows) j['id'] == id ? row : j],
+      );
+    }
+    return item;
+  });
 
   @override
-  Future<void> delete(String id) =>
-      apiCall(() => _dio.delete<void>('/shopping/$id'));
+  Future<void> delete(String id) => apiCall(() async {
+    final epoch = _epoch;
+    await _dio.delete<void>('/shopping/$id');
+    for (final family in const [false, true]) {
+      _change(
+        family,
+        epoch,
+        (rows) => rows.where((j) => j['id'] != id).toList(),
+      );
+    }
+  });
 
   @override
   Future<List<ShoppingProduct>> products(String ingredient) => apiCall(
@@ -157,12 +269,18 @@ class ShoppingRepositoryImpl implements ShoppingRepository {
   );
 
   @override
-  Future<void> clearDone({bool family = false}) => apiCall(
-    () => _dio.delete<void>(
+  Future<void> clearDone({bool family = false}) => apiCall(() async {
+    final epoch = _epoch;
+    await _dio.delete<void>(
       '/shopping/done',
       queryParameters: {'list': _list(family)},
-    ),
-  );
+    );
+    _change(
+      family,
+      epoch,
+      (rows) => rows.where((j) => j['done'] != true).toList(),
+    );
+  });
 }
 
 ShoppingItem shoppingItemFromJson(Map<String, dynamic> j) {

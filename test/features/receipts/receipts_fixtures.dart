@@ -182,6 +182,33 @@ class FakeReceipts implements ReceiptsRepository {
     );
   }
 
+  final corrected =
+      <({String id, int totalSen, DateTime visitedAt, String? branchId})>[];
+
+  @override
+  Future<Receipt> correct(
+    String id, {
+    required int totalSen,
+    required DateTime visitedAt,
+    String? branchId,
+  }) async {
+    if (duplicateOf != null) {
+      throw const ApiException('duplicate_receipt', status: 409);
+    }
+    corrected.add((
+      id: id,
+      totalSen: totalSen,
+      visitedAt: visitedAt,
+      branchId: branchId,
+    ));
+    return receipt(
+      id: id,
+      status: 'saved',
+      totalSen: totalSen,
+      visitedAt: visitedAt,
+    );
+  }
+
   @override
   Future<void> remove(String id) async => removed.add(id);
 

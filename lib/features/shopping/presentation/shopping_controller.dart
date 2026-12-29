@@ -8,9 +8,26 @@ import '../domain/shopping_repository.dart';
 
 /// The shopping checklist for the Shopping tab and the recipe page's "add to list". Actions throw ApiException.
 class ShoppingController extends ChangeNotifier {
-  ShoppingController(this._repo);
+  ShoppingController(this._repo) : _ticks = {..._repo.savedTicks};
 
   final ShoppingRepository _repo;
+
+  /// Ticks the server has not confirmed, by line id; also kept on the phone, so closing the app loses none.
+  final Map<String, bool> _ticks;
+  bool _ticksFailed = false;
+  Future<void>? _sending;
+  Timer? _retry;
+
+  /// Raised on sign-out only (a list switch raises [_generation] too): an old account's tick must not be kept.
+  int _session = 0;
+
+  /// Ticks that could not be sent: kept, and tried again every [_retryEvery] and at each load.
+  bool get ticksWaiting => _ticksFailed && _ticks.isNotEmpty;
+  static const _retryEvery = Duration(seconds: 30);
+
+  /// Offered when the family cannot be read (offline): its list is still on this phone.
+  bool get hasSavedFamily => _repo.hasSavedFamily;
+  void forgetFamily() => _repo.forget(familyOnly: true);
   bool _family = false;
 
   /// Which list the add-recipe action used last; null = not asked yet (the recipe page asks once).
@@ -32,6 +49,7 @@ class ShoppingController extends ChangeNotifier {
     _loading = false;
     _items = const [];
     _loaded = false;
+    _error = null; // the other list's
     notifyListeners();
     await load();
   }
@@ -56,6 +74,12 @@ class ShoppingController extends ChangeNotifier {
 
   void clear() {
     _generation++; // a load still in flight belongs to the previous user: drop its answer
+    _session++;
+    _retry?.cancel();
+    _sending = null;
+    _ticks.clear();
+    _ticksFailed = false;
+    _repo.forget();
     _pending = 0;
     _running = null;
     _again = false;
@@ -67,6 +91,14 @@ class ShoppingController extends ChangeNotifier {
     _family = false;
     lastRecipeList = null;
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _generation++;
+    _session++;
+    _retry?.cancel();
+    super.dispose();
   }
 
   Future<void>? _running;
@@ -96,13 +128,20 @@ class ShoppingController extends ChangeNotifier {
   Future<void> _loadOnce() async {
     final generation = _generation;
     _loading = true;
+    // The list kept on the phone shows at once; the server's replaces it.
+    if (!_loaded && _items.isEmpty) {
+      _items = _withTicks(_repo.saved(family: _family) ?? const []);
+    }
     notifyListeners();
     try {
+      await _sendTicks();
+      if (generation != _generation) return;
       final items = await _repo.list(family: _family);
       if (generation != _generation) return;
       if (_pending == 0) {
-        _items =
-            items; // else a save is still landing: its sync brings the list
+        _items = _withTicks(
+          items,
+        ); // else a save is still landing: its sync brings the list
       }
       _error = null;
     } on ApiException catch (e) {
@@ -152,16 +191,85 @@ class ShoppingController extends ChangeNotifier {
   Future<void> _sync() async {
     final generation = _generation;
     try {
+      await _sendTicks();
+      if (generation != _generation || _pending > 0) return;
       final items = await _repo.list(family: _family);
       if (generation != _generation || _pending > 0) {
         return; // a newer change will sync again
       }
-      _items = items;
+      _items = _withTicks(items);
       _error = null;
       notifyListeners();
     } on ApiException {
       // Kept as shown; the next pull-to-refresh or reload fixes it.
     }
+  }
+
+  static ShoppingItem _ticked(ShoppingItem i, bool done) => ShoppingItem(
+    id: i.id,
+    text: i.text,
+    done: done,
+    ingredient: i.ingredient,
+    category: i.category,
+    recipes: i.recipes,
+    products: i.products,
+    pick: i.pick,
+  );
+
+  List<ShoppingItem> _withTicks(List<ShoppingItem> items) => [
+    for (final i in items)
+      switch (_ticks[i.id]) {
+        final done? => _ticked(i, done),
+        null => i,
+      },
+  ];
+
+  /// The server said no to this line (gone, not theirs); anything else (no connection, busy, down) may pass.
+  static bool _refused(ApiException e) =>
+      const {400, 403, 404}.contains(e.status);
+
+  void _dropTick(String id, bool done) {
+    // Changed since: the newer one is still to send.
+    if (_ticks[id] != done) return;
+    _ticks.remove(id);
+    _repo.saveTicks(_ticks);
+  }
+
+  /// Sends the ticks not confirmed yet, one after the other. No connection = throws (nothing else would get
+  /// through); a tick the server cannot take now waits; a refused one is dropped.
+  Future<void> _sendTicks() {
+    if (_sending case final sending?) return sending;
+    // A tick being saved sends itself; its sync comes back here.
+    if (_ticks.isEmpty || _pending > 0) return Future.value();
+    final session = _session;
+    return _sending = () async {
+      try {
+        while (_ticks.isNotEmpty) {
+          final MapEntry(key: id, value: done) = _ticks.entries.first;
+          try {
+            await _repo.setDone(id, done);
+          } on ApiException catch (e) {
+            if (session != _session) return;
+            if (!_refused(e)) {
+              _ticksFailed = true;
+              _retry?.cancel();
+              _retry = Timer(_retryEvery, load);
+              if (e.code == ApiException.network) rethrow;
+              return;
+            }
+          }
+          if (session != _session) return;
+          _dropTick(id, done);
+        }
+        _ticksFailed = false;
+        _retry?.cancel();
+      } finally {
+        if (session == _session) {
+          _sending = null;
+          notifyListeners();
+        }
+      }
+    }();
   }
 
   void _replace(String id, ShoppingItem Function(ShoppingItem) change) {
@@ -217,22 +325,33 @@ class ShoppingController extends ChangeNotifier {
   /// Throws ApiException; the field shows nothing then.
   Future<List<String>> suggest(String query) => _repo.suggest(query);
 
+  /// Shows at once. Not sent (no connection, server down) = kept on the phone and sent later; only a refused one
+  /// is put back and throws.
   Future<void> setDone(String id, bool done) async {
-    ShoppingItem flip(ShoppingItem i, bool d) => ShoppingItem(
-      id: i.id,
-      text: i.text,
-      done: d,
-      ingredient: i.ingredient,
-      category: i.category,
-      recipes: i.recipes,
-      products: i.products,
-    );
-    _replace(id, (i) => flip(i, done));
+    final session = _session;
+    _replace(id, (i) => _ticked(i, done));
+    _ticks[id] = done;
+    _repo.saveTicks(
+      _ticks,
+    ); // before sending: the app may be closed while it waits
     notifyListeners();
-    await _save(
-      () => _repo.setDone(id, done),
-      undo: () => _replace(id, (i) => flip(i, !done)),
-    );
+    // Ticks already queued or going out keep their order: this one goes with them.
+    if (_sending != null || ticksWaiting) return unawaited(_sync());
+    await _save(() async {
+      try {
+        await _repo.setDone(id, done);
+      } on ApiException catch (e) {
+        if (session != _session) return;
+        if (_refused(e)) {
+          _dropTick(id, done);
+          rethrow;
+        }
+        _ticksFailed = true;
+        notifyListeners();
+        return;
+      }
+      if (session == _session) _dropTick(id, done);
+    }, undo: () => _replace(id, (i) => _ticked(i, !done)));
   }
 
   /// Removed on screen while Undo is offered: kept out of [items], also from a reload, until [remove] or [unhide].
@@ -286,6 +405,11 @@ class ShoppingController extends ChangeNotifier {
   }
 
   Future<void> clearDone() async {
+    // The server clears what it knows as bought: waiting ticks go first.
+    if (ticksWaiting) {
+      await _sendTicks();
+      if (ticksWaiting) throw const ApiException(ApiException.network);
+    }
     final done = _items.where((i) => i.done).toList();
     _items = _items.where((i) => !i.done).toList();
     notifyListeners();

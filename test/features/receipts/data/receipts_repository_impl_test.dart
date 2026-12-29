@@ -133,6 +133,25 @@ void main() {
     },
   );
 
+  test('correct puts the total, time and picked place', () async {
+    final repo = make(
+      (_) => (200, {...json, 'status': 'saved', 'hasImage': false}),
+    );
+    await repo.correct(
+      'r-1',
+      totalSen: 4100,
+      visitedAt: DateTime.utc(2026, 11, 8, 12, 41).toLocal(),
+      branchId: 'b-1',
+    );
+    final sent = adapter.requests.single;
+    expect('${sent.method} ${sent.path}', 'PUT /receipts/r-1');
+    expect(sent.data, {
+      'totalSen': 4100,
+      'visitedAt': '2026-11-08T12:41:00.000Z',
+      'branchId': 'b-1',
+    });
+  });
+
   test('confirm sends the total in sen and the time in UTC', () async {
     final repo = make(
       (_) => (200, {...json, 'status': 'saved', 'hasImage': false}),

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bukuresipi_flutter/core/network/api_exception.dart';
 import 'package:bukuresipi_flutter/features/shopping/domain/shopping.dart';
 import 'package:bukuresipi_flutter/features/shopping/domain/shopping_repository.dart';
 
@@ -23,6 +24,9 @@ class FakeShopping implements ShoppingRepository {
   Completer<void>? listGate;
   Object? saveError;
 
+  /// When set, the list cannot be read (offline).
+  Object? listError;
+
   Future<void> _slow() async {
     await gate?.future;
     if (saveError != null) throw saveError!;
@@ -35,6 +39,8 @@ class FakeShopping implements ShoppingRepository {
     lists.add(family);
     final answer = _sorted; // what the server had when asked
     await listGate?.future;
+    if (listError != null) throw listError!;
+    kept[family] = answer;
     return answer;
   }
 
@@ -49,6 +55,33 @@ class FakeShopping implements ShoppingRepository {
     final item = ShoppingItem(id: 'i${_next++}', text: text, done: false);
     items = [...items, item];
     return [item];
+  }
+
+  /// Lines another member deleted: a tick answers 404.
+  final gone = <String>{};
+
+  /// What the phone keeps.
+  final kept = <bool, List<ShoppingItem>>{};
+  Map<String, bool> keptTicks = {};
+
+  @override
+  List<ShoppingItem>? saved({bool family = false}) => kept[family];
+
+  @override
+  bool get hasSavedFamily => kept.containsKey(true);
+
+  @override
+  Map<String, bool> get savedTicks => keptTicks;
+
+  @override
+  void saveTicks(Map<String, bool> ticks) => keptTicks = {...ticks};
+
+  @override
+  void forget({bool familyOnly = false}) {
+    kept.remove(true);
+    if (familyOnly) return;
+    kept.clear();
+    keptTicks = {};
   }
 
   final skippedOptional = <bool>[];
@@ -91,6 +124,7 @@ class FakeShopping implements ShoppingRepository {
   @override
   Future<ShoppingItem> setDone(String id, bool done) async {
     await _slow();
+    if (gone.contains(id)) throw const ApiException('not_found', status: 404);
     final old = items.firstWhere((i) => i.id == id);
     final item = ShoppingItem(
       id: id,

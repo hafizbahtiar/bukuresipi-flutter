@@ -85,6 +85,7 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
   String? _branchId; // a place picked by the user, when the read found none
   String? _branchName;
   bool _saving = false;
+  bool _editing = false; // correcting a saved receipt
   bool _split = false;
   // Receipt | Split bill as pages: swiped, or driven by the pill above them.
   final _pages = PageController();
@@ -215,10 +216,19 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
     }
   }
 
+  /// The newest [_load]; an answer asked for before it, or before a save, is older than what is shown.
+  int _asked = 0;
+
+  void _schedule(Receipt? r) {
+    _timer?.cancel(); // one poll at a time (a segment switch also reloads)
+    if (_nextPoll(r) case final wait?) _timer = Timer(wait, _load);
+  }
+
   Future<void> _load() async {
+    final asked = ++_asked;
     try {
       final r = await _repo.get(widget.id);
-      if (!mounted) return;
+      if (!mounted || asked != _asked) return;
       setState(() {
         _r = r;
         _error = null;
@@ -236,12 +246,9 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
           _photo ??= _photoBytes();
         }
       });
-      _timer?.cancel(); // one poll at a time (a segment switch also reloads)
-      if (_nextPoll(r) case final wait?) {
-        _timer = Timer(wait, _load);
-      }
+      _schedule(r);
     } catch (e) {
-      if (!mounted) return;
+      if (!mounted || asked != _asked) return;
       // A moment offline while it is being read: what's on screen stays, the next poll tries again.
       final blip =
           e is ApiException &&
@@ -372,7 +379,7 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
     final messenger = ScaffoldMessenger.of(context);
     final r = _r!;
     // A place already found is only swapped for a saved one.
-    final typing = r.place == null && !r.placePending;
+    final typing = r.inReview && r.place == null && !r.placePending;
     final picked = await showBasePicker<({String? id, String name})>(
       context,
       title: typing ? l.receiptChoosePlace : l.receiptChooseSaved,
@@ -442,24 +449,37 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
     final router = GoRouter.maybeOf(context);
     setState(() => _saving = true);
     try {
-      final r = await _repo.confirm(
-        widget.id,
-        totalSen: senOf(_total.text)!,
-        visitedAt: _at!,
-        branchId: _branchId,
-        update: update,
-      );
+      final r = _editing
+          ? await _repo.correct(
+              widget.id,
+              totalSen: senOf(_total.text)!,
+              visitedAt: _at!,
+              branchId: _branchId,
+            )
+          : await _repo.confirm(
+              widget.id,
+              totalSen: senOf(_total.text)!,
+              visitedAt: _at!,
+              branchId: _branchId,
+              update: update,
+            );
       unawaited(places.load()); // the place is in the book now
       if (r.id != widget.id) {
         // A rescan: this read went into the receipt saved before, and this one is gone.
         messenger.showSnackBar(SnackBar(content: Text(l.receiptUpdated)));
         router?.pushReplacement('/receipts/${r.id}');
       } else if (mounted) {
-        setState(() => _r = r);
+        _asked++; // a poll still out was read before this save
+        setState(() {
+          _r = r;
+          _editing = false;
+        });
+        _schedule(r);
       }
     } on ApiException catch (e) {
       // Saved before: offer to update that one with this scan's items and charges.
       if (!update &&
+          !_editing &&
           e.code == 'duplicate_receipt' &&
           e.data['existingId'] != null &&
           mounted) {
@@ -481,13 +501,26 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
     }
   }
 
+  /// A saved receipt's place, time and total, in the form it was checked in.
+  void _edit() {
+    final r = _r!;
+    setState(() {
+      _editing = true;
+      _at = _readAt = r.visitedAt;
+      _total.text = _readTotal = r.totalSen == null
+          ? ''
+          : rm(r.totalSen!).replaceFirst('RM ', '');
+      _branchId = _branchName = null;
+    });
+  }
+
   Future<void> _delete() async {
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
     final router = GoRouter.of(context);
     final ok = await showBaseDialog(
       context,
-      message: l.receiptDeleteAsk,
+      message: _r?.saved == true ? l.receiptDeleteSavedAsk : l.receiptDeleteAsk,
       tone: DialogTone.danger,
       confirmLabel: l.delete,
     );
@@ -503,7 +536,7 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
 
   bool _dirty() =>
       !_saving &&
-      (_r?.inReview ?? false) &&
+      ((_r?.inReview ?? false) || _editing) &&
       (_total.text != _readTotal || _at != _readAt || _branchId != null);
 
   /// The place's page in the book (rating, reviews); null when it is not loaded yet.
@@ -517,7 +550,8 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
     final l = AppLocalizations.of(context);
     final r = _r;
     final review = r != null && r.inReview && _error == null;
-    final canSplit = r != null && (r.inReview || r.saved) && _error == null;
+    final canSplit =
+        r != null && (r.inReview || r.saved) && _error == null && !_editing;
     final content = switch (r) {
       _ when _error != null => _Message(
         text: errorText(l, _error!),
@@ -540,6 +574,10 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
         text: r.notRestaurant ? l.receiptNotRestaurant : l.receiptFailed,
         action: (l.receiptRetake, () => showAddSheet(context, step: 'receipt')),
       ),
+      Receipt(saved: true) when _editing => ListView(
+        padding: const EdgeInsets.fromLTRB(spaceM, spaceS, spaceM, spaceL),
+        children: [_visit(context, r)],
+      ),
       Receipt(saved: true) => _saved(context, r),
       _ => _review(context, r),
     };
@@ -557,10 +595,29 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
                 icon: const Icon(Icons.delete_outline),
                 onPressed: _delete,
               ),
+            if (r != null && r.saved && _error == null && !_editing)
+              MoreMenu(
+                actions: [
+                  if (!_split)
+                    MenuAction(
+                      icon: Icons.edit_outlined,
+                      label: l.receiptEdit,
+                      onTap: _edit,
+                    ),
+                  MenuAction(
+                    icon: Icons.delete_outline,
+                    label: l.receiptDelete,
+                    danger: true,
+                    onTap: _delete,
+                  ),
+                ],
+              ),
           ],
         ),
         // Save stays in reach under a long list of lines (and away while splitting).
-        bottomNavigationBar: review && !_split ? _saveBar(context, r) : null,
+        bottomNavigationBar: (review && !_split) || (_editing && _error == null)
+            ? _saveBar(context, r!)
+            : null,
         body: canSplit
             ? Column(
                 children: [
@@ -637,7 +694,8 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
         sen != null &&
         sen > 0 &&
         _at != null &&
-        (_branchName ?? r.place?.name) != null;
+        // A saved receipt whose place is gone can still be corrected.
+        (r.saved || (_branchName ?? r.place?.name) != null);
   }
 
   Widget _saveBar(BuildContext context, Receipt r) {
@@ -652,18 +710,34 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
         top: false,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 12, 20, 12),
-          child: FilledButton.icon(
-            style: FilledButton.styleFrom(
-              minimumSize: const Size.fromHeight(48),
-            ),
-            onPressed: _canSave(r) ? _save : null,
-            icon: _saving
-                ? const SizedBox.square(
-                    dimension: 18,
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  )
-                : const Icon(Icons.check),
-            label: Text(l.save),
+          child: Row(
+            children: [
+              if (_editing) ...[
+                TextButton(
+                  key: const ValueKey('receipt-edit-cancel'),
+                  onPressed: _saving
+                      ? null
+                      : () => setState(() => _editing = false),
+                  child: Text(l.cancel),
+                ),
+                const SizedBox(width: spaceS),
+              ],
+              Expanded(
+                child: FilledButton.icon(
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(48),
+                  ),
+                  onPressed: _canSave(r) ? _save : null,
+                  icon: _saving
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.check),
+                  label: Text(l.save),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -786,13 +860,14 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
     );
   }
 
-  Widget _review(BuildContext context, Receipt r) {
+  /// Place, date and total, to check or correct.
+  Widget _visit(BuildContext context, Receipt r) {
     final l = AppLocalizations.of(context);
     final nb = Notebook.of(context);
     final text = Theme.of(context).textTheme;
     final sen = senOf(_total.text);
     final placeName = _branchName ?? r.place?.name;
-    Widget? check(String gap) => r.gaps.contains(gap)
+    Widget? check(String gap) => r.inReview && r.gaps.contains(gap)
         ? _Chip(
             key: ValueKey('check-$gap'),
             icon: Icons.priority_high,
@@ -804,6 +879,79 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
     final totalGap = r.gaps.contains('totals_mismatch')
         ? 'totals_mismatch'
         : 'total';
+    return _Card(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          _Field(
+            icon: Icons.storefront_outlined,
+            label: l.receiptPlace,
+            value:
+                placeName ??
+                (r.placePending ? l.receiptFindingPlace : l.receiptChoosePlace),
+            missing: placeName == null && !r.placePending,
+            flag: check('shop'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: _pickPlace,
+          ),
+          Divider(height: 1, color: nb.line),
+          _Field(
+            icon: Icons.event_outlined,
+            label: l.receiptDate,
+            value: _at == null ? '' : _when(context, _at!),
+            flag: check('date'),
+            trailing: const Icon(Icons.edit_calendar_outlined, size: 20),
+            onTap: _pickTime,
+          ),
+          Divider(height: 1, color: nb.line),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 14),
+                  child: Icon(Icons.payments_outlined, color: nb.pandan),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: TextField(
+                    key: const ValueKey('receipt-total'),
+                    controller: _total,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    onChanged: (_) => setState(() {}),
+                    style: text.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                    decoration: InputDecoration(
+                      labelText: l.receiptTotal,
+                      prefixText: 'RM ',
+                      errorText: _total.text.isNotEmpty && sen == null
+                          ? l.receiptTotalInvalid
+                          : null,
+                    ),
+                  ),
+                ),
+                if (check(totalGap) case final flag?)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 8, top: 16),
+                    child: flag,
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _review(BuildContext context, Receipt r) {
+    final l = AppLocalizations.of(context);
+    final nb = Notebook.of(context);
+    final text = Theme.of(context).textTheme;
     return ListView(
       padding: const EdgeInsets.fromLTRB(spaceM, spaceS, spaceM, spaceL),
       children: [
@@ -846,75 +994,7 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
           },
         ),
         const SizedBox(height: 16),
-        _Card(
-          padding: EdgeInsets.zero,
-          child: Column(
-            children: [
-              _Field(
-                icon: Icons.storefront_outlined,
-                label: l.receiptPlace,
-                value:
-                    placeName ??
-                    (r.placePending
-                        ? l.receiptFindingPlace
-                        : l.receiptChoosePlace),
-                missing: placeName == null && !r.placePending,
-                flag: check('shop'),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: _pickPlace,
-              ),
-              Divider(height: 1, color: nb.line),
-              _Field(
-                icon: Icons.event_outlined,
-                label: l.receiptDate,
-                value: _at == null ? '' : _when(context, _at!),
-                flag: check('date'),
-                trailing: const Icon(Icons.edit_calendar_outlined, size: 20),
-                onTap: _pickTime,
-              ),
-              Divider(height: 1, color: nb.line),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 14),
-                      child: Icon(Icons.payments_outlined, color: nb.pandan),
-                    ),
-                    const SizedBox(width: 14),
-                    Expanded(
-                      child: TextField(
-                        key: const ValueKey('receipt-total'),
-                        controller: _total,
-                        keyboardType: const TextInputType.numberWithOptions(
-                          decimal: true,
-                        ),
-                        onChanged: (_) => setState(() {}),
-                        style: text.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                          fontFeatures: const [FontFeature.tabularFigures()],
-                        ),
-                        decoration: InputDecoration(
-                          labelText: l.receiptTotal,
-                          prefixText: 'RM ',
-                          errorText: _total.text.isNotEmpty && sen == null
-                              ? l.receiptTotalInvalid
-                              : null,
-                        ),
-                      ),
-                    ),
-                    if (check(totalGap) case final flag?)
-                      Padding(
-                        padding: const EdgeInsets.only(left: 8, top: 16),
-                        child: flag,
-                      ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
+        _visit(context, r),
         const SizedBox(height: 16),
         if (r.einvoice case final e?)
           _Einvoice(

@@ -79,28 +79,31 @@ class CaloriesSectionState extends State<CaloriesSection> {
     });
   }
 
-  Future<void> _open(String id) async {
-    await context.push('/receipts/$id');
-    if (mounted) {
-      setState(() {
-        _data = _load();
-      });
-    }
-  }
+  /// Back from it, ReceiptsTab reloads this side.
+  void _open(String id) => context.push('/receipts/$id');
 
   /// A saved meal: change its dishes, servings or time, or delete it.
   Future<void> _openMeal(DayMeal meal) async {
-    final changed = await Navigator.of(context)
+    await Navigator.of(context)
         .push<bool>(MaterialPageRoute(builder: (_) => MealPage(meal: meal)));
-    if (changed == true && mounted) await refresh();
   }
 
   /// Loads again; what is shown stays until the new data is in (FutureBuilder keeps the last data).
-  Future<void> refresh() async {
+  /// [quiet] = not asked for by the user: a failure (offline) keeps what is shown.
+  Future<void> refresh({bool quiet = false}) async {
+    final data = _load();
+    if (quiet) {
+      try {
+        await data;
+      } catch (_) {
+        return;
+      }
+      if (!mounted) return;
+    }
     setState(() {
-      _data = _load();
+      _data = data;
     });
-    await _data;
+    await data;
   }
 
   @override

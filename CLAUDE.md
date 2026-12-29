@@ -60,6 +60,9 @@ Receipt scan: the page gets the uploaded photo's path (`extra`) and shows that, 
 after the QR is read from the full photo. The read shows first, the place follows (`placePending`, "Finding the place…"); none
 found = `_pickPlace`: a saved place, or a typed shop name the server looks for (`findPlace`). A repeated photo opens its receipt (`existingId`).
 
+A saved receipt's ⋮ (`receipt_page.dart`): Edit (total, date, place in the checking form, `PUT /receipts/:id`) and Delete. The
+Receipts tab reloads quietly each time it is back on screen (`ReceiptsTab.active`); its sections do not reload themselves after a push.
+
 Receipt e-invoice QR (`features/receipts/data/receipt_qr.dart`): the photo is read quietly with ML Kit at upload;
 missed = the receipt's Scan button opens Google's live code scanner (Play services, no camera permission; channel
 `bukuresipi/qr` in `MainActivity`), a phone without it takes a close-up photo. A link's site is shown before opening;
@@ -95,6 +98,11 @@ plain: no gloss, rays, gems or extra shapes. A new category = `badgeColor`, `bad
 Preview decoding (`core/widgets/photo_preview.dart`): use `previewPixels` for fixed tiles and `PhotoPreview`
 for the available pane width, capped at 1280 physical pixels. Receipt previews also fit within 2048 px tall.
 Keep original bytes for OCR, editing, upload and fullscreen zoom.
+
+Shopping list offline (`features/shopping/`): each list is kept on the phone as the server sent it (SharedPreferences, own and
+family) and shows at once on open. A tick is kept before it is sent; not sent (no connection, busy, down) = it stays and goes with
+the next load or 30 s later, only a refused one (400/403/404) is put back. Adding and removing still need a connection. Sign-out
+drops it all; leaving the family drops the family list.
 
 Product photos: `CataloguePhoto(id)` (`core/widgets/catalogue_photo.dart`, public link, disk cache, decoded by `CoverResizeImage` just to cover the tile, at most 512 px) on the picker, "see all products" and the shopping row; the owner sets one on the product form (camera /
 photos, or Open Food Facts' from the fill, sent after Save). Credits names Open Food Facts (CC BY-SA photos).

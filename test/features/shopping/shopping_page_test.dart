@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:bukuresipi_flutter/core/widgets/catalogue_photo.dart';
+import 'package:bukuresipi_flutter/core/widgets/skeleton.dart';
 import 'package:bukuresipi_flutter/core/network/api_exception.dart';
+import 'package:bukuresipi_flutter/features/family/presentation/family_controller.dart';
 import 'package:bukuresipi_flutter/features/shopping/domain/shopping.dart';
 import 'package:bukuresipi_flutter/features/shopping/presentation/pages/shopping_page.dart';
 import 'package:bukuresipi_flutter/features/shopping/presentation/shopping_controller.dart';
@@ -11,16 +15,20 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
 
+import '../family/family_fixtures.dart';
 import 'shopping_fixtures.dart';
 
 void main() {
   late FakeShopping repo;
   late ShoppingController shopping;
 
-  Future<void> pump(WidgetTester t) async {
+  Future<void> pump(WidgetTester t, {FamilyController? family}) async {
     await t.pumpWidget(
-      ChangeNotifierProvider.value(
-        value: shopping,
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider.value(value: shopping),
+          ChangeNotifierProvider<FamilyController?>.value(value: family),
+        ],
         child: const MaterialApp(
           locale: Locale('en'),
           localizationsDelegates: [
@@ -46,6 +54,72 @@ void main() {
     await pump(t);
     expect(find.textContaining('Nothing to buy'), findsOneWidget);
   });
+
+  testWidgets('grey rows until the first list arrives', (t) async {
+    await pump(t);
+    shopping.clear(); // as a fresh sign-in: nothing loaded yet
+    repo.listGate = Completer();
+    final loading = shopping.load();
+    await t.pump();
+    expect(find.byType(SkeletonBox), findsWidgets);
+    expect(find.textContaining('Nothing to buy'), findsNothing);
+    repo.listGate!.complete();
+    await loading;
+    await t.pump();
+    expect(find.byType(SkeletonBox), findsNothing);
+    expect(find.textContaining('Nothing to buy'), findsOneWidget);
+  });
+
+  testWidgets('offline, a tick stays and the page says it is sent later', (
+    t,
+  ) async {
+    await shopping.addText('Sabun');
+    await pump(t);
+    repo
+      ..saveError = const ApiException(ApiException.network)
+      ..listError = const ApiException(ApiException.network);
+    await t.tap(find.text('Sabun'));
+    await t.pumpAndSettle();
+    expect(find.text('1 of 1 bought'), findsOneWidget);
+    expect(find.byType(SnackBar), findsNothing);
+    repo
+      ..saveError = null
+      ..listError = null;
+    await t.tap(find.textContaining('not sent yet'));
+    await t.pumpAndSettle();
+    expect(find.textContaining('not sent yet'), findsNothing);
+    expect(repo.items.single.done, isTrue);
+  });
+
+  testWidgets('opened offline in a family: its kept list is still offered', (
+    t,
+  ) async {
+    repo.kept[true] = const [ShoppingItem(id: 'f', text: 'Beras', done: false)];
+    repo.listError = const ApiException(ApiException.network);
+    final family = FamilyController(FakeFamily()..down = true);
+    await family.load();
+    await pump(t, family: family);
+    await t.tap(find.text('Family'));
+    await t.pumpAndSettle();
+    expect(find.text('Beras'), findsOneWidget);
+  });
+
+  testWidgets(
+    'a failed refresh keeps the list and says so; a tap tries again',
+    (t) async {
+      await shopping.addText('Sabun');
+      await pump(t);
+      repo.listError = const ApiException(ApiException.network);
+      await shopping.load();
+      await t.pumpAndSettle();
+      expect(find.text('Sabun'), findsOneWidget);
+      repo.listError = null;
+      await t.tap(find.textContaining('Could not refresh'));
+      await t.pumpAndSettle();
+      expect(find.textContaining('Could not refresh'), findsNothing);
+      expect(find.text('Sabun'), findsOneWidget);
+    },
+  );
 
   testWidgets(
     'a recipe line shows its recipe and product hints; ticking moves it down and clear removes it',

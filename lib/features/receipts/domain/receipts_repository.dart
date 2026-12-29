@@ -36,6 +36,15 @@ abstract interface class ReceiptsRepository {
     String? branchId,
     bool update = false,
   });
+
+  /// Corrects a saved receipt's total, time and place ([branchId] = one the user saved; null keeps the place).
+  /// Codes: not_found, not_ready, duplicate_receipt.
+  Future<Receipt> correct(
+    String id, {
+    required int totalSen,
+    required DateTime visitedAt,
+    String? branchId,
+  });
   Future<void> remove(String id);
 
   /// The photo while it exists (until saved); null = gone.

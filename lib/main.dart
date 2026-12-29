@@ -92,7 +92,7 @@ Future<void> main() async {
   unawaited(update.check());
   final places = PlacesController(PlacesRepositoryImpl(api.dio));
   final recipes = RecipesController(RecipesRepositoryImpl(api.dio));
-  final shopping = ShoppingController(ShoppingRepositoryImpl(api.dio));
+  final shopping = ShoppingController(ShoppingRepositoryImpl(api.dio, prefs));
   // Joining or leaving changes the book, the recipes and which lists exist.
   final family = FamilyController(
     FamilyRepositoryImpl(api.dio),
@@ -100,6 +100,12 @@ Future<void> main() async {
       await Future.wait([places.load(), recipes.load(), shopping.load()]);
     },
   );
+  family.addListener(() {
+    // Read, and in none (left or removed): the family's list goes from this phone.
+    if (family.loaded && !family.inFamily && family.error == null) {
+      shopping.forgetFamily();
+    }
+  });
   auth.addListener(() {
     if (auth.status == AuthStatus.signedOut) {
       places.clear();

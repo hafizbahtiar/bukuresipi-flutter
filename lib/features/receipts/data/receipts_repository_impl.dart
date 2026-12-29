@@ -388,6 +388,25 @@ class ReceiptsRepositoryImpl implements ReceiptsRepository {
   );
 
   @override
+  Future<Receipt> correct(
+    String id, {
+    required int totalSen,
+    required DateTime visitedAt,
+    String? branchId,
+  }) => apiCall(
+    () async => _receipt(
+      (await _dio.put<Map<String, dynamic>>(
+        '/receipts/$id',
+        data: {
+          'totalSen': totalSen,
+          'visitedAt': visitedAt.toUtc().toIso8601String(),
+          'branchId': ?branchId,
+        },
+      )).data!,
+    ),
+  );
+
+  @override
   Future<void> remove(String id) =>
       apiCall(() => _dio.delete<void>('/receipts/$id'));
 

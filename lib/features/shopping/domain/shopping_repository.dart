@@ -33,6 +33,19 @@ abstract interface class ShoppingRepository {
 
   Future<BrandChoices> brandChoices();
 
+  /// The list as the server last sent it, kept on this phone (no connection in the shop); null = none kept.
+  List<ShoppingItem>? saved({bool family = false});
+
+  /// A family list is kept: offered when the family itself cannot be read.
+  bool get hasSavedFamily;
+
+  /// Ticks (line id -> bought) the server has not confirmed yet, kept on this phone until it does.
+  Map<String, bool> get savedTicks;
+  void saveTicks(Map<String, bool> ticks);
+
+  /// Drops what is kept on this phone: everything (signed out), or only the family list (left the family).
+  void forget({bool familyOnly = false});
+
   /// [brand] becomes the user's for [ingredient] (off the avoid list if it was there). Throws ApiException
   /// (maker_avoided when the user avoids its whole maker).
   Future<void> setMyBrand(String ingredient, String brand);

@@ -25,6 +25,15 @@ import '../../../fakes.dart';
 import '../../places/places_fixtures.dart';
 import '../receipts_fixtures.dart';
 
+/// The second get answers only when told: a slow poll.
+class _SlowPoll extends FakeReceipts {
+  final late_ = Completer<Receipt>();
+
+  @override
+  Future<Receipt> get(String id) =>
+      gets++ == 0 ? Future.value(receipt(caloriesPending: true)) : late_.future;
+}
+
 /// A 1x1 PNG.
 final _png = base64Decode(
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
@@ -83,6 +92,121 @@ void main() {
       expect(repo.gets, 37);
     },
   );
+
+  testWidgets('a poll asked for before Save cannot bring the form back', (
+    t,
+  ) async {
+    final repo = _SlowPoll();
+    await pump(t, repo);
+    await t.pump(const Duration(milliseconds: 20)); // a poll is out
+    await t.tap(find.text('Save'));
+    await t.pump();
+    expect(find.text('Save'), findsNothing);
+    repo.late_.complete(receipt()); // read before the save
+    await t.pump();
+    await t.pump();
+    expect(repo.gets, 2);
+    expect(find.text('Save'), findsNothing);
+    expect(find.text('Saved'), findsOneWidget);
+  });
+
+  testWidgets('a saved receipt: Edit corrects its total; Cancel does not', (
+    t,
+  ) async {
+    final repo = FakeReceipts()
+      ..answers = [
+        receipt(status: 'saved', gaps: ['totals_mismatch']),
+      ];
+    Future<void> edit() async {
+      await t.tap(find.byKey(const ValueKey('more-menu')));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Edit'));
+      await t.pumpAndSettle();
+    }
+
+    await pump(t, repo);
+    await edit();
+    expect(find.widgetWithText(TextField, '41.15'), findsOneWidget);
+    expect(find.text('Split bill'), findsNothing);
+    expect(find.byKey(const ValueKey('check-totals_mismatch')), findsNothing);
+    await t.enterText(find.byKey(const ValueKey('receipt-total')), '99');
+    await t.tap(find.text('Cancel'));
+    await t.pumpAndSettle();
+    expect(find.text('RM 41.15'), findsOneWidget);
+    expect(repo.corrected, isEmpty);
+
+    await edit();
+    expect(find.widgetWithText(TextField, '41.15'), findsOneWidget);
+    await t.enterText(find.byKey(const ValueKey('receipt-total')), '40.50');
+    await t.pump();
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(repo.corrected.single, (
+      id: 'r-1',
+      totalSen: 4050,
+      visitedAt: DateTime(2026, 11, 8, 20, 41),
+      branchId: null,
+    ));
+    expect(repo.confirmed, isEmpty);
+    expect(find.text('RM 40.50'), findsOneWidget);
+
+    // The same visit as another one: said, the form stays, no rescan offer.
+    repo.duplicateOf = 'r-2';
+    await edit();
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('receipt-total')), findsOneWidget);
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.text('Update'), findsNothing);
+  });
+
+  testWidgets('a saved receipt can be deleted', (t) async {
+    final repo = FakeReceipts()..answers = [receipt(status: 'saved')];
+    final router = GoRouter(
+      initialLocation: '/receipts/r-1',
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const Scaffold(body: Text('list')),
+          routes: [
+            GoRoute(
+              path: 'receipts/:id',
+              builder: (_, _) => const ReceiptPage(id: 'r-1'),
+            ),
+          ],
+        ),
+      ],
+    );
+    await t.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<ReceiptsRepository>.value(value: repo),
+          Provider<EinvoiceDetailsStore?>.value(value: null),
+          ChangeNotifierProvider<AuthController?>.value(value: null),
+          ChangeNotifierProvider(create: (_) => PlacesController(FakePlaces())),
+        ],
+        child: MaterialApp.router(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          routerConfig: router,
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    await t.tap(find.byKey(const ValueKey('more-menu')));
+    await t.pumpAndSettle();
+    await t.tap(find.text('Delete'));
+    await t.pumpAndSettle();
+    expect(
+      find.text('Delete this receipt? Its spending and calories go too.'),
+      findsOneWidget,
+    );
+    await t.tap(find.text('Delete'));
+    await t.pumpAndSettle();
+    expect(repo.removed, ['r-1']);
+    expect(find.text('list'), findsOneWidget);
+  });
 
   testWidgets('waits while reading, then the user checks the total and saves', (
     t,

@@ -6,6 +6,7 @@ import 'package:bukuresipi_flutter/features/home/presentation/pages/home_page.da
 import 'package:bukuresipi_flutter/features/home/presentation/receipts_tab.dart';
 import 'package:bukuresipi_flutter/features/home/presentation/widgets/floating_nav.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/places_controller.dart';
+import 'package:bukuresipi_flutter/features/receipts/domain/receipt.dart';
 import 'package:bukuresipi_flutter/features/receipts/domain/receipts_repository.dart';
 import 'package:bukuresipi_flutter/features/recipes/presentation/recipes_controller.dart';
 import 'package:bukuresipi_flutter/features/shopping/presentation/shopping_controller.dart';
@@ -81,7 +82,55 @@ Future<void> pumpHome(
 int selectedTab(WidgetTester t) =>
     t.widget<FloatingNav>(find.byType(FloatingNav)).selected;
 
+/// Counts its loads; [fail] = offline.
+class _Counting extends FakeReceipts {
+  bool fail = false;
+
+  @override
+  Future<ReceiptStats> stats({int months = 12}) =>
+      fail ? Future.error('offline') : super.stats(months: months);
+}
+
 void main() {
+  testWidgets(
+    'the Receipts tab reloads when it is shown again; offline keeps the list',
+    (t) async {
+      final repo = _Counting()..items = [receipt(id: 'r-1', status: 'saved')];
+      await pumpHome(t, receipts: repo);
+      await t.pump();
+      Future<void> settle() async {
+        for (var i = 0; i < 8; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
+      }
+
+      // Added from another tab, then the tab is opened.
+      repo.items = [receipt(id: 'r-2', status: 'saved'), ...repo.items];
+      await t.tap(find.byKey(const ValueKey('nav-tab-2')));
+      await settle();
+      expect(find.byKey(const ValueKey('receipt-r-2')), findsOneWidget);
+
+      // Added on a page over the tab ("+"), then back.
+      final home = Navigator.of(t.element(find.byType(HomePage)));
+      Future<void> pushAndPop() async {
+        home.push(MaterialPageRoute<void>(builder: (_) => const Scaffold()));
+        await settle();
+        home.pop();
+        await settle();
+      }
+
+      repo.items = [receipt(id: 'r-3', status: 'saved'), ...repo.items];
+      final calls = repo.statCalls;
+      await pushAndPop();
+      expect(find.byKey(const ValueKey('receipt-r-3')), findsOneWidget);
+      expect(repo.statCalls, calls + 1);
+
+      repo.fail = true;
+      await pushAndPop();
+      expect(find.byKey(const ValueKey('receipt-r-3')), findsOneWidget);
+    },
+  );
+
   testWidgets('folding preserves the feed filter and Calories subtab', (
     t,
   ) async {

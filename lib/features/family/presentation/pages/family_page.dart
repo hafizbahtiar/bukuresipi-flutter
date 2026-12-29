@@ -140,43 +140,42 @@ class _FamilyPageState extends State<FamilyPage> {
     );
   }
 
-  Future<void> _memberMenu(Family f, FamilyMember m) async {
+  Future<void> _memberMenu(FamilyMember m) {
+    final l = AppLocalizations.of(context);
+    return showActionSheet(
+      context,
+      title: m.name ?? '?',
+      actions: [
+        MenuAction(
+          icon: Icons.manage_accounts_outlined,
+          label: l.familyMakeOwner,
+          onTap: () => _makeOwner(m),
+        ),
+        MenuAction(
+          icon: Icons.person_remove_outlined,
+          label: l.remove,
+          danger: true,
+          onTap: () => _removeMember(m),
+        ),
+      ],
+    );
+  }
+
+  Future<void> _makeOwner(FamilyMember m) async {
     final l = AppLocalizations.of(context);
     final family = context.read<FamilyController>();
-    final choice = await showBaseSheet<String>(
+    if (await showBaseDialog(
       context,
-      builder: (sheet) => ListView(
-        shrinkWrap: true,
-        padding: const EdgeInsets.only(bottom: 16),
-        children: [
-          NotebookRow(
-            child: Text(
-              m.name ?? '?',
-              style: Theme.of(sheet).textTheme.titleMedium,
-            ),
-          ),
-          NotebookRow(
-            onTap: () => Navigator.of(sheet).pop('owner'),
-            child: Text(l.familyMakeOwner),
-          ),
-          NotebookRow(
-            onTap: () => Navigator.of(sheet).pop('remove'),
-            child: Text(l.remove),
-          ),
-        ],
-      ),
-    );
-    if (!mounted || choice == null) return;
-    if (choice == 'owner') {
-      if (await showBaseDialog(
-        context,
-        message: l.familyMakeOwnerConfirm(m.name ?? '?'),
-        confirmLabel: l.familyMakeOwner,
-      )) {
-        await _run(() => family.handOver(m.id));
-      }
-      return;
+      message: l.familyMakeOwnerConfirm(m.name ?? '?'),
+      confirmLabel: l.familyMakeOwner,
+    )) {
+      await _run(() => family.handOver(m.id));
     }
+  }
+
+  Future<void> _removeMember(FamilyMember m) async {
+    final l = AppLocalizations.of(context);
+    final family = context.read<FamilyController>();
     if (await showBaseDialog(
       context,
       message: l.familyRemoveConfirm(m.name ?? '?'),
@@ -340,9 +339,7 @@ class _FamilyPageState extends State<FamilyPage> {
               name: m.name,
               size: 28,
             ),
-            onTap: f.isOwner && !m.isMe && !_busy
-                ? () => _memberMenu(f, m)
-                : null,
+            onTap: f.isOwner && !m.isMe && !_busy ? () => _memberMenu(m) : null,
             trailing: f.isOwner && !m.isMe
                 ? Icon(Icons.more_vert, size: 18, color: nb.inkSoft)
                 : null,

@@ -25,6 +25,7 @@ class FakeFamily implements FamilyRepository {
   int invites = 0;
   bool down = false; // get fails, as offline
   final handed = <String>[];
+  final removed = <String>[];
 
   @override
   Future<Family?> get() async =>
@@ -74,8 +75,10 @@ class FakeFamily implements FamilyRepository {
   Future<void> leave() async => current = null;
 
   @override
-  Future<void> removeMember(String userId) async =>
-      current = aFamily(members: const [me]);
+  Future<void> removeMember(String userId) async {
+    removed.add(userId);
+    current = aFamily(members: const [me]);
+  }
 
   @override
   Future<Family> handOver(String userId) async {

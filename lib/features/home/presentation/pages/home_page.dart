@@ -271,7 +271,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
                 )
           else
             const SizedBox.shrink(),
-          ReceiptsTab(open: widget.open),
+          ReceiptsTab(open: widget.open, active: _tab == 2 && _routeActive),
           const WidePage(child: AccountPage()),
         ],
       ),

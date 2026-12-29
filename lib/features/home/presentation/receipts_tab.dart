@@ -11,10 +11,14 @@ import 'pages/home_page.dart' show HomeOpen;
 /// The Receipts tab, like a recipe's page. Its Receipts | Calories switch stays under the title over
 /// two pages, swiped or picked; each side stays loaded once seen, so a switch is instant (and reloads that side quietly).
 class ReceiptsTab extends StatefulWidget {
-  const ReceiptsTab({super.key, this.open});
+  const ReceiptsTab({super.key, this.open, this.active = true});
 
   /// Home's route `extra`: a new [HomeOpen] with `calories` switches to the Calories side and reloads it.
   final Object? open;
+
+  /// On screen: false behind another tab or page. Shown again = the side in front reloads (a receipt may have been
+  /// added, corrected or deleted meanwhile).
+  final bool active;
 
   @override
   State<ReceiptsTab> createState() => _ReceiptsTabState();
@@ -32,6 +36,7 @@ class _ReceiptsTabState extends State<ReceiptsTab> {
     super.didUpdateWidget(old);
     final open = widget.open;
     if (open is! HomeOpen || !open.calories || identical(open, old.open)) {
+      if (widget.active && !old.active) _refresh(quiet: true);
       return;
     }
     // On Receipts: the page change reloads Calories (onPageChanged). Already there: reload it here.
@@ -48,9 +53,9 @@ class _ReceiptsTabState extends State<ReceiptsTab> {
     super.dispose();
   }
 
-  Future<void> _refresh() async => _calories
-      ? _kcal.currentState?.refresh()
-      : _receipts.currentState?.refresh();
+  Future<void> _refresh({bool quiet = false}) async => _calories
+      ? _kcal.currentState?.refresh(quiet: quiet)
+      : _receipts.currentState?.refresh(quiet: quiet);
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(builder: _layout);

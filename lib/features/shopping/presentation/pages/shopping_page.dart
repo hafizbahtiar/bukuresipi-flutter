@@ -12,6 +12,7 @@ import 'package:provider/provider.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/notebook.dart';
+import '../../../../core/widgets/skeleton.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../auth/presentation/auth_text.dart';
 import '../../../family/presentation/family_controller.dart';
@@ -185,7 +186,12 @@ class _ShoppingPageState extends State<ShoppingPage> {
     final shopping = context.watch<ShoppingController>();
     final items = shopping.items;
     final bought = items.where((i) => i.done).length;
-    final inFamily = context.watch<FamilyController?>()?.inFamily ?? false;
+    final families = context.watch<FamilyController?>();
+    // Family not readable (offline): its kept list is still offered.
+    final inFamily =
+        families != null &&
+        (families.inFamily ||
+            (families.error != null && shopping.hasSavedFamily));
     // Out of the family while on its list: back to the user's own.
     if (!inFamily && shopping.family) {
       WidgetsBinding.instance.addPostFrameCallback(
@@ -283,13 +289,22 @@ class _ShoppingPageState extends State<ShoppingPage> {
                   onTap: () => _addSuggestion(name),
                   child: Text(name, style: TextStyle(color: nb.pandanDeep)),
                 ),
-              if (shopping.error != null && items.isEmpty)
+              // With lines still showing, they are from before: say so, keep them.
+              if (shopping.error != null || shopping.ticksWaiting)
                 NotebookRow(
                   mark: Icon(Icons.cloud_off, size: 20, color: nb.margin),
                   onTap: shopping.load,
-                  child: Text(l.shoppingLoadFailed),
+                  child: Text(
+                    shopping.ticksWaiting
+                        ? l.shoppingTicksWaiting
+                        : items.isEmpty
+                        ? l.shoppingLoadFailed
+                        : l.shoppingRefreshFailed,
+                  ),
                 )
-              else if (shopping.loaded && items.isEmpty)
+              else if (!shopping.loaded && items.isEmpty)
+                const _LoadingRows()
+              else if (items.isEmpty)
                 NotebookRow(
                   minHeight: 110,
                   mark: Icon(Icons.shopping_basket_outlined, color: nb.inkSoft),
@@ -318,6 +333,28 @@ class _ShoppingPageState extends State<ShoppingPage> {
       ),
     );
   }
+}
+
+/// The list's shape while it first loads: a tick box and a line of text per row.
+class _LoadingRows extends StatelessWidget {
+  const _LoadingRows();
+
+  @override
+  Widget build(BuildContext context) => Skeleton(
+    child: Column(
+      children: [
+        for (final width in const [0.6, 0.45, 0.7, 0.5, 0.35])
+          NotebookRow(
+            mark: const SkeletonBox(width: 18, height: 18, radius: 4),
+            child: FractionallySizedBox(
+              alignment: Alignment.centerLeft,
+              widthFactor: width,
+              child: const SkeletonBox(height: 14),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 /// A row that grows in when it first appears and shrinks away when [visible] turns false.

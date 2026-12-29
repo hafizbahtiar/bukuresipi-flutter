@@ -214,4 +214,23 @@ void main() {
       expect(repo.handed, handed);
     }
   });
+
+  testWidgets('Remove a member asks first', (t) async {
+    final l = lookupAppLocalizations(const Locale('en'));
+    repo.current = aFamily();
+    await pump(t, '/family');
+    for (final (answer, removed) in [
+      ('dialog-cancel', <String>[]),
+      ('dialog-confirm', ['u-2']),
+    ]) {
+      await t.tap(find.text('Siti'));
+      await t.pumpAndSettle();
+      await t.tap(find.text(l.remove));
+      await t.pumpAndSettle();
+      expect(find.text(l.familyRemoveConfirm('Siti')), findsOneWidget);
+      await t.tap(find.byKey(ValueKey(answer)));
+      await t.pumpAndSettle();
+      expect(repo.removed, removed);
+    }
+  });
 }
