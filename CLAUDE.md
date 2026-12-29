@@ -56,10 +56,18 @@ Reading rows offer Remove only while pending (including quota waits). Confirm as
 A removed id stays hidden from later polls in that session (`RecentShares`; cleared on sign-out).
 A claim racing removal returns 404. Reload quietly.
 
+Receipt scan: the page gets the uploaded photo's path (`extra`) and shows that, not a download; uploads are shrunk to 2000 px
+after the QR is read from the full photo. The read shows first, the place follows (`placePending`, "Finding the place…"); none
+found = `_pickPlace`: a saved place, or a typed shop name the server looks for (`findPlace`). A repeated photo opens its receipt (`existingId`).
+
 Receipt e-invoice QR (`features/receipts/data/receipt_qr.dart`): the photo is read quietly with ML Kit at upload;
 missed = the receipt's Scan button opens Google's live code scanner (Play services, no camera permission; channel
 `bukuresipi/qr` in `MainActivity`), a phone without it takes a close-up photo. A link's site is shown before opening;
 http, short links and look-alike names ask first (`domain/einvoice_link.dart`).
+
+Receipt item names: "Edit names" on the slip (while checking or saved, with or without a split) turns the ticks into
+pencils; a tap opens `showBaseTextInputSheet`, empty = the paper's name again (`ReceiptItem.printedName`, kept by the
+server for menu prices and rescans). The calories follow the new name. Needs the API with `PUT .../items/:position { name }`.
 
 Pasar (`features/places/domain/market.dart`, `widgets/market_*.dart`, `markets_card.dart`): today and "open now" are
 computed here on Malaysia time (`malaysiaNow`, a phone abroad stays right), last night's opening past midnight counts;

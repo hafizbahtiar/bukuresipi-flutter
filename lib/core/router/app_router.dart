@@ -235,7 +235,10 @@ GoRouter buildRouter(
       _page(path: '/share', builder: (_, _) => const SharePage()),
       _page(
         path: '/receipts/:id',
-        builder: (_, state) => ReceiptPage(id: state.pathParameters['id']!),
+        builder: (_, state) => ReceiptPage(
+          id: state.pathParameters['id']!,
+          photo: state.extra is String ? state.extra! as String : null,
+        ),
       ),
       GoRoute(
         path: '/places/:id',

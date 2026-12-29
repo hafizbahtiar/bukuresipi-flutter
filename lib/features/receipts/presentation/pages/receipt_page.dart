@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
@@ -22,6 +23,7 @@ import '../../../../core/widgets/skeleton.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../auth/presentation/auth_controller.dart';
 import '../../../auth/presentation/auth_text.dart';
+import '../../../home/presentation/add_sheet.dart';
 import '../../../places/presentation/places_controller.dart';
 import '../../domain/einvoice_details.dart';
 import '../../domain/einvoice_link.dart';
@@ -36,11 +38,15 @@ class ReceiptPage extends StatefulWidget {
   const ReceiptPage({
     super.key,
     required this.id,
+    this.photo,
     this.poll = const Duration(seconds: 3),
     this.share,
   });
 
   final String id;
+
+  /// The photo just uploaded, still on this phone: shown instead of downloading it back.
+  final String? photo;
   final Duration poll;
 
   /// The platform share sheet for the split bill's text; tests pass a fake.
@@ -58,9 +64,13 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
   int _polls = 0;
 
   /// [poll] for the first minute (a read takes seconds), then 5x slower to ~5 minutes. Past that a read still going
-  /// is checked once a minute; calories alone stop (the cron may take up to a day): they show on the next open.
-  Duration? _nextPoll({required bool reading, required bool calories}) {
-    if (!reading && !calories) return null;
+  /// is checked once a minute; the place and calories alone stop (the cron may take up to a day): they show on the next
+  /// open.
+  Duration? _nextPoll(Receipt? r) {
+    final reading = r?.reading == true;
+    if (!reading && r?.caloriesPending != true && r?.placePending != true) {
+      return null;
+    }
     final n = _polls++;
     if (n < 20) return widget.poll;
     if (n < 36) return widget.poll * 5;
@@ -192,6 +202,19 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
     super.dispose();
   }
 
+  Future<Uint8List?> _photoBytes() async {
+    try {
+      if (widget.photo case final path?) return await File(path).readAsBytes();
+    } on FileSystemException {
+      // Cleared from the phone's cache: the server still has it.
+    }
+    try {
+      return await _repo.image(widget.id);
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _load() async {
     try {
       final r = await _repo.get(widget.id);
@@ -210,12 +233,11 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
         }
         // Fetched once: the scan while reading, then the preview while checking.
         if (r.hasImage && (r.reading || r.inReview)) {
-          _photo ??= _repo.image(r.id).catchError((Object _) => null);
+          _photo ??= _photoBytes();
         }
       });
       _timer?.cancel(); // one poll at a time (a segment switch also reloads)
-      if (_nextPoll(reading: r.reading, calories: r.caloriesPending)
-          case final wait?) {
+      if (_nextPoll(r) case final wait?) {
         _timer = Timer(wait, _load);
       }
     } catch (e) {
@@ -224,10 +246,7 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
       final blip =
           e is ApiException &&
           (e.code == ApiException.network || (e.status ?? 0) >= 500);
-      final wait = _nextPoll(
-        reading: _r?.reading == true,
-        calories: _r?.caloriesPending == true,
-      );
+      final wait = _nextPoll(_r);
       if (blip && wait != null) {
         _timer?.cancel();
         _timer = Timer(wait, _load);
@@ -250,19 +269,67 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
     await _load();
   }
 
-  /// Ticks line [i] as eaten [n] times: shown at once, then the server's totals.
-  Future<void> _eat(int i, double n) async {
-    final r = _r!;
-    final items = [...r.items];
-    final it = items[i];
-    items[i] = (
+  /// Ticks line [i] as eaten [n] times.
+  Future<void> _eat(int i, double n) {
+    final it = _r!.items[i];
+    return _changeLine(i, (
       name: it.name,
+      printedName: it.printedName,
       quantity: it.quantity,
       amountSen: it.amountSen,
       kcal: it.kcal,
       kcalSource: it.kcalSource,
       eaten: n,
+    ), () => _repo.setEaten(widget.id, i, n));
+  }
+
+  /// The user's own name for line [i]; left empty = the paper's name again. Its calories are counted anew.
+  Future<void> _rename(int i) async {
+    final l = AppLocalizations.of(context);
+    final it = _r!.items[i];
+    final entered = await showBaseTextInputSheet(
+      context,
+      title: l.receiptItemName,
+      message: it.printedName == null
+          ? l.receiptItemNameHelp
+          : l.receiptItemPrinted(it.printedName!),
+      initial: it.name,
+      maxLength: 200, // the server's cap
+      textCapitalization: TextCapitalization.words,
+      fieldKey: const ValueKey('item-name'),
+      decoration: const InputDecoration(counterText: ''),
     );
+    if (entered == null || !mounted) return;
+    final typed = entered.trim();
+    final name = typed.isEmpty ? it.printedName ?? it.name : typed;
+    if (name == it.name) return;
+    final printed = it.printedName ?? it.name;
+    await _changeLine(
+      i,
+      (
+        name: name,
+        printedName: name == printed ? null : printed,
+        quantity: it.quantity,
+        amountSen: it.amountSen,
+        kcal: null,
+        kcalSource: null,
+        eaten: it.eaten,
+      ),
+      () => _repo.renameItem(widget.id, i, name),
+      counting: true,
+    );
+  }
+
+  /// Shows line [i] as [item] at once, sends it, then takes the server's lines and totals.
+  Future<void> _changeLine(
+    int i,
+    ReceiptItem item,
+    Future<void> Function() send, {
+    bool counting = false,
+  }) async {
+    final r = _r!;
+    final items = [...r.items];
+    items[i] = item;
     setState(
       () => _r = Receipt(
         id: r.id,
@@ -279,14 +346,15 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
         eatenKcal: r.eatenKcal,
         hasEstimate: r.hasEstimate,
         unknownEaten: r.unknownEaten,
-        caloriesPending: r.caloriesPending,
+        caloriesPending: counting || r.caloriesPending,
+        placePending: r.placePending,
         hasSplit: r.hasSplit,
         einvoice: r.einvoice,
         einvoiceBy: r.einvoiceBy,
       ),
     );
     try {
-      await _repo.setEaten(r.id, i, n);
+      await send();
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -298,43 +366,52 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
     await _load();
   }
 
+  /// One the user saved, or (once the search ended) the shop's name as they type it: the server looks for it again.
   Future<void> _pickPlace() async {
     final l = AppLocalizations.of(context);
-    final places = context
-        .read<PlacesController>()
-        .places
-        .where((p) => p.mine && p.savedBranch != null)
-        .toList();
-    final picked = await showBaseSheet<({String id, String name})>(
+    final messenger = ScaffoldMessenger.of(context);
+    final r = _r!;
+    // A place already found is only swapped for a saved one.
+    final typing = r.place == null && !r.placePending;
+    final picked = await showBasePicker<({String? id, String name})>(
       context,
-      builder: (context) => ListView(
-        shrinkWrap: true,
-        children: [
-          ListTile(
-            title: Text(
-              l.receiptChoosePlace,
-              style: Theme.of(context).textTheme.titleMedium,
+      title: typing ? l.receiptChoosePlace : l.receiptChooseSaved,
+      options: [
+        if (typing && r.shop != null) (id: null, name: r.shop!),
+        for (final p in context.read<PlacesController>().places)
+          if (p.savedBranch case final b? when p.mine)
+            (
+              id: b.id,
+              name: switch (b.label) {
+                null => p.restaurant.name,
+                final label when label.contains(p.restaurant.name) => label,
+                final label => '${p.restaurant.name} · $label',
+              },
             ),
-          ),
-          for (final p in places)
-            ListTile(
-              title: Text(p.restaurant.name),
-              subtitle: p.savedBranch!.label == null
-                  ? null
-                  : Text(p.savedBranch!.label!),
-              onTap: () => Navigator.pop(context, (
-                id: p.savedBranch!.id,
-                name: p.restaurant.name,
-              )),
-            ),
-        ],
-      ),
+      ],
+      selected: null,
+      label: (o) => o.id == null ? l.pickerUseTyped(o.name) : o.name,
+      custom: typing ? (typed) => (id: null, name: typed) : null,
     );
-    if (picked == null) return;
-    setState(() {
-      _branchId = picked.id;
-      _branchName = picked.name;
-    });
+    if (picked == null || !mounted) return;
+    if (picked.id != null) {
+      setState(() {
+        _branchId = picked.id;
+        _branchName = picked.name;
+      });
+      return;
+    }
+    try {
+      await _repo.findPlace(widget.id, picked.name);
+    } catch (e) {
+      messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
+      return;
+    }
+    if (!mounted) return;
+    setState(() => _branchId = _branchName = null);
+    _polls = 0; // a new search: checked often again
+    _timer?.cancel();
+    await _load();
   }
 
   Future<void> _pickTime() async {
@@ -461,6 +538,7 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
         icon: Icons.receipt_long_outlined,
         tone: _Tone.problem,
         text: r.notRestaurant ? l.receiptNotRestaurant : l.receiptFailed,
+        action: (l.receiptRetake, () => showAddSheet(context, step: 'receipt')),
       ),
       Receipt(saved: true) => _saved(context, r),
       _ => _review(context, r),
@@ -666,7 +744,11 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
           _ScanEinvoice(by: r.einvoiceBy, onScan: _scanEinvoice),
         if (r.items.isNotEmpty || r.charges.isNotEmpty) ...[
           const SizedBox(height: 16),
-          _Items(receipt: r, onEaten: r.hasSplit ? null : _eat),
+          _Items(
+            receipt: r,
+            onEaten: r.hasSplit ? null : _eat,
+            onRename: _rename,
+          ),
         ] else ...[
           // Saved before items and charges were read: a new scan of the same receipt fills them in.
           const SizedBox(height: 16),
@@ -771,8 +853,12 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
               _Field(
                 icon: Icons.storefront_outlined,
                 label: l.receiptPlace,
-                value: placeName ?? l.receiptChoosePlace,
-                missing: placeName == null,
+                value:
+                    placeName ??
+                    (r.placePending
+                        ? l.receiptFindingPlace
+                        : l.receiptChoosePlace),
+                missing: placeName == null && !r.placePending,
                 flag: check('shop'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: _pickPlace,
@@ -842,7 +928,11 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
           _ScanEinvoice(by: r.einvoiceBy, onScan: _scanEinvoice),
         if (r.items.isNotEmpty || r.charges.isNotEmpty) ...[
           const SizedBox(height: 16),
-          _Items(receipt: r, onEaten: r.hasSplit ? null : _eat),
+          _Items(
+            receipt: r,
+            onEaten: r.hasSplit ? null : _eat,
+            onRename: _rename,
+          ),
         ],
       ],
     );
@@ -1491,23 +1581,37 @@ class _Message extends StatelessWidget {
   }
 }
 
-/// The printed lines: "2 × Nasi Lemak Ayam ... RM 25.80", a dashed rule, then the
-/// total the user saves (the lines are as read; only the total is checked).
-/// The slip: items (each with a tick for what the user ate and its calories), charges, total, then what the ticks add up to.
-class _Items extends StatelessWidget {
-  const _Items({required this.receipt, required this.onEaten});
+/// The slip: items ("2 × Nasi Lemak Ayam ... RM 25.80", each with a tick for what the user ate and its calories),
+/// charges, total, then what the ticks add up to. "Edit names" turns the ticks into a pencil a line.
+class _Items extends StatefulWidget {
+  const _Items({
+    required this.receipt,
+    required this.onEaten,
+    required this.onRename,
+  });
 
   final Receipt receipt;
 
   /// Line index, how many eaten; null while a split bill sets the ticks.
   final void Function(int, double)? onEaten;
 
-  List<ReceiptItem> get items => receipt.items;
-  List<ReceiptCharge> get charges => receipt.charges;
-  int? get totalSen => receipt.totalSen;
+  /// Line index.
+  final ValueChanged<int> onRename;
+
+  @override
+  State<_Items> createState() => _ItemsState();
+}
+
+class _ItemsState extends State<_Items> {
+  bool _naming = false;
 
   @override
   Widget build(BuildContext context) {
+    final receipt = widget.receipt;
+    final items = receipt.items;
+    final charges = receipt.charges;
+    final totalSen = receipt.totalSen;
+    final onEaten = _naming ? null : widget.onEaten;
     final l = AppLocalizations.of(context);
     final nb = Notebook.of(context);
     final text = Theme.of(context).textTheme;
@@ -1547,10 +1651,20 @@ class _Items extends StatelessWidget {
               children: [
                 Icon(Icons.receipt_long_outlined, size: 18, color: nb.inkSoft),
                 const SizedBox(width: 8),
-                Text(
-                  l.receiptItems,
-                  style: text.titleSmall?.copyWith(fontWeight: FontWeight.w700),
+                Expanded(
+                  child: Text(
+                    l.receiptItems,
+                    style: text.titleSmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
                 ),
+                if (items.isNotEmpty)
+                  TextButton(
+                    key: const ValueKey('edit-names'),
+                    onPressed: () => setState(() => _naming = !_naming),
+                    child: Text(_naming ? l.doneButton : l.receiptEditNames),
+                  ),
               ],
             ),
             if (receipt.hasSplit)
@@ -1565,26 +1679,39 @@ class _Items extends StatelessWidget {
             for (final (n, i) in items.indexed)
               Padding(
                 padding: EdgeInsets.symmetric(
-                  vertical: onEaten == null ? 5 : 0,
+                  vertical: onEaten == null && !_naming ? 5 : 0,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _Line(
-                      item: i,
-                      onEaten: onEaten == null ? null : (v) => onEaten!(n, v),
+                      onTap: _naming
+                          ? () => widget.onRename(n)
+                          : onEaten == null
+                          ? null
+                          : () => onEaten(n, _toggled(i)),
                       child: Row(
-                        crossAxisAlignment: onEaten == null
+                        crossAxisAlignment: onEaten == null && !_naming
                             ? CrossAxisAlignment.start
                             : CrossAxisAlignment.center,
                         children: [
-                          if (onEaten != null)
+                          if (_naming)
+                            SizedBox(
+                              width: 32,
+                              child: Icon(
+                                Icons.edit_outlined,
+                                size: 18,
+                                color: nb.pandan,
+                                semanticLabel: l.receiptItemName,
+                              ),
+                            )
+                          else if (onEaten != null)
                             _Tick(
                               key: (i.quantity ?? 1) > 1
                                   ? null
                                   : ValueKey('eaten-$n'),
                               item: i,
-                              onChanged: (v) => onEaten!(n, v),
+                              onChanged: (v) => onEaten(n, v),
                             ),
                           SizedBox(
                             width: 36,
@@ -1632,7 +1759,7 @@ class _Items extends StatelessWidget {
                         child: _Eaten(
                           key: ValueKey('eaten-$n'),
                           item: i,
-                          onChanged: (v) => onEaten!(n, v),
+                          onChanged: (v) => onEaten(n, v),
                         ),
                       ),
                   ],
@@ -1675,7 +1802,7 @@ class _Items extends StatelessWidget {
                     ),
                   ),
                   Text(
-                    rm(totalSen!),
+                    rm(totalSen),
                     style: figures?.copyWith(
                       fontWeight: FontWeight.w800,
                       fontSize: 16,
@@ -1696,20 +1823,19 @@ class _Items extends StatelessWidget {
 double _toggled(ReceiptItem i) =>
     i.eaten >= (i.quantity ?? 1) ? 0 : i.quantity ?? 1;
 
-/// A tickable line: the whole of it is the tick's target, read out as one ("NASI GORENG, RM 24.00, ticked").
+/// A tappable line: the whole of it is the tick's (or the pencil's) target, read out as one ("NASI GORENG, RM 24.00, ticked").
 class _Line extends StatelessWidget {
-  const _Line({required this.item, required this.onEaten, required this.child});
+  const _Line({required this.onTap, required this.child});
 
-  final ReceiptItem item;
-  final ValueChanged<double>? onEaten;
+  final VoidCallback? onTap;
   final Widget child;
 
   @override
-  Widget build(BuildContext context) => onEaten == null
+  Widget build(BuildContext context) => onTap == null
       ? child
       : MergeSemantics(
           child: InkWell(
-            onTap: () => onEaten!(_toggled(item)),
+            onTap: onTap,
             child: ConstrainedBox(
               constraints: const BoxConstraints(
                 minHeight: kMinInteractiveDimension,

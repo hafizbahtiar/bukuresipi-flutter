@@ -8,12 +8,16 @@ import 'package:image_editor/image_editor.dart';
 const fitWidth = 2000, fitHeight = 4000;
 
 /// How much a [width] x [height] image shrinks to fit; 1 = it already fits (never enlarged).
-double fitScale(int width, int height) =>
-    [1.0, fitWidth / width, fitHeight / height].reduce(min);
+double fitScale(int width, int height, {int maxHeight = fitHeight}) =>
+    [1.0, fitWidth / width, maxHeight / height].reduce(min);
 
 /// [path] as is when it fits and is at most [maxBytes]; else a JPEG copy shrunk to fit (re-encoded even when only
 /// the bytes are too many). Any failure = [path]: the size check after it still refuses what is too big.
-Future<String> fitImage(String path, {required int maxBytes}) async {
+Future<String> fitImage(
+  String path, {
+  required int maxBytes,
+  int maxHeight = fitHeight,
+}) async {
   try {
     final file = File(path);
     final buffer = await ui.ImmutableBuffer.fromFilePath(path);
@@ -21,7 +25,7 @@ Future<String> fitImage(String path, {required int maxBytes}) async {
     final (w, h) = (image.width, image.height);
     image.dispose();
     buffer.dispose();
-    final s = fitScale(w, h);
+    final s = fitScale(w, h, maxHeight: maxHeight);
     if (s == 1 && await file.length() <= maxBytes) return path;
     final option = ImageEditorOption()
       ..outputFormat = const OutputFormat.jpeg(88)

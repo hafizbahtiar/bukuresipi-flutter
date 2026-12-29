@@ -31,6 +31,40 @@ void main() {
     'hasImage': true,
   };
 
+  test('renames a line; its printed name is read back', () async {
+    final repo = make(
+      (o) => o.method == 'PUT'
+          ? (204, null)
+          : (
+              200,
+              {
+                ...json,
+                'items': [
+                  {'name': 'Nasi Lemak', 'printedName': 'NSI LMK'},
+                  {'name': 'Teh'}, // an older server
+                ],
+              },
+            ),
+    );
+    await repo.renameItem('r-1', 2, 'Nasi Lemak');
+    final sent = adapter.requests.single;
+    expect(sent.path, '/receipts/r-1/items/2');
+    expect(sent.data, {'name': 'Nasi Lemak'});
+    final items = (await repo.get('r-1')).items;
+    expect(items.map((i) => i.printedName), ['NSI LMK', null]);
+  });
+
+  test('placePending is read (false from an older server); a typed shop name is sent', () async {
+    var body = <String, Object?>{...json, 'place': null, 'placePending': true};
+    final repo = make((o) => o.method == 'POST' ? (202, null) : (200, body));
+    expect((await repo.get('r-1')).placePending, isTrue);
+    body = {...json};
+    expect((await repo.get('r-1')).placePending, isFalse);
+    await repo.findPlace('r-1', 'Kopi Kita');
+    expect(adapter.requests.last.path, '/receipts/r-1/place');
+    expect(adapter.requests.last.data, {'name': 'Kopi Kita'});
+  });
+
   const splitJson = {
     'people': [
       {'name': 'Me', 'paid': false},

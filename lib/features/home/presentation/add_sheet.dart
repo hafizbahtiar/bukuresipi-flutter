@@ -256,10 +256,18 @@ Future<void> Function(String path) _uploadReceipt(BuildContext context) {
       try {
         final id = await repo.upload(path);
         messenger.hideCurrentSnackBar();
-        unawaited(router.push('/receipts/$id'));
+        unawaited(router.push('/receipts/$id', extra: path));
         return;
       } catch (e) {
         messenger.hideCurrentSnackBar();
+        if (ApiException.from(e) case ApiException(
+          code: 'duplicate_receipt',
+          data: {'existingId': final String had},
+        )) {
+          messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
+          unawaited(router.push('/receipts/$had'));
+          return;
+        }
         final status = ApiException.from(e).status;
         final page = router.routerDelegate.navigatorKey.currentContext;
         // A refusal (the day's limit, not a photo) stays refused; anything else may pass with the same photo.
@@ -332,7 +340,6 @@ Future<XFile?> _pick(ImageSource source) => ImagePicker().pickImage(
 
 /// The phone's document scanner (Android, Google Play services): finds the receipt's edges, crops and
 /// straightens it, so less background reaches the read. No scanner (iOS, no Play services) = the plain camera.
-// shortcut: the scan is not downscaled (ML Kit's page JPEG is ~1-3 MB, under the 5 MB cap); resize if uploads fail.
 Future<String?> _scan() async {
   final scanner = DocumentScanner(options: DocumentScannerOptions());
   try {

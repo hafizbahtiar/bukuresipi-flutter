@@ -550,6 +550,7 @@ void main() {
               items: [
                 (
                   name: en ? 'Chicken rice' : 'Nasi ayam',
+                  printedName: null,
                   quantity: 2,
                   amountSen: 2580,
                   kcal: null,
@@ -558,6 +559,7 @@ void main() {
                 ),
                 (
                   name: en ? 'Iced tea' : 'Teh ais',
+                  printedName: null,
                   quantity: 2,
                   amountSen: 700,
                   kcal: null,

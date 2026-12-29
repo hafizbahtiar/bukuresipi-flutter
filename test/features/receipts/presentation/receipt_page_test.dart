@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:bukuresipi_flutter/core/network/api_exception.dart';
 import 'package:bukuresipi_flutter/features/auth/presentation/auth_controller.dart';
@@ -24,6 +25,11 @@ import '../../../fakes.dart';
 import '../../places/places_fixtures.dart';
 import '../receipts_fixtures.dart';
 
+/// A 1x1 PNG.
+final _png = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
+);
+
 void main() {
   Future<void> pump(
     WidgetTester t,
@@ -31,6 +37,7 @@ void main() {
     Future<void> Function(String text, Rect? origin)? share,
     EinvoiceDetailsStore? details,
     AuthController? auth,
+    String? photo,
   }) async {
     await t.pumpWidget(
       MultiProvider(
@@ -51,6 +58,7 @@ void main() {
           home: ReceiptPage(
             key: UniqueKey(),
             id: 'r-1',
+            photo: photo,
             poll: const Duration(milliseconds: 10),
             share: share,
           ),
@@ -113,6 +121,7 @@ void main() {
           items: const [
             (
               name: 'ROTI CANAI',
+              printedName: null,
               quantity: 1,
               amountSen: 815,
               kcal: null,
@@ -140,10 +149,7 @@ void main() {
   });
 
   testWidgets('reading with the photo shows it being scanned', (t) async {
-    // A 1x1 PNG.
-    final png = base64Decode(
-      'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
-    );
+    final png = _png;
     final repo = FakeReceipts()
       ..photo = png
       ..answers = [receipt(status: 'reading'), receipt()];
@@ -221,6 +227,7 @@ void main() {
           items: [
             (
               name: 'Nasi Lemak Ayam',
+              printedName: null,
               quantity: 2,
               amountSen: 2580,
               kcal: null,
@@ -229,6 +236,7 @@ void main() {
             ),
             (
               name: 'Teh Ais',
+              printedName: null,
               quantity: null,
               amountSen: 350,
               kcal: null,
@@ -237,6 +245,7 @@ void main() {
             ),
             (
               name: 'Diskaun',
+              printedName: null,
               quantity: 1,
               amountSen: -200,
               kcal: null,
@@ -340,8 +349,85 @@ void main() {
     await pump(t, repo);
     final save = find.widgetWithText(FilledButton, 'Save');
     expect(t.widget<FilledButton>(save).onPressed, isNull);
-    expect(find.text('Choose a place from Saved'), findsOneWidget);
+    expect(find.text('Choose or type the place'), findsOneWidget);
   });
+
+  testWidgets(
+    'the read shows while its place is still looked for, then the place fills in',
+    (t) async {
+      final repo = FakeReceipts()
+        ..answers = [receipt(place: null, placePending: true), receipt()];
+      await pump(t, repo);
+      expect(find.text('Finding the place…'), findsOneWidget);
+      expect(find.widgetWithText(TextField, '41.15'), findsOneWidget);
+      await t.enterText(find.byKey(const ValueKey('receipt-total')), '40.50');
+      await t.pump(const Duration(milliseconds: 20));
+      await t.pump();
+      expect(find.text('Port Lepak Sentul'), findsOneWidget);
+      // What the user typed meanwhile stays.
+      expect(find.widgetWithText(TextField, '40.50'), findsOneWidget);
+      await t.pump(const Duration(milliseconds: 50));
+      expect(repo.gets, 2); // found: no more polls
+    },
+  );
+
+  testWidgets(
+    'no place and none saved: the shop name read, or one typed, is looked for',
+    (t) async {
+      final none = receipt(place: null, gaps: ['shop']);
+      final repo = FakeReceipts()
+        ..answers = [none, receipt(place: null, placePending: true), none];
+      await pump(t, repo);
+      await t.tap(find.text('Choose or type the place'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Use “Port Lepak Sentul”'));
+      await t.pumpAndSettle();
+      expect(repo.placeNames, ['Port Lepak Sentul']);
+      repo.answers = [receipt()];
+      await t.tap(find.text('Choose or type the place'));
+      await t.pumpAndSettle();
+      await t.enterText(
+        find.byKey(const ValueKey('picker-search')),
+        'Kopi Kita',
+      );
+      await t.pump();
+      await t.tap(find.byKey(const ValueKey('picker-custom')));
+      await t.pumpAndSettle();
+      expect(repo.placeNames.last, 'Kopi Kita');
+      final save = find.widgetWithText(FilledButton, 'Save');
+      expect(t.widget<FilledButton>(save).onPressed, isNotNull);
+    },
+  );
+
+  testWidgets('a failed read offers another photo', (t) async {
+    final repo = FakeReceipts()..answers = [receipt(status: 'failed')];
+    await pump(t, repo);
+    await t.tap(find.text('Take another photo'));
+    await t.pumpAndSettle();
+    expect(find.byKey(const ValueKey('photo-gallery')), findsOneWidget);
+  });
+
+  testWidgets(
+    'the photo just taken is shown from the phone; gone = downloaded',
+    (t) async {
+      final dir = Directory.systemTemp.createTempSync();
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final file = File('${dir.path}/r.png')..writeAsBytesSync(_png);
+      for (final (path, downloads) in [(file.path, 0), ('${dir.path}/x', 1)]) {
+        final repo = FakeReceipts()..photo = _png;
+        await pump(t, repo, photo: path);
+        // Real file reads: a few turns of the real event loop.
+        for (var i = 0; i < 10; i++) {
+          await t.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await t.pump();
+        }
+        expect(repo.images, downloads);
+        expect(find.byType(Image), findsWidgets);
+      }
+    },
+  );
 
   testWidgets('a bad amount says so and blocks Save', (t) async {
     final repo = FakeReceipts();
@@ -364,6 +450,7 @@ void main() {
 
   ReceiptItem line(double? quantity, {int? kcal, double eaten = 0}) => (
     name: 'Nasi Lemak',
+    printedName: null,
     quantity: quantity,
     amountSen: 800,
     kcal: kcal,
@@ -752,6 +839,7 @@ void main() {
             items: [
               (
                 name: 'Nasi Lemak',
+                printedName: null,
                 quantity: 1,
                 amountSen: 1840,
                 kcal: null,
@@ -760,6 +848,7 @@ void main() {
               ),
               (
                 name: 'Teh Ais',
+                printedName: null,
                 quantity: 1,
                 amountSen: 2275,
                 kcal: null,
@@ -909,6 +998,109 @@ void main() {
     await t.pumpAndSettle();
     expect(repo.cleared, ['r-1']);
     expect(find.text('Saved'), findsOneWidget);
+  });
+
+  Future<void> openName(WidgetTester t) async {
+    await t.ensureVisible(find.byKey(const ValueKey('edit-names')));
+    await t.pump();
+    await t.tap(find.byKey(const ValueKey('edit-names')));
+    await t.pump();
+    final line = find.text('Nasi Lemak');
+    await Scrollable.ensureVisible(t.element(line), alignment: 0.5);
+    await t.pump();
+    await t.tap(line);
+    await t.pumpAndSettle();
+  }
+
+  testWidgets('edit names: a line is renamed at once, its calories recounted', (
+    t,
+  ) async {
+    final repo = FakeReceipts()
+      ..renaming = Completer<void>()
+      ..answers = [
+        receipt(status: 'saved', items: [line(1, kcal: 640, eaten: 1)]),
+      ];
+    await pump(t, repo);
+    await openName(t);
+    expect(find.byType(Checkbox), findsNothing); // a tap names, never ticks
+    await t.enterText(find.byKey(const ValueKey('item-name')), ' Nasi Ayam ');
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(find.text('Nasi Ayam'), findsOneWidget); // before the server answers
+    expect(find.text('640 kcal · AI estimate'), findsNothing);
+    expect(find.text('Counting calories…'), findsOneWidget);
+    repo.renaming!.complete();
+    await t.pumpAndSettle();
+    expect(repo.renamed.single, (id: 'r-1', position: 0, name: 'Nasi Ayam'));
+    expect(repo.eaten, isEmpty);
+    expect(repo.gets, 2); // the server's names and calories
+    await t.tap(find.text('Done'));
+    await t.pump();
+    expect(find.byType(Checkbox), findsOneWidget);
+  });
+
+  testWidgets('edit names: the same name or an empty one sends nothing', (
+    t,
+  ) async {
+    final repo = FakeReceipts()
+      ..answers = [
+        receipt(items: [line(1)]),
+      ];
+    await pump(t, repo);
+    await openName(t);
+    await t.enterText(find.byKey(const ValueKey('item-name')), '  ');
+    await t.tap(find.text('Save').last);
+    await t.pumpAndSettle();
+    expect(repo.renamed, isEmpty);
+    expect(find.text('Nasi Lemak'), findsOneWidget);
+  });
+
+  testWidgets('edit names: emptied, a renamed line takes its printed name', (
+    t,
+  ) async {
+    final repo = FakeReceipts()
+      ..answers = [
+        receipt(
+          status: 'saved',
+          hasSplit: true, // no ticks, names still editable
+          items: const [
+            (
+              name: 'Nasi Lemak',
+              printedName: 'NSI LMK',
+              quantity: 1,
+              amountSen: 800,
+              kcal: null,
+              kcalSource: null,
+              eaten: 1,
+            ),
+          ],
+        ),
+      ];
+    await pump(t, repo);
+    await openName(t);
+    expect(find.textContaining('On the receipt: NSI LMK'), findsOneWidget);
+    await t.enterText(find.byKey(const ValueKey('item-name')), '');
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(repo.renamed.single.name, 'NSI LMK');
+  });
+
+  testWidgets('edit names: a failed save says so and shows the old name', (
+    t,
+  ) async {
+    final repo = FakeReceipts()
+      ..renameError = const ApiException('not_found', status: 404)
+      ..answers = [
+        receipt(status: 'saved', items: [line(1)]),
+      ];
+    await pump(t, repo);
+    await openName(t);
+    await t.enterText(find.byKey(const ValueKey('item-name')), 'Mee');
+    await t.tap(find.text('Save'));
+    await t.pumpAndSettle();
+    expect(find.byType(SnackBar), findsOneWidget);
+    expect(find.text('Nasi Lemak'), findsOneWidget);
+    expect(find.text('Mee'), findsNothing);
   });
 
   testWidgets('a split hides the manual calorie ticks', (t) async {

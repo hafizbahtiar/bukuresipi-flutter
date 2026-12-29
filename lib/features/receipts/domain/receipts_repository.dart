@@ -3,8 +3,8 @@ import 'dart:typed_data';
 import 'einvoice_link.dart';
 import 'receipt.dart';
 
-/// Throws ApiException (codes: invalid_image, duplicate_receipt (confirm: `existingId` = the saved one; [update] then
-/// gives it this read's items and charges), receipt_limit, not_ready, place_required, not_found).
+/// Throws ApiException (codes: invalid_image, duplicate_receipt (`existingId` = the one the user has; confirm's [update]
+/// then gives it this read's items and charges), receipt_limit, not_ready, place_required, not_found).
 abstract interface class ReceiptsRepository {
   /// Uploads a photo (a local JPEG path), with its e-invoice QR link when the phone can read one; the server starts
   /// reading it. Returns the receipt id.
@@ -44,6 +44,14 @@ abstract interface class ReceiptsRepository {
 
   /// Ticks how many of line [position] the user ate (codes: too_many, not_ready, not_found).
   Future<void> setEaten(String id, int position, double eaten);
+
+  /// No place was found: the server looks for the shop again as [name] ([Receipt.placePending] meanwhile), and adds it
+  /// when it is new (codes: not_ready, not_found, rate_limited).
+  Future<void> findPlace(String id, String name);
+
+  /// The user's own [name] for line [position] (1-200 characters); its calories follow it, so the server may ask its AI
+  /// first (codes: not_ready, not_found).
+  Future<void> renameItem(String id, int position, String name);
 
   /// Today's calories (Malaysia day) from saved receipts and meals, against the user's target, with the day's eaten lines.
   Future<DailyCalories> calories();

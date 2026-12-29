@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../../core/network/api_client.dart';
 import '../../../core/network/api_exception.dart';
+import '../../../core/utils/image_fit.dart';
 import '../../../core/utils/image_type.dart';
 import '../domain/einvoice_link.dart';
 import '../domain/receipt.dart';
@@ -35,6 +36,7 @@ class ReceiptsRepositoryImpl implements ReceiptsRepository {
         for (final i in (j['items'] as List?) ?? const [])
           (
             name: i['name'] as String,
+            printedName: i['printedName'] as String?,
             quantity: (i['quantity'] as num?)?.toDouble(),
             amountSen: i['amountSen'] as int?,
             kcal: (i['kcal'] as num?)?.round(),
@@ -48,6 +50,7 @@ class ReceiptsRepositoryImpl implements ReceiptsRepository {
       eatenKcal: (j['eatenKcal'] as num?)?.round() ?? 0,
       hasEstimate: j['hasEstimate'] as bool? ?? false,
       unknownEaten: (j['unknownEaten'] as num?)?.toDouble() ?? 0,
+      placePending: j['placePending'] as bool? ?? false,
       caloriesPending: j['caloriesPending'] as bool? ?? false,
       hasSplit: j['hasSplit'] as bool? ?? false,
       einvoice: switch (j['einvoice']) {
@@ -74,6 +77,21 @@ class ReceiptsRepositoryImpl implements ReceiptsRepository {
   Future<void> setEaten(String id, int position, double eaten) => apiCall(
     () =>
         _dio.put<void>('/receipts/$id/items/$position', data: {'eaten': eaten}),
+  );
+
+  @override
+  Future<void> findPlace(String id, String name) => apiCall(
+    () => _dio.post<void>('/receipts/$id/place', data: {'name': name}),
+  );
+
+  @override
+  Future<void> renameItem(String id, int position, String name) => apiCall(
+    // An unknown dish is matched by the AI.
+    () => _dio.put<void>(
+      '/receipts/$id/items/$position',
+      data: {'name': name},
+      options: Options(receiveTimeout: aiWait),
+    ),
   );
 
   @override
@@ -272,11 +290,13 @@ class ReceiptsRepositoryImpl implements ReceiptsRepository {
 
   @override
   Future<String> upload(String path) => apiCall(() async {
+    // The QR from the full photo; a document scan (1-3 MB) then goes at the size a camera photo already has.
     final einvoice = await einvoiceLinkIn(path);
+    final sent = await fitImage(path, maxBytes: 1500000, maxHeight: fitWidth);
     final form = FormData.fromMap({
       'image': await MultipartFile.fromFile(
-        path,
-        contentType: DioMediaType('image', await imageSubtype(path) ?? 'jpeg'),
+        sent,
+        contentType: DioMediaType('image', await imageSubtype(sent) ?? 'jpeg'),
       ),
       'einvoiceUrl': ?einvoice,
     });

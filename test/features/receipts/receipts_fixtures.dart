@@ -25,6 +25,7 @@ Receipt receipt({
   int eatenKcal = 0,
   bool hasEstimate = false,
   bool caloriesPending = false,
+  bool placePending = false,
   bool hasSplit = false,
   ReceiptEinvoice? einvoice,
   DateTime? einvoiceBy,
@@ -43,6 +44,7 @@ Receipt receipt({
   eatenKcal: eatenKcal,
   hasEstimate: hasEstimate,
   caloriesPending: caloriesPending,
+  placePending: placePending,
   hasSplit: hasSplit,
   einvoice: einvoice,
   einvoiceBy: einvoiceBy,
@@ -184,7 +186,13 @@ class FakeReceipts implements ReceiptsRepository {
   Future<void> remove(String id) async => removed.add(id);
 
   @override
-  Future<Uint8List?> image(String id) async => photo;
+  Future<Uint8List?> image(String id) async {
+    images++;
+    return photo;
+  }
+
+  /// How many times the photo was downloaded.
+  int images = 0;
 
   /// The receipt photo [image] answers; null = none (the plain "Reading…" spinner).
   Uint8List? photo;
@@ -204,6 +212,25 @@ class FakeReceipts implements ReceiptsRepository {
   Future<void> setEaten(String id, int position, double eaten) async {
     if (eatenError != null) throw eatenError!;
     this.eaten.add((id: id, position: position, eaten: eaten));
+  }
+
+  /// Names the shop was looked for as.
+  final placeNames = <String>[];
+
+  @override
+  Future<void> findPlace(String id, String name) async => placeNames.add(name);
+
+  final renamed = <({String id, int position, String name})>[];
+  Object? renameError;
+
+  /// Holds [renameItem] back until completed (the server asking its AI).
+  Completer<void>? renaming;
+
+  @override
+  Future<void> renameItem(String id, int position, String name) async {
+    await renaming?.future;
+    if (renameError != null) throw renameError!;
+    renamed.add((id: id, position: position, name: name));
   }
 
   DailyCalories today = (

@@ -9,5 +9,6 @@ void main() {
       fitScale(1080, 12000),
       closeTo(1 / 3, 1e-9),
     ); // a long scroll capture: by height
+    expect(fitScale(1500, 4000, maxHeight: 2000), 0.5); // a scanned receipt
   });
 }

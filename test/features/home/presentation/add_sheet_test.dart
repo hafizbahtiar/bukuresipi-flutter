@@ -216,7 +216,11 @@ void main() {
                 ),
                 GoRoute(
                   path: '/receipts/:id',
-                  builder: (_, _) => const Scaffold(body: Text('receipt page')),
+                  builder: (_, s) => Scaffold(
+                    body: Text(
+                      'receipt page ${s.pathParameters['id']} ${s.extra}',
+                    ),
+                  ),
                 ),
               ],
             ),
@@ -239,8 +243,25 @@ void main() {
       repo.uploads.removeAt(0).complete('r-1');
       await t.pumpAndSettle();
       expect(repo.uploaded, ['/tmp/receipt.jpg', '/tmp/receipt.jpg']);
-      expect(find.text('receipt page'), findsOneWidget);
+      expect(find.text('receipt page r-1 /tmp/receipt.jpg'), findsOneWidget);
       expect(find.text(l.receiptSending), findsNothing);
+      // The same photo again: the receipt it already is.
+      t.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await t.pumpAndSettle();
+      await t.tap(find.text('open'));
+      await t.pumpAndSettle();
+      await t.tap(find.byKey(const ValueKey('photo-gallery')));
+      await t.pumpAndSettle();
+      repo.uploads.last.completeError(
+        const ApiException(
+          'duplicate_receipt',
+          status: 409,
+          data: {'existingId': 'r-0'},
+        ),
+      );
+      await t.pumpAndSettle();
+      expect(find.text(l.errDuplicateReceipt), findsOneWidget);
+      expect(find.text('receipt page r-0 null'), findsOneWidget);
     },
   );
 }

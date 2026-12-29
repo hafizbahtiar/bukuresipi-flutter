@@ -17,6 +17,7 @@ class Receipt {
     this.hasEstimate = false,
     this.unknownEaten = 0,
     this.caloriesPending = false,
+    this.placePending = false,
     this.hasSplit = false,
     this.einvoice,
     this.einvoiceBy,
@@ -51,6 +52,9 @@ class Receipt {
   final double unknownEaten;
   final bool caloriesPending;
 
+  /// Read, and the server is still looking for the shop's place (the user may pick one meanwhile).
+  final bool placePending;
+
   /// A split bill exists, so the calories follow what is assigned to "Me" (the ticks are not edited here).
   final bool hasSplit;
 
@@ -73,9 +77,11 @@ typedef ReceiptEinvoice = ({String url, DateTime? until, bool done});
 
 /// One printed line: [quantity] null = not printed; [amountSen] = the whole line (negative for a discount);
 /// [kcal] = one serving's calories (null = unknown), [kcalSource] 'table' | 'ai' (an AI estimate); [eaten] = how
-/// many the user ate (0..quantity, or 0..1 when no quantity is printed).
+/// many the user ate (0..quantity, or 0..1 when no quantity is printed); [printedName] = the paper's name once the
+/// user gave the line their own (null = [name] is the paper's).
 typedef ReceiptItem = ({
   String name,
+  String? printedName,
   double? quantity,
   int? amountSen,
   int? kcal,
