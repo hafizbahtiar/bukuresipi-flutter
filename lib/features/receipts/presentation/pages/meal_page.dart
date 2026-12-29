@@ -89,7 +89,7 @@ class _MealPageState extends State<MealPage> {
     if (!ok) return;
     try {
       await _repo.removeMeal(widget.meal!.id);
-      navigator.pop(true);
+      if (mounted && isOnTop(context)) navigator.pop(true);
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
     }
@@ -167,7 +167,7 @@ class _MealPageState extends State<MealPage> {
         await _repo.saveMeal(_at, items);
       }
       messenger.showSnackBar(SnackBar(content: Text(l.mealSaved)));
-      navigator.pop(true);
+      if (mounted && isOnTop(context)) navigator.pop(true);
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
       if (mounted) setState(() => _saving = false);

@@ -207,13 +207,13 @@ class _OwnerPlacePageState extends State<OwnerPlacePage> {
     );
     if (!ok || !mounted) return;
     _snack(l.mergeDone);
-    nav.pop();
+    if (mounted && isOnTop(context)) nav.pop();
   }
 
   Future<void> _delete(OwnerPlaceDetail d) async {
     final nav = Navigator.of(context);
     if (await deleteBranch(context, d.branch, fallback: d.name) && mounted) {
-      nav.pop();
+      if (mounted && isOnTop(context)) nav.pop();
     }
   }
 

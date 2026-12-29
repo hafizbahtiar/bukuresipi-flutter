@@ -1,3 +1,8 @@
+import 'package:bukuresipi_flutter/features/recipes/domain/recipe.dart';
+
+import 'dart:async';
+
+import 'package:bukuresipi_flutter/features/recipes/presentation/pages/recipe_edit_page.dart';
 import 'package:bukuresipi_flutter/features/places/domain/report.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/widgets/report_review_sheet.dart';
 import 'package:bukuresipi_flutter/features/places/presentation/widgets/place_report_sheet.dart';
@@ -292,4 +297,153 @@ void main() {
     expect(receipts.removed, ['r-1']);
     expect(find.byType(ReceiptPage), findsNothing);
   });
+
+  /// Two pages deep: a second pop would close UNDER and show the first page.
+  Future<void> openTwoDeep(
+    WidgetTester t,
+    Widget page, {
+    ReceiptsRepository? receipts,
+    FakeRecipes? recipes,
+    bool sheet = false,
+  }) async {
+    final nav = GlobalKey<NavigatorState>();
+    await t.pumpWidget(
+      MultiProvider(
+        providers: [
+          Provider<ReceiptsRepository>.value(value: receipts ?? FakeReceipts()),
+          ChangeNotifierProvider(
+            create: (_) => RecipesController(recipes ?? FakeRecipes()),
+          ),
+        ],
+        child: MaterialApp(
+          navigatorKey: nav,
+          theme: AppTheme.light(),
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const Text('FIRST'),
+        ),
+      ),
+    );
+    unawaited(
+      nav.currentState!.push(
+        MaterialPageRoute<void>(
+          builder: (_) => const Scaffold(body: Text('UNDER')),
+        ),
+      ),
+    );
+    await settle(t);
+    unawaited(
+      sheet
+          ? showBaseSheet<void>(
+              t.element(find.text('UNDER')),
+              floating: false,
+              draggable: false,
+              builder: (_) => page,
+            )
+          : nav.currentState!.push(
+              MaterialPageRoute<void>(builder: (_) => page),
+            ),
+    );
+    await settle(t);
+  }
+
+  testWidgets('back while a recipe saves closes only the editor', (t) async {
+    final recipes = _SlowRecipes()..detailResult = recipeDetail();
+    await openTwoDeep(
+      t,
+      RecipeEditPage(recipe: recipeDetail()),
+      recipes: recipes,
+    );
+    await t.tap(key('recipe-save'));
+    await t.pump();
+    await t.binding.handlePopRoute();
+    await settle(t);
+    recipes.gate.complete();
+    await t.pumpAndSettle();
+    expect(recipes.edited, hasLength(1));
+    expect(find.text('UNDER'), findsOneWidget);
+  });
+
+  testWidgets('back while a meal is deleted closes only the meal', (t) async {
+    final slow = _SlowReceipts();
+    await openTwoDeep(t, forms['saved meal']!.$1, receipts: slow);
+    await t.tap(key('meal-delete'));
+    await settle(t);
+    await t.tap(key('dialog-confirm'));
+    await settle(t);
+    await t.binding.handlePopRoute();
+    await settle(t);
+    slow.gate.complete();
+    await t.pumpAndSettle();
+    expect(slow.removedMeals, ['m']);
+    expect(find.text('UNDER'), findsOneWidget);
+  });
+
+  testWidgets(
+    'a save that ends while its sheet slides away closes nothing more',
+    (t) async {
+      final gate = Completer<void>();
+      var sent = 0;
+      await openTwoDeep(
+        t,
+        ReviewSheet(
+          initialStars: 4,
+          initialText: 'Sedap',
+          onSave: (_, _, _) {
+            sent++;
+            return gate.future;
+          },
+        ),
+        sheet: true,
+      );
+      await t.tap(find.widgetWithText(FilledButton, 'Save'));
+      await t.pump();
+      await t.binding.handlePopRoute();
+      await t.pump();
+      await t.pump(const Duration(milliseconds: 50));
+      expect(find.byType(ReviewSheet), findsOneWidget); // still sliding
+      expect(sent, 1);
+      gate.complete();
+      await t.pumpAndSettle();
+      expect(find.byType(ReviewSheet), findsNothing);
+      expect(find.text('UNDER'), findsOneWidget);
+    },
+  );
+}
+
+class _SlowRecipes extends FakeRecipes {
+  final gate = Completer<void>();
+
+  @override
+  Future<RecipeDetail> edit(
+    String id, {
+    required String name,
+    required List<String> ingredients,
+    required List<String> steps,
+    Map<int, bool> optional = const {},
+    Map<int, PickRef?> picks = const {},
+    int? servings,
+  }) async {
+    await gate.future;
+    return super.edit(
+      id,
+      name: name,
+      ingredients: ingredients,
+      steps: steps,
+      optional: optional,
+      picks: picks,
+      servings: servings,
+    );
+  }
+}
+
+class _SlowReceipts extends FakeReceipts {
+  final gate = Completer<void>();
+
+  @override
+  Future<void> removeMeal(String id) async {
+    await gate.future;
+    return super.removeMeal(id);
+  }
 }

@@ -59,7 +59,7 @@ class _ReviewSheetState extends State<ReviewSheet> {
       await widget.onSave(_stars, _text.text.trim(), _anonymous);
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(l.reviewSaved)));
-      navigator.pop(true);
+      if (mounted && isOnTop(context)) navigator.pop(true);
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
     } finally {
@@ -83,7 +83,7 @@ class _ReviewSheetState extends State<ReviewSheet> {
       await widget.onRemove!();
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(l.reviewRemoved)));
-      navigator.pop(true);
+      if (mounted && isOnTop(context)) navigator.pop(true);
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
     } finally {

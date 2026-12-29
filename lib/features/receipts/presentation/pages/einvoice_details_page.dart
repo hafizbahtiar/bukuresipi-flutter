@@ -76,7 +76,7 @@ class _EinvoiceDetailsPageState extends State<EinvoiceDetailsPage> {
       ),
     );
     messenger.showSnackBar(SnackBar(content: Text(l.einvoiceDetailsSaved)));
-    if (navigator.canPop()) navigator.pop();
+    if (mounted && isOnTop(context) && navigator.canPop()) navigator.pop();
   }
 
   @override

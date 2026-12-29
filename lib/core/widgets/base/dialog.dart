@@ -89,6 +89,12 @@ Future<bool> showBaseDialog(
       false;
 }
 
+/// Whether the page or sheet of [context] is still the one on top: ask after a wait, before closing it. The user may
+/// have pressed back meanwhile, and a pop would then close the page under it. `mounted` alone is not enough: it stays
+/// true while the page slides away.
+bool isOnTop(BuildContext context) =>
+    ModalRoute.of(context)?.isCurrent ?? false;
+
 /// Asks before back (or a tap outside a sheet) drops what was typed. [dirty] is read again on every change of
 /// [fields] and every rebuild; false while saving. A sheet also needs `draggable: false` (see showBaseSheet).
 class UnsavedGuard extends StatelessWidget {

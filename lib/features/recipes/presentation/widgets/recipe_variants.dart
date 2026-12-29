@@ -277,7 +277,7 @@ class _VariantSheet extends StatelessWidget {
     final recent = context.read<RecentShares?>();
     try {
       await context.read<ShareRepository>().submitLink(variant.url);
-      navigator.pop();
+      if (context.mounted && isOnTop(context)) navigator.pop();
       messenger.showSnackBar(SnackBar(content: Text(l.shareSavedLeaving)));
       await recent?.load();
     } catch (e) {

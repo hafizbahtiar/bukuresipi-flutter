@@ -96,7 +96,7 @@ class _MessageSheetState extends State<MessageSheet> {
         kind: _kind,
         image: _image,
       );
-      if (mounted) Navigator.pop(context, true);
+      if (mounted && isOnTop(context)) Navigator.pop(context, true);
     } catch (e) {
       if (mounted) setState(() => _error = e);
     } finally {

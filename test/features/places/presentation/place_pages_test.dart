@@ -2539,6 +2539,31 @@ void main() {
     },
   );
 
+  testWidgets('words typed while a note saves are kept as unsaved', (t) async {
+    final slow = _SlowNotes()..places = [place(id: 'a')];
+    repo = slow;
+    await pump(t, const PlaceDetailPage(id: 'a'));
+    await tapKey(t, 'place-tab-note');
+    final save = find.byKey(const ValueKey('note-save'));
+    await t.enterText(find.byType(TextField), 'one');
+    await t.pump();
+    await t.ensureVisible(save);
+    await t.pumpAndSettle();
+    await t.tap(save);
+    await t.pump();
+    await t.enterText(find.byType(TextField), 'one two');
+    slow.gate.complete();
+    await t.pumpAndSettle();
+    expect(slow.notes, {'a': 'one'});
+    expect(t.widget<ButtonStyleButton>(save).enabled, isTrue);
+    await t.ensureVisible(save);
+    await t.pumpAndSettle();
+    await t.tap(save);
+    await t.pumpAndSettle();
+    expect(slow.notes, {'a': 'one two'});
+    expect(t.widget<ButtonStyleButton>(save).enabled, isFalse);
+  });
+
   testWidgets(
     'typing a note with the keyboard open: the note shows above the keyboard',
     (t) async {
@@ -2909,4 +2934,14 @@ class _BranchCoverHarnessState extends State<_BranchCoverHarness> {
       ),
     ),
   );
+}
+
+class _SlowNotes extends FakePlaces {
+  final gate = Completer<void>();
+
+  @override
+  Future<void> updateNote(String id, String? note) async {
+    await gate.future;
+    return super.updateNote(id, note);
+  }
 }

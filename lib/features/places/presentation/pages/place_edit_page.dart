@@ -138,12 +138,12 @@ class _PlaceEditPageState extends State<PlaceEditPage> {
         if (!mounted) return;
         // The place details were saved. Close now so Save cannot submit them twice.
         messenger.showSnackBar(SnackBar(content: Text(l.placeCoverSaveFailed)));
-        nav.pop();
+        if (mounted && isOnTop(context)) nav.pop();
         return;
       }
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(l.placeSaved)));
-      nav.pop();
+      if (mounted && isOnTop(context)) nav.pop();
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
     } finally {

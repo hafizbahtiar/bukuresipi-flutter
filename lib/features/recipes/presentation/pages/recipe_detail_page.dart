@@ -205,7 +205,7 @@ class _RecipeDetailPageState extends State<RecipeDetailPage> {
     }
     try {
       await recipes.remove(recipe.id);
-      await navigator.maybePop();
+      if (mounted && isOnTop(context)) await navigator.maybePop();
     } catch (e) {
       _snack(errorText(l, e));
     }

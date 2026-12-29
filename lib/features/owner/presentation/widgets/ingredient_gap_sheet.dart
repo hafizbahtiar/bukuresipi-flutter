@@ -150,7 +150,7 @@ class _IngredientGapSheetState extends State<IngredientGapSheet> {
     setState(() => _busy = true);
     try {
       final linked = await save();
-      if (mounted) Navigator.of(context).pop(linked);
+      if (mounted && isOnTop(context)) Navigator.of(context).pop(linked);
     } on ApiException catch (e) {
       if (e.code == 'name_taken') {
         if (mounted) setState(() => _taken = true);

@@ -97,7 +97,7 @@ class _OwnerIngredientEditPageState extends State<OwnerIngredientEditPage> {
               : category,
         );
       }
-      if (mounted) Navigator.pop(context);
+      if (mounted && isOnTop(context)) Navigator.pop(context);
     } catch (e) {
       if (mounted) setState(() => _saveError = e);
     } finally {
@@ -368,7 +368,7 @@ class _AliasSheetState extends State<_AliasSheet> {
         widget.ingredient,
         _alias.text.trim().toLowerCase(),
       );
-      if (mounted) Navigator.pop(context, linked);
+      if (mounted && isOnTop(context)) Navigator.pop(context, linked);
     } catch (e) {
       if (mounted) setState(() => _error = e);
     } finally {

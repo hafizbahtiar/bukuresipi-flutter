@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:maplibre_gl/maplibre_gl.dart';
 import 'package:provider/provider.dart';
 
+import '../../../../core/widgets/base.dart';
 import '../../../../core/widgets/notebook.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_theme_constant.dart';
@@ -152,7 +153,7 @@ class _PinPickerPageState extends State<PinPickerPage> {
         target.longitude,
       );
       messenger.showSnackBar(SnackBar(content: Text(l.pinSaved)));
-      navigator.pop();
+      if (mounted && isOnTop(context)) navigator.pop();
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
     } finally {

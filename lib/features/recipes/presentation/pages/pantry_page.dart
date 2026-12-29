@@ -155,13 +155,16 @@ class _PantryPageState extends State<PantryPage> {
   Future<void> _find() async {
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final asked = _have;
+    final staples = _staples;
     setState(() => _finding = true);
     try {
       final r = await context.read<RecipesController>().fromPantry(
-        _have,
-        staples: _staples,
+        asked,
+        staples: staples,
       );
-      if (mounted) {
+      // Changed while it searched: this answer is for the old list.
+      if (mounted && identical(asked, _have) && staples == _staples) {
         setState(() {
           _results = r.items;
           _unrecognised = {for (final u in r.unrecognised) u.toLowerCase()};
@@ -179,10 +182,11 @@ class _PantryPageState extends State<PantryPage> {
   Future<void> _suggestDishes() async {
     final l = AppLocalizations.of(context);
     final messenger = ScaffoldMessenger.of(context);
+    final asked = _have;
     setState(() => _suggesting = true);
     try {
-      final d = await context.read<RecipesController>().suggestDishes(_have);
-      if (mounted) setState(() => _dishes = d);
+      final d = await context.read<RecipesController>().suggestDishes(asked);
+      if (mounted && identical(asked, _have)) setState(() => _dishes = d);
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
     } finally {

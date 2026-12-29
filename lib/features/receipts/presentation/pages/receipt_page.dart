@@ -528,7 +528,7 @@ class _ReceiptPageState extends State<ReceiptPage> with WidgetsBindingObserver {
     try {
       await _repo.remove(widget.id);
       messenger.showSnackBar(SnackBar(content: Text(l.receiptDeleted)));
-      router.pop();
+      if (mounted && isOnTop(context)) router.pop();
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
     }

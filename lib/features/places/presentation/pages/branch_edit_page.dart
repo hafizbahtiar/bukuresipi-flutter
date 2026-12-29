@@ -561,7 +561,7 @@ class _BranchEditPageState extends State<BranchEditPage> {
           ),
         ),
       );
-      navigator.pop(true);
+      if (mounted && isOnTop(context)) navigator.pop(true);
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
     } finally {

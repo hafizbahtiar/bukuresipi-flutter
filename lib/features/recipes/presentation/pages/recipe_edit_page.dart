@@ -813,7 +813,7 @@ class _RecipeEditPageState extends State<RecipeEditPage> {
         messenger.showSnackBar(SnackBar(content: Text(l.recipeCoverFailed)));
       }
       recipes.edited.value = done;
-      navigator.pop(done);
+      if (mounted && isOnTop(context)) navigator.pop(done);
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
       if (mounted) setState(() => _saving = false);

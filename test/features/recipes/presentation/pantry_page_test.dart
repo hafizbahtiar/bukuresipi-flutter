@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:bukuresipi_flutter/core/network/api_exception.dart';
 import 'package:bukuresipi_flutter/features/recipes/domain/recipe.dart';
 import 'package:bukuresipi_flutter/features/recipes/presentation/pages/pantry_page.dart';
@@ -261,4 +263,63 @@ void main() {
       expect(find.byKey(const ValueKey('pantry-unrecognised')), findsOneWidget);
     },
   );
+
+  testWidgets('an answer for a list changed while it searched is not shown', (
+    t,
+  ) async {
+    SharedPreferences.setMockInitialValues({
+      'pantry.ingredients': ['Telur', 'Kicap'],
+    });
+    final recipes = _SlowPantry()
+      ..pantryAnswer = [
+        (
+          recipe: Recipe(
+            id: 'r-2',
+            name: 'Telur Kicap',
+            createdAt: DateTime(2026),
+          ),
+          have: 2,
+          required: 2,
+          missing: const [],
+          unknown: const [],
+        ),
+      ];
+    await t.pumpWidget(
+      ChangeNotifierProvider(
+        create: (_) => RecipesController(recipes),
+        child: const MaterialApp(
+          locale: Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PantryPage(),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+    final find_ = find.byKey(const ValueKey('pantry-find'));
+    await t.tap(find_);
+    await t.pump();
+    await t.tap(find.byTooltip('Delete').last);
+    await t.pump();
+    recipes.gate.complete();
+    await t.pumpAndSettle();
+    expect(find.text('Telur Kicap'), findsNothing);
+    await t.tap(find_);
+    await t.pumpAndSettle();
+    expect(recipes.pantryAsked.last.$1, ['Telur']);
+    expect(find.text('Telur Kicap'), findsOneWidget);
+  });
+}
+
+class _SlowPantry extends FakeRecipes {
+  final gate = Completer<void>();
+
+  @override
+  Future<PantryResult> fromPantry(
+    List<String> ingredients, {
+    bool staples = true,
+  }) async {
+    await gate.future;
+    return super.fromPantry(ingredients, staples: staples);
+  }
 }

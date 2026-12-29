@@ -47,7 +47,7 @@ class PlaceDetailPage extends StatefulWidget {
 class _PlaceDetailPageState extends State<PlaceDetailPage> {
   final _note = TextEditingController();
   String? _savedNote; // what the server has; null until the place is shown
-  bool _savingNote = false;
+  String? _sendingNote; // while a save runs; typing goes on under it
 
   /// A chain (hundreds of outlets): your branch and the next [_branchesShown], then "Show all".
   /// shortcut: GET /places still sends every branch; page them on the server when a chain makes the Book slow.
@@ -87,15 +87,16 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
   Future<void> _saveNote(Place place) async {
     final l = AppLocalizations.of(context);
     FocusScope.of(context).unfocus();
-    setState(() => _savingNote = true);
+    final sent = _note.text;
+    setState(() => _sendingNote = sent);
     try {
-      await context.read<PlacesController>().updateNote(place.id, _note.text);
-      _savedNote = _note.text;
+      await context.read<PlacesController>().updateNote(place.id, sent);
+      _savedNote = sent;
       _snack(l.noteSaved);
     } catch (e) {
       _snack(errorText(l, e));
     } finally {
-      if (mounted) setState(() => _savingNote = false);
+      if (mounted) setState(() => _sendingNote = null);
     }
   }
 
@@ -182,7 +183,7 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
     try {
       await places.remove(place.id);
       // Not maybePop: an unsaved note goes with the place, so nothing is left to ask.
-      if (navigator.canPop()) navigator.pop();
+      if (mounted && isOnTop(context) && navigator.canPop()) navigator.pop();
     } catch (e) {
       _snack(errorText(l, e));
     }
@@ -420,7 +421,7 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
     );
 
     return UnsavedGuard(
-      dirty: () => dirty && !_savingNote,
+      dirty: () => _note.text.trim() != (_sendingNote ?? _savedNote!).trim(),
       child: Scaffold(
         body: GestureDetector(
           // A tap off the note closes the keyboard.
@@ -539,7 +540,7 @@ class _PlaceDetailPageState extends State<PlaceDetailPage> {
                     SectionHeader(l.noteTitle),
                     _NoteField(
                       controller: _note,
-                      saving: _savingNote,
+                      saving: _sendingNote != null,
                       onSave: dirty ? () => _saveNote(place) : null,
                     ),
                     SectionHeader(l.visibilityTitle),

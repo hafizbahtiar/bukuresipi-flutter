@@ -50,7 +50,7 @@ class _ReportReviewSheetState extends State<ReportReviewSheet> {
       );
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(l.reviewReportSent)));
-      navigator.pop(true);
+      if (mounted && isOnTop(context)) navigator.pop(true);
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
     } finally {

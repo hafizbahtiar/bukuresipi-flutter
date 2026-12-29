@@ -25,6 +25,7 @@ raise it only after this version is live on Play, or that screen has nothing to 
 ### Release notes (Play Console)
 
 Paste the whole block into "Release notes". Play keeps each language to 500 characters.
+From 1.0.60 on, each release has its own file: `docs/release-notes/<version>(<code>).md`.
 
 #### 1.0.57 (60): first production release
 

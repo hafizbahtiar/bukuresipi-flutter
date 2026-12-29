@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/theme/app_theme_constant.dart';
 import '../../../../core/widgets/ai_button.dart';
+import '../../../../core/widgets/base.dart';
 import '../../../../core/widgets/notebook.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../auth/presentation/auth_text.dart';
@@ -71,7 +72,9 @@ class _AliasSuggestSheetState extends State<AliasSuggestSheet> {
       final r = await _repo.addAliases([
         for (final s in _on) (ingredient: s.ingredient, alias: s.alias),
       ]);
-      if (mounted) Navigator.of(context).pop((r.saved, r.linked));
+      if (mounted && isOnTop(context)) {
+        Navigator.of(context).pop((r.saved, r.linked));
+      }
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
       if (mounted) setState(() => _saving = false);

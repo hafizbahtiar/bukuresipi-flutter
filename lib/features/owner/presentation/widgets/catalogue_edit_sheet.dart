@@ -390,7 +390,7 @@ class _CatalogueEditSheetState extends State<CatalogueEditSheet> {
         );
       }
       widget.onSaved?.call(name);
-      if (mounted) Navigator.of(context).pop('saved');
+      if (mounted && isOnTop(context)) Navigator.of(context).pop('saved');
     } on ApiException catch (e) {
       if (!mounted) return;
       switch (e.code) {
@@ -427,7 +427,7 @@ class _CatalogueEditSheetState extends State<CatalogueEditSheet> {
     setState(() => _busy = _deleting = true);
     try {
       await _repo.deleteCatalogueRow(widget.kind.name, id);
-      if (mounted) Navigator.of(context).pop('deleted');
+      if (mounted && isOnTop(context)) Navigator.of(context).pop('deleted');
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
     } finally {

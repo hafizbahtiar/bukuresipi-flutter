@@ -198,7 +198,7 @@ class _PlaceReportSheetState extends State<PlaceReportSheet> {
       );
       if (!mounted) return;
       messenger.showSnackBar(SnackBar(content: Text(l.reportSent)));
-      navigator.pop();
+      if (mounted && isOnTop(context)) navigator.pop();
     } catch (e) {
       messenger.showSnackBar(SnackBar(content: Text(errorText(l, e))));
     } finally {
