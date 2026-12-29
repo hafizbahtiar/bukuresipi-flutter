@@ -2725,7 +2725,7 @@
       }
     }
   },
-  "badgesHelp": "Earned by using Bukuresipi. Only you see them; a badge stays once earned.",
+  "badgesHelp": "Only you see your badges, unless you share one. Once earned, a badge stays.",
   "@badgesHelp": {},
   "badgeExplorer": "Explorer",
   "@badgeExplorer": {},
@@ -2788,6 +2788,65 @@
   "@badgeNew": {},
   "badgeNice": "Nice!",
   "@badgeNice": {},
+  "badgeStreak": "On a Roll",
+  "@badgeStreak": {},
+  "badgeVariety": "All-Rounder",
+  "@badgeVariety": {},
+  "badgeMarket": "Market Fan",
+  "@badgeMarket": {},
+  "badgeDiary": "Food Diary",
+  "@badgeDiary": {},
+  "badgeSharer": "Community Chef",
+  "@badgeSharer": {},
+  "badgeLoyal": "Superfan",
+  "@badgeLoyal": {},
+  "badgeStreakHow": "Weeks in a row with a place, recipe, receipt, review or meal added (your longest run)",
+  "@badgeStreakHow": {},
+  "badgeVarietyHow": "Kinds of place in your book: cafe, stall, bakery, beach...",
+  "@badgeVarietyHow": {},
+  "badgeMarketHow": "Pasar malam and pasar tani in your book",
+  "@badgeMarketHow": {},
+  "badgeDiaryHow": "Days you logged a meal",
+  "@badgeDiaryHow": {},
+  "badgeSharerHow": "Your recipes shared with the community",
+  "@badgeSharerHow": {},
+  "badgeLoyalHow": "Days with a confirmed receipt at the one place you visit most",
+  "@badgeLoyalHow": {},
+  "badgeNextUp": "Next up",
+  "@badgeNextUp": {},
+  "badgeToGo": "{n} more for {tier}",
+  "@badgeToGo": {
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "tier": {
+        "type": "String"
+      }
+    }
+  },
+  "badgeEarnedSection": "Earned",
+  "@badgeEarnedSection": {},
+  "badgeToEarnSection": "Still to earn",
+  "@badgeToEarnSection": {},
+  "badgeEarnedOn": "Earned {date}",
+  "@badgeEarnedOn": {
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "badgeShareText": "I earned the {badge} badge on Bukuresipi!",
+  "@badgeShareText": {
+    "placeholders": {
+      "badge": {
+        "type": "String"
+      }
+    }
+  },
+  "badgeShareFailed": "Could not share the badge. Try again.",
+  "@badgeShareFailed": {},
   "ownerReasonInactive": "Not active",
   "@ownerReasonInactive": {},
   "ownerReasonTester": "Test account (Google Play)",

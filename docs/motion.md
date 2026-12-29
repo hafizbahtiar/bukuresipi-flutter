@@ -204,6 +204,18 @@ smooth_sheets does the same job with a `Navigator` inside the sheet (each step a
 the routes' sizes, Android's fade-forwards page transition); worth it when the system back gesture must step back
 too. Ours: the arrow steps back; the system back, a tap outside and a drag down close the sheet.
 
+## 6. The medal that spins
+
+**Where:** `SpinningMedal` and `new_badges.dart` in `lib/features/achievements/presentation/widgets/`.
+
+One flat drawing, made solid: the same hexagon drawn seven times in dark metal through its thickness (the edge), the
+face in front, a plain metal back with the date behind, all turned by one angle in perspective.
+- **Swipe** = the angle follows the finger; let go and a spring carries it on to the nearest side at the finger's speed.
+  A tap turns it over. It always settles flat, so it is never left edge-on.
+- **The light comes from the turn**, not a timer: a band crosses the face as the angle grows, and none is there at rest.
+- **New badge:** the medal turns once as it arrives (1.1 s) with one small burst of confetti (2.2 s), then all is still.
+  With "remove animations" the medal is just there, with no confetti.
+
 ## Reduce motion
 
 With the system's "remove animations" on (`MediaQuery.disableAnimations`), the floating sheet, its steps and the nav

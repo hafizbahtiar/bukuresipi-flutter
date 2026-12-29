@@ -1,28 +1,22 @@
-import 'dart:io';
-
 import 'package:bukuresipi_flutter/features/achievements/domain/achievement.dart';
 import 'package:bukuresipi_flutter/features/achievements/presentation/widgets/achievement_badge.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
 
 void main() {
-  test('every category x tier has its art', () {
-    for (final c in AchievementCategory.values) {
-      for (final t in AchievementTier.values) {
-        expect(
-          File(AchievementBadge.asset(c, t)).existsSync(),
-          isTrue,
-          reason: AchievementBadge.asset(c, t),
-        );
-      }
-    }
+  test('every category has its own icon, every tier its own metal', () {
+    expect({
+      for (final c in AchievementCategory.values) badgeIcon(c),
+    }, hasLength(AchievementCategory.values.length));
+    expect({
+      for (final t in AchievementTier.values) tierMetal(t).last,
+    }, hasLength(AchievementTier.values.length));
   });
 
-  testWidgets('a locked badge is the same art, greyed', (t) async {
+  testWidgets('a locked badge is the same shape and icon, grey', (t) async {
     await t.pumpWidget(
-      const Directionality(
-        textDirection: TextDirection.ltr,
-        child: Row(
+      const MaterialApp(
+        home: Row(
           children: [
             AchievementBadge(
               category: AchievementCategory.cook,
@@ -31,7 +25,7 @@ void main() {
             ),
             AchievementBadge(
               category: AchievementCategory.cook,
-              tier: AchievementTier.diamond,
+              tier: AchievementTier.gold,
               locked: true,
             ),
           ],
@@ -39,7 +33,18 @@ void main() {
       ),
     );
     expect(find.bySemanticsLabel('Cook, gold'), findsOneWidget);
-    expect(find.byType(ColorFiltered), findsOneWidget);
-    expect(t.takeException(), isNull);
+    final [earned, locked] = [
+      for (final e
+          in find
+              .descendant(
+                of: find.byType(AchievementBadge),
+                matching: find.byType(CustomPaint),
+              )
+              .evaluate())
+        (e.widget as CustomPaint).painter! as MedalPainter,
+    ];
+    expect(earned.fill, badgeColor(AchievementCategory.cook));
+    expect(locked.icon, earned.icon);
+    expect(locked.fill, isNot(earned.fill));
   });
 }

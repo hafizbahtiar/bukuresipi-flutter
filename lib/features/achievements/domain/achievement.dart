@@ -1,6 +1,19 @@
 /// What a badge counts. The counts and their tier steps live on the server (bukuresipi-hono
-/// `src/features/achievements/service.ts`); the app draws them. Art: `design/badges/build.py`.
-enum AchievementCategory { explorer, traveller, regular, cook, critic, helper }
+/// `src/features/achievements/service.ts`); the app draws them.
+enum AchievementCategory {
+  explorer,
+  traveller,
+  regular,
+  cook,
+  critic,
+  helper,
+  streak,
+  variety,
+  market,
+  diary,
+  sharer,
+  loyal,
+}
 
 /// Lowest first; the badge shows index + 1 stars.
 enum AchievementTier { bronze, silver, gold, platinum, diamond }

@@ -1,6 +1,11 @@
+import 'dart:ui' show instantiateImageCodec;
+
 import 'package:bukuresipi_flutter/features/achievements/data/achievements_api.dart';
 import 'package:bukuresipi_flutter/features/achievements/domain/achievement.dart';
 import 'package:bukuresipi_flutter/features/achievements/presentation/pages/badges_page.dart';
+import 'package:bukuresipi_flutter/features/achievements/presentation/widgets/achievement_badge.dart';
+import 'package:bukuresipi_flutter/features/achievements/presentation/widgets/share_badge.dart';
+import 'package:bukuresipi_flutter/features/achievements/presentation/widgets/spinning_medal.dart';
 import 'package:bukuresipi_flutter/l10n/gen/app_localizations.dart';
 import 'package:dio/dio.dart';
 import 'package:material_ui/material_ui.dart';
@@ -68,65 +73,94 @@ void main() {
     return api;
   }
 
-  testWidgets('nearest badge comes first and cards reflow on resize', (
+  testWidgets(
+    'the badge closest to its next tier leads; the rest are earned, then still to earn',
+    (t) async {
+      await pump(t, [
+        badge('cook', count: 1),
+        badge('regular', count: 6, tier: 1, next: 25),
+        badge('explorer', count: 4),
+        badge('streak', count: 80, tier: 3, next: 150),
+      ]);
+      expect(find.text('4 of 20 earned'), findsOneWidget);
+      expect(find.text('Next up'), findsOneWidget);
+      expect(find.text('1 more for Bronze'), findsOneWidget); // explorer, 4 / 5
+      double y(String c) => t.getTopLeft(find.byKey(ValueKey('badge-$c'))).dy;
+      expect(y('explorer'), lessThan(y('streak')));
+      expect(y('streak'), y('regular')); // side by side, the higher tier first
+      expect(
+        t.getTopLeft(find.byKey(const ValueKey('badge-streak'))).dx,
+        lessThan(t.getTopLeft(find.byKey(const ValueKey('badge-regular'))).dx),
+      );
+      expect(y('regular'), lessThan(y('cook')));
+      t.view.physicalSize = const Size(640, 1600);
+      await t.pumpAndSettle();
+      expect(t.takeException(), isNull);
+    },
+  );
+
+  testWidgets('every badge at the top: no Next up', (t) async {
+    await pump(t, [badge('cook', count: 200, tier: 5, next: null)]);
+    expect(find.text('Next up'), findsNothing);
+    expect(find.text('Diamond'), findsOneWidget);
+  });
+
+  Finder greyed(String key) => find.descendant(
+    of: find.byKey(ValueKey(key)),
+    matching: find.byWidgetPredicate((w) => w is AchievementBadge && w.locked),
+  );
+
+  testWidgets('a tap opens the medal, its progress and five tiers', (t) async {
+    await pump(t, [badge('explorer', count: 15, tier: 1, next: 25)]);
+    await t.tap(find.byKey(const ValueKey('badge-explorer')));
+    await t.pumpAndSettle();
+    expect(find.text('Explorer · Bronze'), findsOneWidget);
+    expect(find.text('Places saved in your book'), findsOneWidget);
+    expect(find.text('You have 15'), findsOneWidget);
+    expect(find.byKey(const ValueKey('badge-share')), findsOneWidget);
+    // Earned tiers in colour, the rest greyed.
+    expect(greyed('tier-bronze'), findsNothing);
+    expect(greyed('tier-silver'), findsOneWidget);
+    // A tier not earned yet: shown greyed, nothing to share.
+    await t.tap(find.byKey(const ValueKey('tier-gold')));
+    await t.pumpAndSettle();
+    expect(find.text('Explorer · Gold'), findsOneWidget);
+    expect(find.byType(SpinningMedal), findsNothing);
+    expect(find.byKey(const ValueKey('badge-share')), findsNothing);
+  });
+
+  testWidgets('a tap turns the medal over, a swipe spins it and it settles', (
     t,
   ) async {
-    await pump(t, [badge('cook', count: 1), badge('explorer', count: 4)]);
-    final first = find.byKey(const ValueKey('badge-explorer'));
-    final second = find.byKey(const ValueKey('badge-cook'));
-    expect(t.getTopLeft(first).dx, lessThan(t.getTopLeft(second).dx));
-    t.view.physicalSize = const Size(640, 1600);
+    await pump(t, [badge('explorer', count: 15, tier: 1, next: 25)]);
+    await t.tap(find.byKey(const ValueKey('badge-explorer')));
     await t.pumpAndSettle();
-    expect(t.getTopLeft(first).dy, lessThan(t.getTopLeft(second).dy));
+    final medal = find.byType(SpinningMedal);
+    final back = find.descendant(of: medal, matching: find.text('Bukuresipi'));
+    expect(back, findsNothing);
+    await t.tap(medal);
+    await t.pumpAndSettle();
+    expect(back, findsOneWidget);
+    await t.tap(medal);
+    await t.pumpAndSettle();
+    expect(back, findsNothing);
+    await t.fling(medal, const Offset(120, 0), 900);
+    await t.pumpAndSettle();
     expect(t.takeException(), isNull);
   });
 
   testWidgets(
-    'cards show the tier reached and the progress; a tap shows all five tiers',
-    (t) async {
-      await pump(t, [
-        badge('explorer', count: 15, tier: 1, next: 25),
-        badge('cook', count: 2),
-      ]);
-      expect(find.text('1 of 10 earned'), findsOneWidget);
-      expect(find.text('Explorer'), findsOneWidget);
-      expect(find.text('Bronze'), findsOneWidget);
-      expect(find.text('15 / 25'), findsOneWidget);
-      expect(find.text('Not yet'), findsOneWidget);
-      expect(find.byKey(const ValueKey('new-badges')), findsNothing);
-      await t.tap(find.byKey(const ValueKey('badge-explorer')));
-      await t.pumpAndSettle();
-      expect(find.text('Places saved in your book'), findsOneWidget);
-      expect(find.text('You have 15'), findsOneWidget);
-      for (final tier in AchievementTier.values) {
-        expect(find.byKey(ValueKey('tier-${tier.name}')), findsOneWidget);
-      }
-      // Earned tiers in colour, the rest greyed.
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('tier-bronze')),
-          matching: find.byType(ColorFiltered),
-        ),
-        findsNothing,
-      );
-      expect(
-        find.descendant(
-          of: find.byKey(const ValueKey('tier-silver')),
-          matching: find.byType(ColorFiltered),
-        ),
-        findsOneWidget,
-      );
-    },
-  );
-
-  testWidgets(
-    'a tier reached on this read pops "New badge"; pulling down reads again',
+    'tiers reached on this read open "New badge", the highest first; pulling down reads again',
     (t) async {
       final api = await pump(t, [
         badge('critic', count: 1, tier: 1, next: 5, fresh: true),
+        badge('loyal', count: 30, tier: 2, next: 75, fresh: true),
         badge('explorer'),
       ]);
       expect(find.byKey(const ValueKey('new-badges')), findsOneWidget);
+      expect(find.text('Superfan · Silver'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('new-pick-critic')));
+      await t.pumpAndSettle();
       expect(find.text('Critic · Bronze'), findsOneWidget);
       await t.tap(find.byKey(const ValueKey('new-badges-ok')));
       await t.pumpAndSettle();
@@ -141,4 +175,44 @@ void main() {
       expect(find.byKey(const ValueKey('new-badges')), findsNothing);
     },
   );
+
+  testWidgets('"remove animations": the new badge is there at once, still', (
+    t,
+  ) async {
+    t.platformDispatcher.accessibilityFeaturesTestValue =
+        const FakeAccessibilityFeatures(disableAnimations: true);
+    addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+    t.view.physicalSize = const Size(800, 1600);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      MaterialApp(
+        locale: const Locale('en'),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: BadgesPage(
+          api: _FakeApi([badge('cook', count: 5, tier: 1, fresh: true)]),
+        ),
+      ),
+    );
+    await t.pump();
+    await t.pump();
+    await t.pump();
+    expect(find.byKey(const ValueKey('new-badges')), findsOneWidget);
+    expect(t.hasRunningAnimations, isFalse);
+  });
+
+  test('the shared picture is a 1080 x 1350 PNG', () async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    final png = await badgePicture(
+      AchievementCategory.streak,
+      AchievementTier.gold,
+      title: 'On a Roll',
+      subtitle: 'Gold',
+    );
+    final image = (await (await instantiateImageCodec(
+      png,
+    )).getNextFrame()).image;
+    expect((image.width, image.height), (1080, 1350));
+  });
 }

@@ -175,7 +175,7 @@ Documents: [phone](./notifications/2026-12-10-phone.md) · [fold-cover-screen](.
 
 ### [achievements/](./achievements/) - Achievements (badges)
 
-- `lib/features/achievements/presentation/pages/badges_page.dart` - 6 badges in a `GridView` with a fixed `crossAxisCount: 2`; a tap opens `_TiersSheet` (floating: info)
+- `lib/features/achievements/presentation/pages/badges_page.dart` - Next up on top, then the earned medals and those still to earn (as many a row as fit); a tap opens `_MedalSheet` (floating: info, the medal spins); a new badge opens `new_badges.dart` full screen
 
 Documents: [phone](./achievements/2026-12-10-phone.md) · [fold-cover-screen](./achievements/2026-12-10-fold-cover-screen.md) · [fold-inner-screen](./achievements/2026-12-10-fold-inner-screen.md) · [flip-cover-screen](./achievements/2026-12-10-flip-cover-screen.md) · [flip-unfolded](./achievements/2026-12-10-flip-unfolded.md) · [tri-fold-folded](./achievements/2026-12-10-tri-fold-folded.md) · [tri-fold-intermediate](./achievements/2026-12-10-tri-fold-intermediate.md) · [tri-fold-unfolded](./achievements/2026-12-10-tri-fold-unfolded.md) · [tablet](./achievements/2026-12-10-tablet.md)
 

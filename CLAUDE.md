@@ -78,6 +78,12 @@ an optional photo (a step of `MessageSheet`, uploaded as multipart; shown in the
 always inbox + push, pushed by the send itself (a big broadcast's rest by the cron). A push in the open app: a banner
 with Open (`pushPath`) and `inboxChanged` re-reads the bell.
 
+Badges (`features/achievements/`): 12 categories x 5 tiers, counted by the server (`STEPS`); a category this version does
+not know is skipped. The badge is drawn in code (`MedalPainter`, `achievement_badge.dart`; no picture files): one hexagon,
+one of four colours by kind (`badgeColor`: places, food, habits, community), one Material icon, a metal rim = the tier. Keep it that
+plain: no gloss, rays, gems or extra shapes. A new category = `badgeColor`, `badgeIcon`, its names in `badge_text.dart` and both arbs.
+`SpinningMedal` = swipe or turn over; `showNewBadges` = the full-screen celebration; `shareBadge` = a picture, no name or count.
+
 Preview decoding (`core/widgets/photo_preview.dart`): use `previewPixels` for fixed tiles and `PhotoPreview`
 for the available pane width, capped at 1280 physical pixels. Receipt previews also fit within 2048 px tall.
 Keep original bytes for OCR, editing, upload and fullscreen zoom.
