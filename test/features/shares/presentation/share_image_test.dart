@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:bukuresipi_flutter/core/network/photo_cache.dart';
 import 'package:bukuresipi_flutter/core/widgets/skeleton.dart';
@@ -55,6 +57,41 @@ void main() {
       await t.pumpWidget(const SizedBox());
       await _pump(t, repo, child: const SharePhoto('hero'));
       expect(find.byType(Image), findsOneWidget);
+    },
+  );
+
+  testWidgets(
+    'a list asks for the small copy; the header shows it until the full photo is here',
+    (t) async {
+      final full = base64Decode(base64Encode(_png));
+      final repo = FakeShares()
+        ..imageBytes = _png
+        ..fullBytes = full
+        ..fullGate = Completer();
+      await _pump(t, repo, child: const SharePhoto('two-sizes'));
+      expect(repo.imagesAsked, [('two-sizes', true)]);
+      await t.pumpWidget(
+        Provider<ShareRepository>.value(
+          value: repo,
+          child: const MaterialApp(
+            home: ShareFill(
+              id: 'two-sizes',
+              fallback: Text('missing'),
+              cacheWidth: 1200,
+            ),
+          ),
+        ),
+      );
+      Uint8List shown() =>
+          ((t.widget<Image>(find.byType(Image)).image as ResizeImage)
+                      .imageProvider
+                  as MemoryImage)
+              .bytes;
+      expect(identical(shown(), _png), isTrue);
+      repo.fullGate!.complete();
+      await t.pumpAndSettle();
+      expect(identical(shown(), full), isTrue);
+      expect(repo.imagesAsked, [('two-sizes', true), ('two-sizes', false)]);
     },
   );
 

@@ -451,8 +451,11 @@ class PlacesController extends ChangeNotifier {
   }
 
   /// The restaurant's cover photo bytes, or null (none, or not loaded).
-  Future<Uint8List?> restaurantCover(String placeId, String cover) =>
-      _repo.placeCover(placeId, cover);
+  Future<Uint8List?> restaurantCover(
+    String placeId,
+    String cover, {
+    bool small = false,
+  }) => _repo.placeCover(placeId, cover, small: small);
 
   /// Owner only. Throws ApiException.
   Future<({List<String> covers, String? current})> coverCandidates(

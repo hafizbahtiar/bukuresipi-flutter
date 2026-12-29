@@ -130,15 +130,22 @@ class SampleRecipes extends FakeRecipes {
   SampleRecipes(this.ayam, this.telur);
   final Uint8List ayam, telur;
   @override
-  Future<Uint8List?> cover(String id, String cover) async =>
-      id == 'telur' ? telur : ayam;
+  Future<Uint8List?> cover(
+    String id,
+    String cover, {
+    bool small = false,
+  }) async => id == 'telur' ? telur : ayam;
 }
 
 class SamplePlaces extends FakePlaces {
   SamplePlaces(this.photo);
   final Uint8List photo;
   @override
-  Future<Uint8List?> placeCover(String id, String cover) async => photo;
+  Future<Uint8List?> placeCover(
+    String id,
+    String cover, {
+    bool small = false,
+  }) async => photo;
 }
 
 Future<void> loadLocalFont(String family, String file) async {

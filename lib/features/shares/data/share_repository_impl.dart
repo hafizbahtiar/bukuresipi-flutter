@@ -46,7 +46,7 @@ class ShareRepositoryImpl implements ShareRepository {
   @override
   Future<String> submitImage(String shared) async {
     // An image from another app's share sheet comes full size: shrunk like the app's own picks (the AI reads it).
-    final path = await fitImage(shared, maxBytes: maxImageBytes);
+    final path = await fitImage(shared);
     final subtype =
         await imageSubtype(path) ?? _types[path.split('.').last.toLowerCase()];
     if (subtype == null) throw const ApiException('invalid_image');
@@ -97,13 +97,19 @@ class ShareRepositoryImpl implements ShareRepository {
   // A list scrolls rows out and back, and the detail page shows the same image: fetch each once per session.
   final _images = PhotoCache();
   @override
-  Future<Uint8List?> image(String id) =>
-      _images.load(id, () => diskCached('share-$id', () => _fetchImage(id)));
+  Future<Uint8List?> image(String id, {bool small = false}) {
+    final key = small ? '$id-s' : id;
+    return _images.load(
+      key,
+      () => diskCached('share-$key', () => _fetchImage(id, small)),
+    );
+  }
 
-  Future<Uint8List?> _fetchImage(String id) => apiCall(() async {
+  Future<Uint8List?> _fetchImage(String id, bool small) => apiCall(() async {
     // Through Dio, not Image.network: the request needs the token (and its refresh); R2 is private.
     final res = await _dio.get<List<int>>(
       '/shares/$id/image',
+      queryParameters: {if (small) 'size': 'small'},
       options: Options(
         responseType: ResponseType.bytes,
         validateStatus: (s) => s == 200 || s == 404,

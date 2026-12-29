@@ -21,6 +21,7 @@ import '../../../../core/widgets/saved_button.dart';
 import '../../../../l10n/gen/app_localizations.dart';
 import '../../../places/domain/market.dart';
 import '../../../places/domain/nearby_branch.dart';
+import '../../../places/domain/nearby_math.dart';
 import '../../../places/domain/rating.dart';
 import '../../../shares/presentation/widgets/share_image.dart';
 import '../../../recipes/presentation/pages/pantry_page.dart';
@@ -62,7 +63,13 @@ Future<({double lat, double lng})?> _phone({required bool ask}) async {
 /// "Near me" tag and its distance. One search box with suggestions; filters for kind, "says halal" and cuisine.
 /// Restaurants are filtered on the phone (the nearby list is at most 100), recipes on the server.
 class FeedPage extends StatefulWidget {
-  const FeedPage({super.key, this.locate = _phone, this.toTop, this.openMap});
+  const FeedPage({
+    super.key,
+    this.locate = _phone,
+    this.toTop,
+    this.openMap,
+    this.now = DateTime.now,
+  });
 
   /// Changes when Home's tab is tapped again: back to the top.
   final ValueListenable<int>? toTop;
@@ -71,6 +78,9 @@ class FeedPage extends StatefulWidget {
   final VoidCallback? openMap;
 
   final Locate locate;
+
+  /// The clock; tests move it.
+  final DateTime Function() now;
 
   @override
   State<FeedPage> createState() => _FeedPageState();
@@ -102,12 +112,19 @@ class _FeedPageState extends State<FeedPage> {
   bool _inDishes = false;
   bool _done = false;
   bool _busy = false;
-  bool _failed = false;
+  bool _failed = false; // the first page
+  bool _nextFailed = false; // a page after it: said at the end of the cards
+  bool _nearbyFailed = false;
   int _generation = 0;
 
   /// After a restart (refresh, new search) the cards on screen are the old ones: they stay until the new first
   /// page replaces them, so a refresh never blanks the grid.
   bool _stale = false;
+
+  /// Where and when the restaurant cards were asked for.
+  ({double lat, double lng})? _at;
+  DateTime? _askedAt;
+  late final AppLifecycleListener _life;
 
   /// The nearby request is out: restaurants are coming, so "nothing here" would be early.
   bool _nearbyBusy = false;
@@ -120,6 +137,7 @@ class _FeedPageState extends State<FeedPage> {
   void initState() {
     super.initState();
     widget.toTop?.addListener(_toTop);
+    _life = AppLifecycleListener(onResume: _followPhone);
     Ads.ready.addListener(_adsReady);
     _edited.addListener(_patch);
     _removed.addListener(_drop);
@@ -155,6 +173,7 @@ class _FeedPageState extends State<FeedPage> {
 
   @override
   void dispose() {
+    _life.dispose();
     Ads.ready.removeListener(_adsReady);
     _edited.removeListener(_patch);
     _removed.removeListener(_drop);
@@ -192,13 +211,39 @@ class _FeedPageState extends State<FeedPage> {
     if (mounted && _located == false) await showLocationIssue(messenger, l);
   }
 
+  /// Back in the app somewhere else: the "Near me" cards follow. Quiet, at most every 2 minutes, and only a move of
+  /// half a kilometre asks the server again.
+  Future<void> _followPhone() async {
+    final asked = _askedAt;
+    if (asked == null ||
+        widget.now().difference(asked) < const Duration(minutes: 2)) {
+      return;
+    }
+    _askedAt = widget.now();
+    final here = await widget.locate(ask: false);
+    if (!mounted || here == null) return; // no fix now: the cards stay
+    final at = _at;
+    if (at != null && distanceKm(at.lat, at.lng, here.lat, here.lng) < .5) {
+      return;
+    }
+    await _loadNearbyAt(here);
+  }
+
   Future<void> _loadNearby({bool ask = false}) async {
+    _askedAt = widget.now();
     final here = await widget.locate(ask: ask);
     if (!mounted) return;
-    setState(() => _located = here != null);
-    if (here == null) return;
+    if (here == null) return setState(() => _located = false);
+    await _loadNearbyAt(here);
+  }
+
+  Future<void> _loadNearbyAt(({double lat, double lng}) here) async {
     unawaited(_loadMarkets(here));
-    setState(() => _nearbyBusy = true);
+    setState(() {
+      _located = true;
+      _nearbyBusy = true;
+      _nearbyFailed = false;
+    });
     try {
       final rows = await context.read<PlacesController>().nearby(
         here.lat,
@@ -206,6 +251,7 @@ class _FeedPageState extends State<FeedPage> {
         _nearbyKm,
       );
       if (mounted) {
+        _at = here;
         setState(
           () =>
               _nearby = [...rows]
@@ -213,7 +259,7 @@ class _FeedPageState extends State<FeedPage> {
         );
       }
     } catch (_) {
-      if (mounted) setState(() => _failed = true);
+      if (mounted) setState(() => _nearbyFailed = true);
     } finally {
       if (mounted) setState(() => _nearbyBusy = false);
     }
@@ -241,6 +287,7 @@ class _FeedPageState extends State<FeedPage> {
       _done = false;
       _busy = false;
       _failed = false;
+      _nextFailed = false;
     });
     return _more();
   }
@@ -275,7 +322,7 @@ class _FeedPageState extends State<FeedPage> {
     } catch (_) {
       if (generation == _generation && mounted) {
         setState(() {
-          _failed = true;
+          _cursor == null && !_inDishes ? _failed = true : _nextFailed = true;
           _stale = false; // the old cards stay; the failure note says why they did not change
         });
       }
@@ -283,12 +330,23 @@ class _FeedPageState extends State<FeedPage> {
     } finally {
       if (generation == _generation && mounted) setState(() => _busy = false);
     }
-    // A short page leaves the screen unfilled, so no scroll asks for more: ask now.
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && _scroll.hasClients && _scroll.position.extentAfter < 800) {
-        _more();
-      }
-    });
+    _fill();
+  }
+
+  /// A short page leaves the screen unfilled, so no scroll asks for more: ask now.
+  void _fill() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (mounted && _scroll.hasClients) _nearEnd(_scroll.position);
+  });
+
+  /// Near the end of the cards: the next recipes. Not under Restaurants, which shows none (every page would be
+  /// fetched, unseen), and not after a failure: a tap tries again.
+  void _nearEnd(ScrollMetrics m) {
+    if (_kind != FeedKind.restaurants &&
+        !_failed &&
+        !_nextFailed &&
+        m.extentAfter < 800) {
+      _more();
+    }
   }
 
   void _submit(String text) {
@@ -435,6 +493,7 @@ class _FeedPageState extends State<FeedPage> {
             _kind = FeedKind.all;
             _halal = false;
             _cuisine = null;
+            _fill();
           }),
         ),
       );
@@ -690,13 +749,17 @@ class _FeedPageState extends State<FeedPage> {
         : cards;
     // Still coming: a recipe page out, or more pages to fetch while the grid is empty (they chain on their own),
     // restaurants being asked for, or location not answered yet. Until then, no empty state.
+    final failed =
+        _failed ||
+        _nearbyFailed ||
+        (showRecipes && _nextFailed && cards.isEmpty);
     final loading =
-        (showRecipes && (_busy || (cards.isEmpty && !_done && !_failed))) ||
+        (showRecipes && (_busy || (cards.isEmpty && !_done && !failed))) ||
         (showRestaurants && _nearbyBusy) ||
         _located == null;
 
     // First load: cards' shapes in their place; more pages: the spinner below.
-    final tiles = cards.isEmpty && loading && !_failed
+    final tiles = cards.isEmpty && loading && !failed
         ? [
             for (var i = 0; i < columns * 3; i++)
               FeedCardSkeleton(
@@ -789,7 +852,7 @@ class _FeedPageState extends State<FeedPage> {
         onRefresh: _refresh,
         child: NotificationListener<ScrollNotification>(
           onNotification: (n) {
-            if (n.metrics.extentAfter < 800) _more();
+            _nearEnd(n.metrics);
             return false;
           },
           child: CustomScrollView(
@@ -883,11 +946,14 @@ class _FeedPageState extends State<FeedPage> {
                       (FeedKind.recipes, l.navRecipes),
                       (FeedKind.restaurants, l.feedRestaurants),
                     ],
-                    onChanged: (kind) => setState(() => _kind = kind),
+                    onChanged: (kind) {
+                      setState(() => _kind = kind);
+                      _fill();
+                    },
                   ),
                 ),
               ),
-              if (_failed)
+              if (failed)
                 note(
                   l.recipesLoadFailed2,
                   onTap: _refresh,
@@ -899,7 +965,7 @@ class _FeedPageState extends State<FeedPage> {
                   onTap: _askLocation,
                   icon: Icons.location_off_outlined,
                 ),
-              if (cards.isEmpty && !loading && !_failed)
+              if (cards.isEmpty && !loading && !failed)
                 SliverToBoxAdapter(child: _empty(context, l)),
               // The first row of photos straight under the search; Pasar and What can I cook? after it.
               if (featured)
@@ -957,6 +1023,15 @@ class _FeedPageState extends State<FeedPage> {
                 SliverPadding(
                   padding: const EdgeInsets.only(top: _gap),
                   sliver: grid(tiles.skip(firstCount).toList()),
+                ),
+              if (showRecipes && _nextFailed && cards.isNotEmpty)
+                note(
+                  l.recipesLoadFailed2,
+                  onTap: () {
+                    setState(() => _nextFailed = false);
+                    _more();
+                  },
+                  icon: Icons.cloud_off,
                 ),
               SliverToBoxAdapter(
                 child: Padding(

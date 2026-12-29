@@ -2539,6 +2539,24 @@ void main() {
     },
   );
 
+  testWidgets('Saved keeps its places after a failed refresh, and says so', (
+    t,
+  ) async {
+    repo = FakePlaces()..places = [place(id: 'a', name: 'Kedai A')];
+    await pump(t, const PlacesListPage(savedOnly: true));
+    final note = find.byKey(const ValueKey('saved-refresh-failed'));
+    expect(note, findsNothing);
+    repo.error = const ApiException('network');
+    await places.load();
+    await t.pumpAndSettle();
+    expect(find.text('Kedai A'), findsOneWidget);
+    expect(note, findsOneWidget);
+    repo.error = null;
+    await t.tap(note);
+    await t.pumpAndSettle();
+    expect(note, findsNothing);
+  });
+
   testWidgets('words typed while a note saves are kept as unsaved', (t) async {
     final slow = _SlowNotes()..places = [place(id: 'a')];
     repo = slow;

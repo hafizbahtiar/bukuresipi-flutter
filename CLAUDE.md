@@ -98,6 +98,9 @@ plain: no gloss, rays, gems or extra shapes. A new category = `badgeColor`, `bad
 Preview decoding (`core/widgets/photo_preview.dart`): use `previewPixels` for fixed tiles and `PhotoPreview`
 for the available pane width, capped at 1280 physical pixels. Receipt previews also fit within 2048 px tall.
 Keep original bytes for OCR, editing, upload and fullscreen zoom.
+Lists and cards (`SharePhoto`; `ShareFill` with `cacheWidth` <= 640) download the server's 640 px copy (`?size=small`);
+a page's header shows that copy until the full photo is here. Uploads: JPEG at `photoQuality` (95), at most
+`maxPhotoBytes` (3 MB; `fitImage` lowers the quality only while it is over). The server still takes 5 MB (older apps).
 
 Shopping list offline (`features/shopping/`): each list is kept on the phone as the server sent it (SharedPreferences, own and
 family) and shows at once on open. A tick is kept before it is sent; not sent (no connection, busy, down) = it stays and goes with

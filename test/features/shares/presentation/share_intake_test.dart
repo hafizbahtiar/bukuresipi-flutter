@@ -75,7 +75,16 @@ class FakeShares implements ShareRepository {
 
   Uint8List? imageBytes;
   @override
-  Future<Uint8List?> image(String id) async => imageBytes;
+  Future<Uint8List?> image(String id, {bool small = false}) async {
+    if (!small && fullGate != null) await fullGate!.future;
+    imagesAsked.add((id, small));
+    return small ? imageBytes : fullBytes ?? imageBytes;
+  }
+
+  /// The full photo when it differs from the small copy ([imageBytes]); [fullGate] holds it back.
+  Uint8List? fullBytes;
+  Completer<void>? fullGate;
+  final imagesAsked = <(String, bool)>[];
 
   @override
   Future<List<Share>> recent() async {

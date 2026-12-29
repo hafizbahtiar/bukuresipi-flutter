@@ -534,7 +534,21 @@ class _PlacesListPageState extends State<PlacesListPage> {
           ),
       ]..sort((a, b) => b.$1.compareTo(a.$1));
       lines = [
-        if (_kind != SavedKind.places && recipes.error != null)
+        // The list from before stays; this says it may be old.
+        if (_kind != SavedKind.recipes && places.error != null)
+          NotebookRow(
+            key: const ValueKey('saved-refresh-failed'),
+            mark: Icon(Icons.cloud_off, size: 18, color: nb.margin),
+            onTap: () {
+              places.load();
+              if (recipes.error != null) recipes.load();
+            },
+            child: Text(
+              l.shoppingRefreshFailed,
+              style: TextStyle(color: nb.inkSoft),
+            ),
+          )
+        else if (_kind != SavedKind.places && recipes.error != null)
           _RecipesError(onRetry: recipes.load),
         for (final i in items) i.$2,
         for (final n in nearby)

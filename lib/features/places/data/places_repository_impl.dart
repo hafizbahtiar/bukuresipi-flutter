@@ -595,12 +595,17 @@ class PlacesRepositoryImpl implements PlacesRepository {
       });
 
   @override
-  Future<Uint8List?> placeCover(String placeId, String cover) {
+  Future<Uint8List?> placeCover(
+    String placeId,
+    String cover, {
+    bool small = false,
+  }) {
+    final kind = small ? '-s' : '';
     return _covers.load(
-      '$placeId/$cover',
+      '$placeId/$cover$kind',
       () => diskCached(
-        'rcover-$cover',
-        () => _bytes('/places/restaurants/$placeId/cover'),
+        'rcover-$cover$kind',
+        () => _bytes('/places/restaurants/$placeId/cover', small: small),
       ),
     );
   }
@@ -777,16 +782,18 @@ class PlacesRepositoryImpl implements PlacesRepository {
   );
 
   /// Through Dio, not Image.network: the request needs the token (and its refresh); R2 is private. 404 = null.
-  Future<Uint8List?> _bytes(String path) => apiCall(() async {
-    final res = await _dio.get<List<int>>(
-      path,
-      options: Options(
-        responseType: ResponseType.bytes,
-        validateStatus: (s) => s == 200 || s == 404,
-      ),
-    );
-    return res.statusCode == 200 ? Uint8List.fromList(res.data!) : null;
-  });
+  Future<Uint8List?> _bytes(String path, {bool small = false}) =>
+      apiCall(() async {
+        final res = await _dio.get<List<int>>(
+          path,
+          queryParameters: {if (small) 'size': 'small'},
+          options: Options(
+            responseType: ResponseType.bytes,
+            validateStatus: (s) => s == 200 || s == 404,
+          ),
+        );
+        return res.statusCode == 200 ? Uint8List.fromList(res.data!) : null;
+      });
 
   @override
   Future<Place> savePoi(

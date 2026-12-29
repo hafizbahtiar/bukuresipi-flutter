@@ -56,15 +56,17 @@ class RecipesRepositoryImpl implements RecipesRepository {
   final _covers = PhotoCache();
 
   @override
-  Future<Uint8List?> cover(String id, String cover) {
+  Future<Uint8List?> cover(String id, String cover, {bool small = false}) {
+    final kind = small ? '-s' : '';
     return _covers.load(
-      '$id/$cover',
+      '$id/$cover$kind',
       () => diskCached(
-        'cover-$cover',
+        'cover-$cover$kind',
         () => apiCall(() async {
           // Through Dio, not Image.network: the request needs the token (and its refresh); R2 is private.
           final res = await _dio.get<List<int>>(
             '/recipes/$id/cover',
+            queryParameters: {if (small) 'size': 'small'},
             options: Options(
               responseType: ResponseType.bytes,
               validateStatus: (s) => s == 200 || s == 404,

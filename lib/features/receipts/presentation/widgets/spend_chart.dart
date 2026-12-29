@@ -224,14 +224,14 @@ class _SpendPainter extends CustomPainter {
       for (var x = 0.0; x < size.width; x += 7) {
         canvas.drawLine(Offset(x, y), Offset(x + 4, y), dash);
       }
+      // Above the plot with a piece of its line, as a legend: on the line itself a bar could be behind the words.
       final label = _text(budgetLabel!, nb.inkSoft, FontWeight.w600);
-      label.paint(
-        canvas,
-        Offset(
-          math.max(0, size.width - label.width),
-          math.max(0, y - label.height - 1),
-        ),
-      );
+      final left = math.max(0.0, size.width - label.width);
+      label.paint(canvas, Offset(left, 0));
+      for (final x in [left - 15, left - 8]) {
+        final mid = label.height / 2;
+        canvas.drawLine(Offset(x, mid), Offset(x + 4, mid), dash);
+      }
     }
   }
 

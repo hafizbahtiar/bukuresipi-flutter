@@ -80,7 +80,7 @@ abstract interface class RecipesRepository {
   Future<void> removeCover(String id);
 
   /// The photo's bytes; null = none. [cover] is the recipe's cover id (a new one per upload, so a cache never goes stale).
-  Future<Uint8List?> cover(String id, String cover);
+  Future<Uint8List?> cover(String id, String cover, {bool small = false});
 
   /// Replaces the name, ingredient lines and steps; returns the saved recipe.
   /// [picks]: line index -> its product or brand (null = clear); a line left out keeps its own if unchanged.

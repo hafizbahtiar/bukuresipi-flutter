@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'dart:async';
 
 import 'package:bukuresipi_flutter/features/home/presentation/pages/feed_page.dart';
+import 'package:bukuresipi_flutter/core/network/api_exception.dart';
 import 'package:bukuresipi_flutter/core/network/update_gate.dart';
 import 'package:bukuresipi_flutter/features/home/presentation/widgets/feed_card.dart';
 import 'package:bukuresipi_flutter/features/places/domain/market.dart';
@@ -764,4 +765,148 @@ void main() {
       expect(find.byKey(const ValueKey('feed-empty')), findsOneWidget);
     },
   );
+
+  Future<void> pumpFeed(
+    WidgetTester t,
+    FakeRecipes recipes,
+    FakePlaces places, {
+    Locate? locate,
+    DateTime Function() now = DateTime.now,
+  }) async {
+    t.view.physicalSize = const Size(390, 844);
+    t.view.devicePixelRatio = 1;
+    addTearDown(t.view.reset);
+    await t.pumpWidget(
+      MultiProvider(
+        providers: [
+          ChangeNotifierProvider(create: (_) => PlacesController(places)),
+          ChangeNotifierProvider(create: (_) => RecipesController(recipes)),
+          ChangeNotifierProvider(
+            create: (_) => UpdateGate(playHasUpdate: () async => false),
+          ),
+        ],
+        child: MaterialApp(
+          locale: const Locale('en'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: FeedPage(
+            now: now,
+            locate: locate ?? ({required ask}) async => (lat: 3.15, lng: 101.7),
+          ),
+        ),
+      ),
+    );
+    await t.pumpAndSettle();
+  }
+
+  final feed = find.byType(CustomScrollView);
+
+  testWidgets('Restaurants fetches no recipe pages; All goes on with them', (
+    t,
+  ) async {
+    final paged = _PagedRecipes();
+    await pumpFeed(
+      t,
+      paged,
+      FakePlaces()
+        ..nearbyResults = [
+          nearbyBranch(branchId: 'b-1', name: 'Kedai', distanceM: 300),
+        ],
+    );
+    final before = paged.asked.length;
+    await t.tap(find.text(l.feedRestaurants).first);
+    await t.pumpAndSettle();
+    await t.drag(feed, const Offset(0, -120));
+    await t.pumpAndSettle();
+    expect(paged.asked.length, before);
+
+    await t.tap(find.text(l.feedAll).first);
+    await t.pumpAndSettle();
+    for (var i = 0; i < 6; i++) {
+      await t.drag(feed, const Offset(0, -600));
+      await t.pumpAndSettle();
+    }
+    expect(paged.asked.length, greaterThan(before));
+    expect(paged.asked.toSet().length, paged.asked.length); // none twice
+  });
+
+  testWidgets(
+    'a later page that fails says so at the end, once; a tap goes on',
+    (t) async {
+      final paged = _PagedRecipes()..broken = '1';
+      await pumpFeed(t, paged, FakePlaces());
+      for (var i = 0; i < 12; i++) {
+        await t.drag(feed, const Offset(0, -500));
+        await t.pumpAndSettle();
+      }
+      expect(paged.asked, ['0', '1']);
+      final note = find.text(l.recipesLoadFailed2).hitTestable();
+      expect(note, findsOneWidget);
+      paged.broken = null;
+      await t.tap(note);
+      await t.pumpAndSettle();
+      expect(paged.asked.take(3), ['0', '1', '1']);
+      expect(find.text(l.recipesLoadFailed2), findsNothing);
+      expect(find.byKey(const ValueKey('feed-recipe-c-1-0')), findsOneWidget);
+    },
+  );
+
+  testWidgets('back in the app: Near me follows only a real move', (t) async {
+    final places = FakePlaces();
+    var here = (lat: 3.15, lng: 101.7);
+    var located = 0;
+    var now = DateTime(2026, 12, 29, 12);
+    await pumpFeed(
+      t,
+      FakeRecipes(),
+      places,
+      now: () => now,
+      locate: ({required ask}) async {
+        located++;
+        expect(ask, isFalse);
+        return here;
+      },
+    );
+    Future<void> comeBack(Duration later) async {
+      now = now.add(later);
+      t.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await t.pumpAndSettle();
+    }
+
+    here = (lat: 3.25, lng: 101.7);
+    await comeBack(const Duration(minutes: 1));
+    expect(located, 1); // too soon to ask the phone
+    await comeBack(const Duration(minutes: 5));
+    expect(places.nearbyCalls.map((c) => c.$1), [3.15, 3.25]);
+    here = (lat: 3.251, lng: 101.7); // ~100 m
+    await comeBack(const Duration(minutes: 10));
+    expect(located, 3);
+    expect(places.nearbyCalls, hasLength(2));
+  });
+}
+
+/// 10 community pages of 20, the cursor = the page number; [broken] = the page that fails.
+class _PagedRecipes extends FakeRecipes {
+  final asked = <String>[];
+  String? broken;
+
+  @override
+  Future<({List<Recipe> recipes, String? next})> community({
+    String? query,
+    String? cursor,
+    int? limit,
+  }) async {
+    final page = cursor ?? '0';
+    asked.add(page);
+    if (page == broken) throw const ApiException('network');
+    final n = int.parse(page);
+    return (
+      recipes: [
+        for (var i = 0; i < 20; i++) recipe(id: 'c-$n-$i', name: 'R $n $i'),
+      ],
+      next: n < 9 ? '${n + 1}' : null,
+    );
+  }
 }

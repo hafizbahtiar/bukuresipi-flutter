@@ -156,7 +156,8 @@ class ReceiptsRepositoryImpl implements ReceiptsRepository {
   );
 
   @override
-  Future<List<MealItem>> estimateMeal(String path) => apiCall(() async {
+  Future<List<MealItem>> estimateMeal(String photo) => apiCall(() async {
+    final path = await fitImage(photo);
     final form = FormData.fromMap({
       'image': await MultipartFile.fromFile(
         path,
@@ -292,7 +293,7 @@ class ReceiptsRepositoryImpl implements ReceiptsRepository {
   Future<String> upload(String path) => apiCall(() async {
     // The QR from the full photo; a document scan (1-3 MB) then goes at the size a camera photo already has.
     final einvoice = await einvoiceLinkIn(path);
-    final sent = await fitImage(path, maxBytes: 1500000, maxHeight: fitWidth);
+    final sent = await fitImage(path, maxHeight: fitWidth);
     final form = FormData.fromMap({
       'image': await MultipartFile.fromFile(
         sent,

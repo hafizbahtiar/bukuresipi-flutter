@@ -83,27 +83,38 @@ class _ShareImageState extends State<ShareImage> {
 }
 
 /// A share's photo, or a recipe's ([recipeId]) or restaurant's ([placeId]) cover; [id] is the share or cover id.
-/// A cover that won't load falls back to [fallbackShareId]'s photo. null = none or an error.
+/// A cover that won't load falls back to [fallbackShareId]'s photo. [small] = the server's 640 px copy. null = none or an error.
 Future<Uint8List?> loadPhoto(
   BuildContext context,
   String id, {
   String? recipeId,
   String? placeId,
   String? fallbackShareId,
+  bool small = false,
 }) async {
   final shares = context.read<ShareRepository>();
   final first = switch ((recipeId, placeId)) {
-    (final recipe?, _) => context.read<RecipesController>().cover(recipe, id),
+    (final recipe?, _) => context.read<RecipesController>().cover(
+      recipe,
+      id,
+      small: small,
+    ),
     (_, final place?) => context.read<PlacesController>().restaurantCover(
       place,
       id,
+      small: small,
     ),
-    _ => shares.image(id),
+    _ => shares.image(id, small: small),
   };
   final bytes = await first.catchError((Object _) => null);
   if (bytes != null || fallbackShareId == null) return bytes;
-  return shares.image(fallbackShareId).catchError((Object _) => null);
+  return shares
+      .image(fallbackShareId, small: small)
+      .catchError((Object _) => null);
 }
+
+/// Ends the [_ShareFillState._ready] key of a small copy.
+const _smallMark = '/s';
 
 /// A share's photo as a small snapshot taped into the book: white border, a strip of tape, a slight tilt (the same for
 /// a share every time, so a list looks hand-pasted, not random). Takes no space while loading, or with no photo unless
@@ -165,7 +176,8 @@ class _SharePhotoState extends State<SharePhoto> {
   late Future<Uint8List?> _bytes = _load();
 
   // The same cache as ShareFill: a row scrolled back into a list draws its photo at once, not a shimmer for a frame.
-  String get _key => '${widget.recipeId}/${widget.placeId}/${widget.shareId}';
+  String get _key =>
+      '${widget.recipeId}/${widget.placeId}/${widget.shareId}$_smallMark';
 
   Future<Uint8List?> _load() => widget.shareId.isEmpty
       ? Future.value(null)
@@ -177,6 +189,7 @@ class _SharePhotoState extends State<SharePhoto> {
             recipeId: widget.recipeId,
             placeId: widget.placeId,
             fallbackShareId: widget.fallbackShareId,
+            small: true,
           ),
         );
 
@@ -339,6 +352,9 @@ class ShareFill extends StatefulWidget {
   /// Decoded at this width: a card is at most ~240 dp wide (600); a page's header photo is the screen's width.
   final int cacheWidth;
 
+  /// A card or a tile: the server's small copy (640 px wide) is enough.
+  bool get small => cacheWidth <= 640;
+
   @override
   State<ShareFill> createState() => _ShareFillState();
 
@@ -346,7 +362,7 @@ class ShareFill extends StatefulWidget {
   /// behind a hero is only built when the flight lands; decoding a screen-wide photo then blinked on first open.
   static void warm(BuildContext context, Widget? photo) {
     if (photo is! ShareFill) return;
-    final bytes = _ShareFillState._ready[_ShareFillState._keyOf(photo)];
+    final bytes = _ShareFillState._shown(photo);
     if (bytes == null) return;
     // The same provider Image.memory(cacheWidth:) builds, so the header finds it in the cache.
     precacheImage(
@@ -362,19 +378,24 @@ class _ShareFillState extends State<ShareFill> {
   /// null = loaded, and there is no photo.
   static final _ready = PhotoCache();
 
-  static String _keyOf(ShareFill f) => '${f.recipeId}/${f.placeId}/${f.id}';
-  String get _key => _keyOf(widget);
+  static String _keyOf(ShareFill f, bool small) =>
+      '${f.recipeId}/${f.placeId}/${f.id}${small ? _smallMark : ''}';
+
+  /// What can be drawn now: a page's header shows the card's small copy until (or unless) the full photo is here.
+  static Uint8List? _shown(ShareFill f) =>
+      _ready[_keyOf(f, f.small)] ?? _ready[_keyOf(f, true)];
 
   late Future<Uint8List?> _bytes = _load();
 
   Future<Uint8List?> _load() => _ready.remember(
-    _key,
+    _keyOf(widget, widget.small),
     loadPhoto(
       context,
       widget.id,
       recipeId: widget.recipeId,
       placeId: widget.placeId,
       fallbackShareId: widget.fallbackShareId,
+      small: widget.small,
     ),
     cacheMissing: false,
   );
@@ -385,7 +406,8 @@ class _ShareFillState extends State<ShareFill> {
     if (old.id != widget.id ||
         old.recipeId != widget.recipeId ||
         old.placeId != widget.placeId ||
-        old.fallbackShareId != widget.fallbackShareId) {
+        old.fallbackShareId != widget.fallbackShareId ||
+        old.small != widget.small) {
       _bytes = _load();
     }
   }
@@ -393,8 +415,7 @@ class _ShareFillState extends State<ShareFill> {
   @override
   Widget build(BuildContext context) => FutureBuilder(
     future: _bytes,
-    initialData: _ready[_key],
-    builder: (context, s) => switch (s.data) {
+    builder: (context, s) => switch (s.data ?? _shown(widget)) {
       final bytes? => Image.memory(
         bytes,
         fit: BoxFit.cover,

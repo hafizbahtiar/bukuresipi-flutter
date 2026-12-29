@@ -25,7 +25,7 @@ abstract interface class ShareRepository {
   Future<void> dismiss(String id);
 
   /// The share's screenshot, else its post thumbnail; null = none.
-  Future<Uint8List?> image(String id);
+  Future<Uint8List?> image(String id, {bool small = false});
 
   /// The user's shares from the last 24 h, newest first.
   Future<List<Share>> recent();

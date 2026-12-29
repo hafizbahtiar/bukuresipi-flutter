@@ -135,7 +135,8 @@ class RecipesController extends ChangeNotifier {
     unawaited(load());
   }
 
-  Future<Uint8List?> cover(String id, String cover) => _repo.cover(id, cover);
+  Future<Uint8List?> cover(String id, String cover, {bool small = false}) =>
+      _repo.cover(id, cover, small: small);
 
   Future<List<RecipeVariant>> variants(String id) => _repo.variants(id);
 

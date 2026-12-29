@@ -7,9 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../l10n/gen/app_localizations.dart';
 import '../theme/app_theme.dart';
-
-/// JPEG quality for every photo the app uploads (covers, profile pictures): high, the size is capped by [pickPhoto].
-const photoQuality = 97;
+import '../utils/image_fit.dart';
 
 /// Pick from the gallery (system Photo Picker: no permission), then crop/rotate/flip in [PhotoEditorPage].
 /// Returns a local JPEG path, or null when the user backs out. [maxSide] caps the pixels before editing.
@@ -88,7 +86,7 @@ class _PhotoEditorPageState extends State<PhotoEditorPage> {
         '${Directory.systemTemp.path}/photo-${DateTime.now().microsecondsSinceEpoch}.jpg',
       );
       await out.writeAsBytes(bytes);
-      navigator.pop(out.path);
+      navigator.pop(await fitImage(out.path));
     } catch (_) {
       messenger.showSnackBar(SnackBar(content: Text(l.photoEditFailed)));
       if (mounted) setState(() => _saving = false);

@@ -133,7 +133,11 @@ class FakeRecipes implements RecipesRepository {
   Future<void> removeCover(String id) async => coversRemoved.add(id);
 
   @override
-  Future<Uint8List?> cover(String id, String cover) async => null;
+  Future<Uint8List?> cover(
+    String id,
+    String cover, {
+    bool small = false,
+  }) async => null;
 
   List<Recipe> recipes = [];
   RecipeDetail? detailResult;

@@ -51,6 +51,28 @@ import 'features/shares/domain/share_repository.dart';
 import 'features/shares/presentation/recent_shares.dart';
 import 'features/shares/presentation/share_intake.dart';
 
+/// Android only until iOS has its Firebase file: pushes, Analytics and crash reports share the one Firebase app.
+/// null = did not start; the app runs without them.
+Future<FirebasePushMessaging?> _startFirebase() async {
+  try {
+    final messaging = await FirebasePushMessaging.start();
+    // Crash reports: a Flutter error (a red screen, a failed build) and any async error nothing caught, so a bug
+    // on someone's phone reaches the Crashlytics dashboard. Not from debug builds (`flutter run`, tests).
+    final crashes = FirebaseCrashlytics.instance;
+    await crashes.setCrashlyticsCollectionEnabled(!kDebugMode);
+    FlutterError.onError = crashes.recordFlutterFatalError;
+    PlatformDispatcher.instance.onError = (error, stack) {
+      crashes.recordError(error, stack, fatal: true);
+      return true;
+    };
+    return messaging;
+  } catch (e) {
+    // The log names why (e.g. google-services.json).
+    debugPrint('firebase: did not start: $e');
+    return null;
+  }
+}
+
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   // The bundled fonts' licence asks to be carried with them (Credits > licences).
@@ -61,10 +83,18 @@ Future<void> main() async {
       ], await rootBundle.loadString('assets/fonts/OFL-$font.txt'));
     }
   });
-  final prefs = await SharedPreferences.getInstance();
-  final info = await PackageInfo.fromPlatform();
+  // None of these needs another: started together, so the first screen waits for the slowest, not for the sum.
+  // The two awaited further down never throw.
+  final firebase = Platform.isAndroid ? _startFirebase() : null;
+  final passkeysAvailable = Platform.isAndroid
+      ? ChannelPasskeyAuth.available()
+      : null;
   final tokens = SecureTokenStore();
-  await tokens.load();
+  final (prefs, info, _) = await (
+    SharedPreferences.getInstance(),
+    PackageInfo.fromPlatform(),
+    tokens.load(),
+  ).wait;
   final einvoiceDetails = SecureEinvoiceDetails();
 
   final api = ApiClient(
@@ -139,30 +169,13 @@ Future<void> main() async {
     captions,
   ); // started by the app, once the router exists
 
-  // Android only until iOS has its Firebase file: pushes, Analytics and crash reports share the one Firebase app.
   PushController? push;
   NavigatorObserver? analytics;
-  if (Platform.isAndroid) {
-    try {
-      final messaging = await FirebasePushMessaging.start();
-      // Crash reports: a Flutter error (a red screen, a failed build) and any async error nothing caught, so a bug
-      // on someone's phone reaches the Crashlytics dashboard. Not from debug builds (`flutter run`, tests).
-      final crashes = FirebaseCrashlytics.instance;
-      await crashes.setCrashlyticsCollectionEnabled(!kDebugMode);
-      FlutterError.onError = crashes.recordFlutterFatalError;
-      PlatformDispatcher.instance.onError = (error, stack) {
-        crashes.recordError(error, stack, fatal: true);
-        return true;
-      };
-      analytics = FirebaseAnalyticsObserver(
-        analytics: FirebaseAnalytics.instance,
-      );
-      push = PushController(messaging, api.dio, prefs, auth);
-    } catch (e) {
-      debugPrint(
-        'firebase: did not start: $e',
-      ); // the log names why (e.g. google-services.json)
-    }
+  if (await firebase case final messaging?) {
+    analytics = FirebaseAnalyticsObserver(
+      analytics: FirebaseAnalytics.instance,
+    );
+    push = PushController(messaging, api.dio, prefs, auth);
   }
 
   // Android only (iOS needs Sign in with Apple first, App Store 4.8), and only once the client id is in .env.
@@ -171,8 +184,7 @@ Future<void> main() async {
       ? PluginGoogleAuth(googleId)
       : null;
   // Android 9+ (iOS needs Associated Domains first). The API may still have passkeys off: the button then says so.
-  final PasskeyAuth? passkeys =
-      Platform.isAndroid && await ChannelPasskeyAuth.available()
+  final PasskeyAuth? passkeys = await passkeysAvailable ?? false
       ? ChannelPasskeyAuth()
       : null;
   auth.addListener(() {

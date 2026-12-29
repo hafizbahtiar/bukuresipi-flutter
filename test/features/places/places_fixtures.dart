@@ -282,7 +282,11 @@ class FakePlaces implements PlacesRepository {
   final coverPicks = <String?>[];
 
   @override
-  Future<Uint8List?> placeCover(String placeId, String cover) async => null;
+  Future<Uint8List?> placeCover(
+    String placeId,
+    String cover, {
+    bool small = false,
+  }) async => null;
 
   @override
   Future<Uint8List?> branchCover(String branchId, String cover) async => null;

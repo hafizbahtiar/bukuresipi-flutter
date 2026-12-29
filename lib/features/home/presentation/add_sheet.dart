@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:provider/provider.dart';
 
 import '../../../core/network/api_exception.dart';
+import '../../../core/utils/image_fit.dart';
 import '../../../core/utils/lost_photo.dart';
 import '../../../core/theme/app_theme_constant.dart';
 import '../../../core/widgets/base.dart';
@@ -296,12 +297,12 @@ Future<void> Function(String path) _uploadReceipt(BuildContext context) {
 Future<void> _addMeal(BuildContext context, ImageSource source) async {
   // 1600 px is plenty to tell dishes apart and keeps the upload small.
   final picked = source == ImageSource.camera
-      ? await takePhoto('meal', maxSide: 1600, quality: 85)
+      ? await takePhoto('meal', maxSide: 1600, quality: photoQuality)
       : await ImagePicker().pickImage(
           source: source,
           maxWidth: 1600,
           maxHeight: 1600,
-          imageQuality: 85,
+          imageQuality: photoQuality,
         );
   if (picked == null || !context.mounted) return;
   await _openMeal(context, picked.path);
@@ -328,14 +329,15 @@ Future<void> recoverLostPhoto(BuildContext context) async {
   }
 }
 
-// 2000 px keeps small print readable and the upload well under the 5 MB cap.
-Future<XFile?> _camera() => takePhoto('receipt', maxSide: 2000, quality: 88);
+// 2000 px keeps small print readable and the upload under the 3 MB cap (image_fit.dart).
+Future<XFile?> _camera() =>
+    takePhoto('receipt', maxSide: 2000, quality: photoQuality);
 
 Future<XFile?> _pick(ImageSource source) => ImagePicker().pickImage(
   source: source,
   maxWidth: 2000,
   maxHeight: 2000,
-  imageQuality: 88,
+  imageQuality: photoQuality,
 );
 
 /// The phone's document scanner (Android, Google Play services): finds the receipt's edges, crops and

@@ -103,7 +103,11 @@ abstract interface class PlacesRepository {
   });
 
   /// The restaurant's chosen cover photo; null = none. [cover] is the id from the DTO (cache key).
-  Future<Uint8List?> placeCover(String placeId, String cover);
+  Future<Uint8List?> placeCover(
+    String placeId,
+    String cover, {
+    bool small = false,
+  });
 
   /// A branch's own cover photo bytes; null = none.
   Future<Uint8List?> branchCover(String branchId, String cover);
